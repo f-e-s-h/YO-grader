@@ -95,6 +95,7 @@ export function FileUploadBox({
             }}
             className="p-1 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200 rounded transition-colors"
             title="Remove file"
+            aria-label={`Remove ${file.name}`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -105,7 +106,17 @@ export function FileUploadBox({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
-          className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors ${
+          onKeyDown={(e) => {
+            // Reachable and usable from the keyboard, like a button.
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label={`${label}. Choose a file or drop one here.`}
+          className={`border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 ${
             isDragging
               ? 'border-zinc-900 bg-zinc-50'
               : isMissing

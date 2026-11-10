@@ -370,15 +370,14 @@ export function NewExamForm({ onExamGraded }: NewExamFormProps) {
 
         <hr className="border-zinc-200" />
 
-        {/* Token Optimization Notice */}
+        {/* What to upload */}
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-start gap-3">
           <Zap className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
-            <p className="font-semibold text-emerald-950">
-              Lean 2-File Submission Enabled (Token-Optimized)
-            </p>
+            <p className="font-semibold text-emerald-950">Two files are enough</p>
             <p className="text-[11px] text-emerald-800 leading-relaxed">
-              Only the <strong>YTL Assessment Instructions (HVP)</strong> and your <strong>Student Submission</strong> are required! The HVP already contains complete problem texts, point rubrics, and model answers. Skipping redundant 60-page solution guides saves &gt;70% token overhead and avoids API rate limits.
+              Upload the <strong>YTL assessment criteria (HVP)</strong> and <strong>your answers</strong>. Scanned PDFs and
+              photos are fine: every page is read as an image. The exam paper and a model solution are optional extras.
             </p>
           </div>
         </div>
