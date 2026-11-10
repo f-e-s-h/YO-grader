@@ -1,0 +1,37 @@
+[
+  {
+    "id": "rev_1789388675876_whj91",
+    "createdAt": "2026-09-14T12:24:35.881Z",
+    "subject": "math",
+    "taskLabel": "Task 12",
+    "totalScore": 12,
+    "maxScore": 12,
+    "tasks": [
+      {
+        "taskId": "12",
+        "taskTitle": "Pascalin kolmio",
+        "score": 12,
+        "maxScore": 12,
+        "status": "completed",
+        "result": "correct",
+        "skills": [
+          {
+            "skill": "induction",
+            "performance": "strong"
+          },
+          {
+            "skill": "algebra",
+            "performance": "strong"
+          }
+        ],
+        "whatIsCorrect": "Alkuaskel ($n=0$) tarkistettu ja todettu oikeaksi ($p_{0,0} = 1 = 2^0$). Induktio-oletus muotoiltu täsmällisesti kiinnitetyllä $n \\ge 0$. Induktioväite esitetty oikein. Induktioväitteen todistuksessa ensimmäinen ja viimeinen termi on erotettu summasta, rekursiokaavaa $p_{n+1,k} = p_{n,k} + p_{n,k-1}$ on sovellettu oikein, rajatermit $p_{n,0}=1$ ja $p_{n,n}=1$ on yhdistetty osasummiin siten, että saadaan $2\\sum_{k=0}^n p_{n,k}$, ja induktio-oletusta hyödyntäen on päädytty tulokseen $2 \\cdot 2^n = 2^{n+1}$. Lopuksi on esitetty asianmukainen loppujohtopäätös.",
+        "pointsLostExplanation": "None. All criteria fulfilled.",
+        "errorClassification": "None",
+        "correctApproach": "1. **Alkuaskel ($n=0$):** $\\sum_{k=0}^0 p_{0,k} = p_{0,0} = 1 = 2^0$.\n2. **Induktio-oletus:** Oletetaan, että $\\sum_{k=0}^n p_{n,k} = 2^n$ jollekin kiinnitetylle $n \\ge 0$.\n3. **Induktioväite:** $\\sum_{k=0}^{n+1} p_{n+1,k} = 2^{n+1}$.\n4. **Todistus:**\n$$\\begin{aligned} \\sum_{k=0}^{n+1} p_{n+1,k} &= p_{n+1,0} + \\left(\\sum_{k=1}^n p_{n+1,k}\\right) + p_{n+1,n+1} \\\\ &= 1 + \\sum_{k=1}^n (p_{n,k} + p_{n,k-1}) + 1 \\\\ &= \\left(1 + \\sum_{k=1}^n p_{n,k}\\right) + \\left(\\sum_{k=1}^n p_{n,k-1} + 1\\right) \\\\ &= \\sum_{k=0}^n p_{n,k} + \\sum_{k=0}^n p_{n,k} \\\\ &= 2 \\cdot \\sum_{k=0}^n p_{n,k} \\\\ &= 2 \\cdot 2^n = 2^{n+1}. \\end{aligned}$$\nSiten väite pätee kaikilla $n \\ge 0$ induktiopERIAATTEEN nojalla."
+      }
+    ],
+    "rawReport": "```json\n{\n  \"taskLabel\": \"Task 12\",\n  \"subject\": \"math\",\n  \"totalScore\": 12,\n  \"maxScore\": 12,\n  \"confidence\": \"High\",\n  \"confidenceNotes\": \"The student's induction proof is mathematically complete, rigorous, and matches all YTL grading requirements for Task 12.\",\n  \"tasks\": [\n    {\n      \"taskId\": \"12\",\n      \"taskTitle\": \"Pascalin kolmio\",\n      \"score\": 12,\n      \"maxScore\": 12,\n      \"status\": \"completed\",\n      \"result\": \"correct\",\n      \"skills\": [\n        {\n          \"skill\": \"mathematical induction\",\n          \"performance\": \"strong\"\n        },\n        {\n          \"skill\": \"summation manipulation\",\n          \"performance\": \"strong\"\n        }\n      ],\n      \"whatIsCorrect\": \"Alkuaskel ($n=0$) tarkistettu ja todettu oikeaksi ($p_{0,0} = 1 = 2^0$). Induktio-oletus muotoiltu täsmällisesti kiinnitetyllä $n \\\\ge 0$. Induktioväite esitetty oikein. Induktioväitteen todistuksessa ensimmäinen ja viimeinen termi on erotettu summasta, rekursiokaavaa $p_{n+1,k} = p_{n,k} + p_{n,k-1}$ on sovellettu oikein, rajatermit $p_{n,0}=1$ ja $p_{n,n}=1$ on yhdistetty osasummiin siten, että saadaan $2\\\\sum_{k=0}^n p_{n,k}$, ja induktio-oletusta hyödyntäen on päädytty tulokseen $2 \\\\cdot 2^n = 2^{n+1}$. Lopuksi on esitetty asianmukainen loppujohtopäätös.\",\n      \"pointsLostExplanation\": \"Ei pistevähennyksiä. Täydet pisteet.\",\n      \"errorClassification\": \"None\",\n      \"correctApproach\": \"1. **Alkuaskel ($n=0$):** $\\\\sum_{k=0}^0 p_{0,k} = p_{0,0} = 1 = 2^0$.\\n2. **Induktio-oletus:** Oletetaan, että $\\\\sum_{k=0}^n p_{n,k} = 2^n$ jollekin kiinnitetylle $n \\\\ge 0$.\\n3. **Induktioväite:** $\\\\sum_{k=0}^{n+1} p_{n+1,k} = 2^{n+1}$.\\n4. **Todistus:**\\n$$\\\\begin{aligned} \\\\sum_{k=0}^{n+1} p_{n+1,k} &= p_{n+1,0} + \\\\left(\\\\sum_{k=1}^n p_{n+1,k}\\\\right) + p_{n+1,n+1} \\\\\\\\ &= 1 + \\\\sum_{k=1}^n (p_{n,k} + p_{n,k-1}) + 1 \\\\\\\\ &= \\\\left(1 + \\\\sum_{k=1}^n p_{n,k}\\\\right) + \\\\left(\\\\sum_{k=1}^n p_{n,k-1} + 1\\\\right) \\\\\\\\ &= \\\\sum_{k=0}^n p_{n,k} + \\\\sum_{k=0}^n p_{n,k} \\\\\\\\ &= 2 \\\\cdot \\\\sum_{k=0}^n p_{n,k} \\\\\\\\ &= 2 \\\\cdot 2^n = 2^{n+1}. \\\\end{aligned}$$\\nSiten väite pätee kaikilla $n \\\\ge 0$ induktiopERIAATTEEN nojalla.\"\n    }\n  ]\n}\n```",
+    "confidence": "High",
+    "confidenceNotes": "The student's induction proof is mathematically complete, rigorous, and matches all YTL grading requirements for Task 12."
+  }
+]
