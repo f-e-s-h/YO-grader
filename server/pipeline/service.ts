@@ -38,8 +38,10 @@ import {
   mergeGradingRuns,
   normalizeGrading,
   normalizeTaskId,
+  readAdjustments,
   renderGradingReport,
 } from './gradingSchema';
+import { feedbackLanguage, msg } from './messages';
 import {
   CATALOGUE_SYSTEM_PROMPT,
   buildCataloguePrompt,
@@ -203,9 +205,9 @@ export async function gradeExam(
     d && d.transcript.problemPages.length ? [`${d.transcript.kind} page ${d.transcript.problemPages.join(', ')}`] : []
   );
   const reasons: string[] = [];
-  if (reviewTasks.length > 0) reasons.push(`Check task ${reviewTasks.map((t) => t.taskId).join(', ')} by hand: see the notes on each task.`);
-  if (cutOff.length > 0) reasons.push(`Some pages could not be read completely (${cutOff.join('; ')}).`);
-  if (student.tiles && images.length === 0) reasons.push('The submission has too many pages to send as images; it was graded from the transcription only.');
+  if (reviewTasks.length > 0) reasons.push(msg().checkTasks(reviewTasks.map((t) => t.taskId)));
+  if (cutOff.length > 0) reasons.push(msg().pagesCutOff(cutOff));
+  if (student.tiles && images.length === 0) reasons.push(msg().tooManyImages());
 
   const exam: GradedExam = {
     id: newId('exam'),
@@ -301,10 +303,15 @@ function normalizeRevisionTask(raw: any, index: number, subject: Subject, fallba
   const maxScore = Number.isFinite(statedMax) && statedMax > 0 ? statedMax : checklistMax;
   if (!maxScore || maxScore <= 0) throw new InvalidGradingOutput(`Task ${taskId} has no maximum score.`);
 
+  const adjustments = readAdjustments(raw?.adjustments);
   let score: number;
   if (checklist.length > 0 && checklistMax === maxScore) {
-    // The checklist covers the task, so the score is its sum, whatever total the model stated.
-    score = checklist.reduce((s, c) => s + c.pointsEarned, 0);
+    // The checklist covers the task, so the score is computed from it (plus whole-task deductions
+    // and caps), whatever total the model stated.
+    score = Math.min(
+      maxScore,
+      Math.max(0, checklist.reduce((s, c) => s + c.pointsEarned, 0) + adjustments.reduce((s, a) => s + a.points, 0))
+    );
   } else if (raw?.score !== undefined && raw?.score !== null && Number.isFinite(statedScore)) {
     score = Math.min(maxScore, Math.max(0, Math.round(statedScore)));
   } else {
@@ -331,9 +338,11 @@ function normalizeRevisionTask(raw: any, index: number, subject: Subject, fallba
     result: score === maxScore ? 'correct' : score > 0 ? 'partially_correct' : 'incorrect',
     skills,
     criteriaChecklist: checklist.length > 0 ? checklist : undefined,
+    adjustments: adjustments.length > 0 ? adjustments : undefined,
     whatIsCorrect: str(raw?.whatIsCorrect),
-    pointsLostExplanation: score === maxScore ? 'None. All criteria fulfilled.' : str(raw?.pointsLostExplanation),
-    errorClassification: score === maxScore ? 'None' : str(raw?.errorClassification) || 'other',
+    pointsLostExplanation: score === maxScore ? msg().noDeductions() : str(raw?.pointsLostExplanation),
+    errorClassification:
+      score === maxScore || str(raw?.errorClassification).toLowerCase() === 'none' ? 'None' : str(raw?.errorClassification) || 'other',
     correctApproach: str(raw?.correctApproach),
     alternativePaths: str(raw?.alternativePaths) || undefined,
   };
@@ -477,6 +486,7 @@ export async function generateHintLadder(
       (!draft && !typed
         ? 'The student has not provided any work. In tier 2, set "isWorkCorrectSoFar" to true and "hasSlip" to false, and say in "draftAnalysis" that no work was provided to check.\n'
         : '') +
+      `Write every hint text, including the tier titles, in ${feedbackLanguage()}.\n` +
       'Reply with the JSON object described in your instructions.',
   });
 
@@ -528,7 +538,8 @@ export async function reviewMistakes(
       (hvp
         ? 'Base "correctSolution" on the assessment criteria above.'
         : 'The assessment criteria are not available. Base "correctSolution" only on the grading notes and standard methods, and do not present it as the official solution.') +
-      '\nProvide "reviews" for each task listed and the "actionPlan". "primaryLeak" must be the task with the most points lost. Reply with the JSON object described in your instructions.',
+      '\nProvide "reviews" for each task listed and the "actionPlan". "primaryLeak" must be the task with the most points lost. ' +
+      `Write every text field in ${feedbackLanguage()}. Reply with the JSON object described in your instructions.`,
   });
 
   return generateJson(

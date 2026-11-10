@@ -28,10 +28,12 @@ let dataDir: string;
 beforeAll(() => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yo-grader-pipeline-'));
   process.env.DATA_DIR = dataDir;
+  process.env.FEEDBACK_LANGUAGE = 'en';
 });
 afterAll(() => {
   delete process.env.DATA_DIR;
   delete process.env.GRADING_RUNS;
+  delete process.env.FEEDBACK_LANGUAGE;
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 beforeEach(() => {
@@ -167,6 +169,33 @@ describe('revision grading', () => {
     expect((gradingRequests()[0].parts[0] as any).text).toContain('TRANSCRIPT<transcribe hvp p1/2>');
   });
 
+  it('applies whole-task deductions and caps on top of the checklist (regression: a 7 p cap was ignored)', async () => {
+    const capped = JSON.stringify({
+      subject: 'math',
+      tasks: [
+        {
+          taskId: '2',
+          maxScore: 12,
+          score: 7,
+          criteriaChecklist: [
+            { criterion: 'Derivative and zeros', pointsAllocated: 5, pointsEarned: 5 },
+            { criterion: 'Values', pointsAllocated: 4, pointsEarned: 2 },
+            { criterion: 'Justification', pointsAllocated: 1, pointsEarned: 0 },
+            { criterion: 'Answer', pointsAllocated: 2, pointsEarned: 2 },
+          ],
+          adjustments: [{ reason: 'At most 7 p without the endpoints', points: -2 }],
+          whatIsCorrect: 'w',
+          pointsLostExplanation: 'p',
+          correctApproach: 'c',
+        },
+      ],
+    });
+    const { llm } = fakeLlm([capped]);
+    const result = await gradeRevisionProblem(llm, { studentFile: upload('submission.pdf'), examKey: 'math_2025_autumn', taskNumberHint: '2', subject: 'math' });
+    expect(result.totalScore).toBe(7);
+    expect(result.tasks[0].adjustments).toEqual([{ reason: 'At most 7 p without the endpoints', points: -2 }]);
+  });
+
   it('asks for the HVP when none is stored for the exam', async () => {
     const { llm } = fakeLlm([reply]);
     await expect(gradeRevisionProblem(llm, { studentFile: upload('submission.pdf'), examKey: 'physics_2019_spring' })).rejects.toThrow(/HVP/);
@@ -245,6 +274,16 @@ describe('prompts', () => {
     expect(before2024).toContain('"criteria"');
     expect(buildGradingSystemPrompt('physics')).not.toContain('code execution');
     expect(buildRevisionSystemPrompt(undefined)).toContain('criteriaChecklist');
+  });
+  it('asks for Finnish feedback unless English is configured', () => {
+    expect(buildGradingSystemPrompt('math')).toContain('in English');
+    delete process.env.FEEDBACK_LANGUAGE;
+    try {
+      expect(buildGradingSystemPrompt('math')).toContain('in Finnish');
+      expect(buildRevisionSystemPrompt('physics')).toContain('in Finnish');
+    } finally {
+      process.env.FEEDBACK_LANGUAGE = 'en';
+    }
   });
   it('splits the legacy prompt into titled sections', () => {
     const { sections } = splitPromptSections(LONG_MATH_SYSTEM_INSTRUCTIONS);

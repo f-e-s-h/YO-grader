@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   InvalidGradingOutput,
   mergeGradingRuns,
@@ -9,6 +9,14 @@ import {
 } from '../server/pipeline/gradingSchema';
 
 const AUTUMN_2025 = { year: 2025, season: 'autumn' as const };
+
+// The notes the app adds are asserted in English here; the Finnish default is covered at the end.
+beforeAll(() => {
+  process.env.FEEDBACK_LANGUAGE = 'en';
+});
+afterAll(() => {
+  delete process.env.FEEDBACK_LANGUAGE;
+});
 
 const rawTask = (over: any = {}) => ({
   taskId: '2',
@@ -164,5 +172,28 @@ describe('renderGradingReport', () => {
     expect(report).toContain('Score: 7 / 12');
     expect(report).toContain('- 2 / 4 p: Values (endpoints missing)');
     expect(report).toContain('- -2 p: Cap of 7 p without endpoints');
+  });
+});
+
+describe('feedback language', () => {
+  it('writes the app notes and the report in Finnish by default', () => {
+    delete process.env.FEEDBACK_LANGUAGE;
+    try {
+      const t = normalizeGradedTask(rawTask({ score: 10 }), 'math', AUTUMN_2025);
+      expect(t.reviewReasons![0]).toBe('Malli ilmoitti pistemääräksi 10 p, mutta sen pisteytyskohdista kertyy 7 p. Käytössä on laskettu arvo.');
+      const report = renderGradingReport([t]);
+      expect(report).toContain('## Tehtävä 2: Extreme values');
+      expect(report).toContain('Pisteet: 7 / 12');
+      expect(report).toContain('### Pisteytyskohdat');
+      expect(report).toContain('Arvion varmuus: korkea');
+      const two = mergeGradingRuns([
+        [normalizeGradedTask(rawTask({ criteria: [{ description: 'Kaikki', maxPoints: 12, awardedPoints: 4 }], adjustments: [], score: 4 }), 'math')],
+        [normalizeGradedTask(rawTask({ criteria: [{ description: 'Kaikki', maxPoints: 12, awardedPoints: 9 }], adjustments: [], score: 9 }), 'math')],
+      ]);
+      expect(two[0].score).toBe(4);
+      expect(two[0].reviewReasons!.join(' ')).toContain('4, 9 p. Näytetään pienempi arvo.');
+    } finally {
+      process.env.FEEDBACK_LANGUAGE = 'en';
+    }
   });
 });

@@ -2,6 +2,9 @@ import { LONG_MATH_SYSTEM_INSTRUCTIONS, PHYSICS_SYSTEM_INSTRUCTIONS } from '../g
 import { MATH_SKILLS, PHYSICS_SKILLS } from '../../src/constants/skills';
 import { describeExamStructure, ExamSession } from '../../src/utils/examStructure';
 import { Subject } from '../../src/types';
+import { feedbackLanguage } from './messages';
+
+export { feedbackLanguage } from './messages';
 
 /**
  * Prompts for the structured (JSON) pipeline.
@@ -44,9 +47,6 @@ function assessmentPrinciples(subject: Subject): string {
   return [preamble, ...kept].join('\n\n');
 }
 
-export function feedbackLanguage(): string {
-  return (process.env.FEEDBACK_LANGUAGE || 'en').toLowerCase().startsWith('fi') ? 'Finnish' : 'English';
-}
 
 function skillList(subject: Subject): string {
   return (subject === 'math' ? MATH_SKILLS : PHYSICS_SKILLS).join(', ');
@@ -117,7 +117,7 @@ Field rules:
 - "maxScore": the task maximum from the HVP. "criteria[].maxPoints" must add up to it. All points are whole numbers.
 - "errors": one entry per distinct mistake that cost points; "pointsLost" values add up to maxScore minus score. Empty for full marks.
 - "confidence": "high", "medium" or "low". Use "low" when the work is unreadable or the HVP does not cover what the candidate did; explain in "confidenceNote".
-- Write "comment", "description", "summary", "correctApproach" and "confidenceNote" in ${feedbackLanguage()}. Be concise and specific; do not repeat the task statement.
+- Write every text field ("title", "criteria[].description", "criteria[].comment", "adjustments[].reason", "errors[].category", "errors[].description", "summary", "correctApproach", "confidenceNote") in ${feedbackLanguage()}. "errors[].category" is a short name of the error type in two or three words. Be concise and specific; do not repeat the task statement.
 - ${LATEX_RULE}`;
 }
 
@@ -156,6 +156,7 @@ Reply with one JSON object and nothing else, in this shape:
       "criteriaChecklist": [
         { "criterion": "Scoring item from the HVP", "pointsAllocated": 2, "pointsEarned": 2, "feedback": "What in the answer earned or lost these points" }
       ],
+      "adjustments": [ { "reason": "Answer given to one significant figure", "points": -1 } ],
       "whatIsCorrect": "What the answer gets right.",
       "pointsLostExplanation": "Each deduction with its reason. Empty for full marks.",
       "errorClassification": "none",
@@ -167,10 +168,12 @@ Reply with one JSON object and nothing else, in this shape:
 
 Field rules:
 - "subject": "math" or "physics".
-- "maxScore": the points the HVP gives for the graded task or subtask. "criteriaChecklist[].pointsAllocated" must add up to it, and "score" must equal the sum of "pointsEarned". All points are whole numbers.
+- "maxScore": the points the HVP gives for the graded task or subtask. "criteriaChecklist[].pointsAllocated" must add up to it. All points are whole numbers.
+- "adjustments": rules that concern the task as a whole: general deductions (precision, units, notation) and caps stated in the HVP (for example "at most 7 p if ..."), as signed points, negative for a deduction. Empty when none apply.
+- "score": the sum of "pointsEarned" plus the adjustments, never below 0 or above "maxScore".
 - "skills": one or two of: ${skills}.
 - "confidence": "high", "medium" or "low"; explain anything below "high" in "confidenceNotes".
-- Write the explanations in ${feedbackLanguage()}.
+- Write every text field ("taskTitle", "criterion", "feedback", "whatIsCorrect", "pointsLostExplanation", "correctApproach", "alternativePaths", "adjustments[].reason", "confidenceNotes") in ${feedbackLanguage()}. Leave "errorClassification" as a short English error type, or "none".
 - ${LATEX_RULE}`;
 }
 

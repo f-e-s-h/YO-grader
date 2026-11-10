@@ -184,6 +184,8 @@ export interface GradedRevisionTask {
   skills: TaskSkill[];
   deltaVerdict?: string; // Evaluates whether the revision successfully fixed the student's previous defect
   criteriaChecklist?: RevisionCriterionItem[];
+  /** Deductions or caps that apply to the task as a whole (e.g. "at most 7 p if ..."). */
+  adjustments?: TaskAdjustment[];
   whatIsCorrect: string;
   pointsLostExplanation?: string;
   errorClassification?: string;

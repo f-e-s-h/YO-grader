@@ -9,6 +9,7 @@ import {
 } from '../../src/types';
 import { ExamSession, getExamStructure, getRootProblemNumber, maxPointsForTask } from '../../src/utils/examStructure';
 import { canonicalizeSkill, inferSkillFromText } from '../../src/utils/skillMapping';
+import { msg } from './messages';
 
 /**
  * Turns the model's grading JSON into validated tasks.
@@ -62,7 +63,7 @@ function readCriteria(raw: unknown): TaskCriterion[] {
   return out;
 }
 
-function readAdjustments(raw: unknown): TaskAdjustment[] {
+export function readAdjustments(raw: unknown): TaskAdjustment[] {
   if (!Array.isArray(raw)) return [];
   const out: TaskAdjustment[] = [];
   for (const a of raw) {
@@ -95,14 +96,14 @@ function errorsFromCriteria(criteria: TaskCriterion[], adjustments: TaskAdjustme
   for (const c of criteria) {
     if (c.awardedPoints < c.maxPoints) {
       errors.push({
-        category: 'criterion_not_met',
+        category: msg().criterionNotMet(),
         pointsLost: c.maxPoints - c.awardedPoints,
         description: c.comment ? `${c.description}: ${c.comment}` : c.description,
       });
     }
   }
   for (const a of adjustments) {
-    if (a.points < 0) errors.push({ category: 'general_deduction', pointsLost: -a.points, description: a.reason });
+    if (a.points < 0) errors.push({ category: msg().generalDeduction(), pointsLost: -a.points, description: a.reason });
   }
   return errors;
 }
@@ -137,11 +138,11 @@ export function normalizeGradedTask(raw: any, subject: Subject, session?: ExamSe
   }
   if (structureMax !== undefined) {
     if (maxScore > structureMax) {
-      reasons.push(`The model gave task ${taskId} a maximum of ${maxScore} p; the examination structure allows ${structureMax} p.`);
+      reasons.push(msg().maxAboveStructure(taskId, maxScore, structureMax));
       maxScore = structureMax;
     } else if (!isSubtask && maxScore < structureMax) {
       // Not corrected: older or practice papers can have other task values, and the HVP is the authority.
-      reasons.push(`The model gave task ${taskId} a maximum of ${maxScore} p; the examination structure expects ${structureMax} p.`);
+      reasons.push(msg().maxBelowStructure(taskId, maxScore, structureMax));
     }
   }
 
@@ -157,14 +158,14 @@ export function normalizeGradedTask(raw: any, subject: Subject, session?: ExamSe
       Math.max(0, criteria.reduce((s, c) => s + c.awardedPoints, 0) + adjustments.reduce((s, a) => s + a.points, 0))
     );
     if (criteriaMax !== maxScore) {
-      reasons.push(`The scoring items add up to ${criteriaMax} p but the task maximum is ${maxScore} p.`);
+      reasons.push(msg().itemsDoNotAddUp(criteriaMax, maxScore));
     }
     if (stated !== undefined && stated !== computed) {
-      reasons.push(`The model stated ${stated} p but its scoring items add up to ${computed} p; the computed value is used.`);
+      reasons.push(msg().statedScoreDiffers(stated, computed));
     }
     score = computed;
   } else if (stated !== undefined) {
-    reasons.push('The model gave no scoring items for this task, so the score could not be checked.');
+    reasons.push(msg().noScoringItems());
     score = Math.min(maxScore, Math.max(0, stated));
   } else {
     throw new InvalidGradingOutput(`Task ${taskId} has neither a score nor scoring items.`);
@@ -172,7 +173,7 @@ export function normalizeGradedTask(raw: any, subject: Subject, session?: ExamSe
 
   const confidence = readConfidence(raw?.confidence);
   const confidenceNote = text(raw?.confidenceNote ?? raw?.confidenceNotes) || undefined;
-  if (confidence === 'Low') reasons.push(confidenceNote || 'The model reported low confidence in this grade.');
+  if (confidence === 'Low') reasons.push(confidenceNote || msg().lowConfidence());
 
   // The model's error list is kept only if it accounts for exactly the lost points.
   let errors = readErrors(raw?.errors);
@@ -202,7 +203,7 @@ export function normalizeGradedTask(raw: any, subject: Subject, session?: ExamSe
     errors,
     skills: [{ skill, performance: performanceFor(score, maxScore) }],
     gradingExplanation:
-      summary || (attempted ? (score === maxScore ? 'All criteria met.' : 'See the scoring items.') : 'Task not attempted.'),
+      summary || (attempted ? (score === maxScore ? msg().allCriteriaMet() : msg().seeScoringItems()) : msg().notAttempted()),
     criteria: criteria.length > 0 ? criteria : undefined,
     adjustments: adjustments.length > 0 ? adjustments : undefined,
     correctApproach,
@@ -259,10 +260,10 @@ export function mergeGradingRuns(runs: ExamTask[][], tolerance = 1): ExamTask[] 
     const reasons = [...(chosen.reviewReasons || [])];
     const spread = Math.max(...scores) - Math.min(...scores);
     if (spread > tolerance) {
-      reasons.push(`Independent grading runs disagreed: ${scores.join(', ')} p. The middle value is shown.`);
+      reasons.push(msg().runsDisagree(scores));
     }
     if (versions.length < runs.length) {
-      reasons.push(`Only ${versions.length} of ${runs.length} grading runs found an answer to this task.`);
+      reasons.push(msg().runsMissing(versions.length, runs.length));
     }
     merged.push({
       ...chosen,
@@ -276,27 +277,30 @@ export function mergeGradingRuns(runs: ExamTask[][], tolerance = 1): ExamTask[] 
 
 /** A readable report of the structured result, shown by "View Full Report". */
 export function renderGradingReport(tasks: ExamTask[]): string {
+  const m = msg();
   const lines: string[] = [];
   for (const t of tasks) {
-    lines.push(`## Task ${t.taskId}${t.title ? `: ${t.title}` : ''}`, '', `Score: ${t.score} / ${t.maxScore}`);
-    if (t.confidence) lines.push(`Confidence: ${t.confidence}${t.confidenceNote ? ` (${t.confidenceNote})` : ''}`);
-    if (t.runScores && t.runScores.length > 1) lines.push(`Grading runs: ${t.runScores.join(', ')}`);
+    lines.push(`## ${m.reportTask} ${t.taskId}${t.title ? `: ${t.title}` : ''}`, '', `${m.reportScore}: ${t.score} / ${t.maxScore}`);
+    if (t.confidence) {
+      lines.push(`${m.reportConfidence}: ${m.confidence(t.confidence)}${t.confidenceNote ? ` (${t.confidenceNote})` : ''}`);
+    }
+    if (t.runScores && t.runScores.length > 1) lines.push(`${m.reportRuns}: ${t.runScores.join(', ')}`);
     lines.push('', t.gradingExplanation, '');
     if (t.criteria?.length) {
-      lines.push('### Scoring items');
+      lines.push(`### ${m.reportItems}`);
       for (const c of t.criteria) {
         lines.push(`- ${c.awardedPoints} / ${c.maxPoints} p: ${c.description}${c.comment ? ` (${c.comment})` : ''}`);
       }
       lines.push('');
     }
     if (t.adjustments?.length) {
-      lines.push('### Adjustments');
+      lines.push(`### ${m.reportAdjustments}`);
       for (const a of t.adjustments) lines.push(`- ${a.points > 0 ? '+' : ''}${a.points} p: ${a.reason}`);
       lines.push('');
     }
-    if (t.correctApproach) lines.push('### Correct approach', t.correctApproach, '');
+    if (t.correctApproach) lines.push(`### ${m.reportApproach}`, t.correctApproach, '');
     if (t.reviewReasons?.length) {
-      lines.push('### Check by hand');
+      lines.push(`### ${m.reportCheck}`);
       for (const r of t.reviewReasons) lines.push(`- ${r}`);
       lines.push('');
     }

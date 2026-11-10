@@ -44,7 +44,8 @@ are never logged or stored.
    exam is graded twice independently; a task is marked "check by hand" when the runs differ by
    more than one point, the arithmetic does not add up, or the model reports low confidence.
 
-Settings are listed in `.env.example`.
+Feedback is written in Finnish; set `FEEDBACK_LANGUAGE=en` for English. All settings are listed in
+`.env.example`.
 
 ## Checking accuracy
 

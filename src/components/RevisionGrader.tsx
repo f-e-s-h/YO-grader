@@ -462,6 +462,54 @@ export function RevisionGrader({
                     </div>
                   </div>
 
+                  {/* Points per scoring item, with whole-task deductions and caps */}
+                  {task.criteriaChecklist && task.criteriaChecklist.length > 0 && (
+                    <div className="p-5 rounded-xl border border-zinc-200 bg-white space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                        Scoring items ({task.criteriaChecklist.length})
+                      </p>
+                      <ul className="space-y-1">
+                        {task.criteriaChecklist.map((c, i) => (
+                          <li key={i} className="text-sm flex items-start gap-2 border border-zinc-200 p-2 rounded">
+                            <span
+                              className={`font-bold font-mono shrink-0 ${
+                                c.pointsEarned === c.pointsAllocated
+                                  ? 'text-emerald-700'
+                                  : c.pointsEarned > 0
+                                  ? 'text-amber-700'
+                                  : 'text-rose-700'
+                              }`}
+                            >
+                              {c.pointsEarned}/{c.pointsAllocated}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <LatexText content={c.criterion} />
+                              {c.feedback && (
+                                <div className="text-zinc-600 text-xs mt-0.5">
+                                  <LatexText content={c.feedback} />
+                                </div>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                        {(task.adjustments || []).map((a, i) => (
+                          <li
+                            key={`adj-${i}`}
+                            className="text-sm flex items-start gap-2 border border-zinc-200 bg-zinc-50 p-2 rounded"
+                          >
+                            <span className="font-bold font-mono shrink-0 text-rose-700">
+                              {a.points > 0 ? '+' : ''}
+                              {a.points}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <LatexText content={a.reason} />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* Official Model Approach */}
                   {task.correctApproach && (
                     <div className="p-5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
