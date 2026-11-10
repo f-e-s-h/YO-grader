@@ -126,6 +126,12 @@ export function HintLadderView({
   const pollJobStatus = async (jobId: string) => {
     try {
       const res = await fetch(`/api/hints/status/${jobId}`);
+      if (res.status === 404) {
+        // Job registry is in server memory; a restart loses the job.
+        setIsSubmitting(false);
+        setErrorMessage('The hint job was lost because the server restarted. Please submit again.');
+        return;
+      }
       const data = await res.json();
 
       if (data.status === 'completed' && data.result) {

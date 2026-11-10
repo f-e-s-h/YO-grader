@@ -2,6 +2,7 @@ import { useState, useMemo, useRef } from 'react';
 import { GradedExam, MistakeReviewItem, PostExamActionPlan, TaskResult } from '../types';
 import { SKILL_LABELS } from '../constants/skills';
 import { groupTasksByYtlSections } from '../utils/ytlSections';
+import { getRootProblemNumber } from '../utils/examStructure';
 import { LatexText } from './LatexText';
 import { PostExamPlanCard } from './PostExamPlanCard';
 import {
@@ -58,8 +59,19 @@ export function ExamResultView({
 
   // Auto-graded Section state (e.g. Physics OSA 1 multiple choice)
   const isPhysics = exam.exam.subject === 'physics';
+  const examSession = useMemo(
+    () => ({ year: exam.exam.year, season: exam.exam.season }),
+    [exam.exam.year, exam.exam.season]
+  );
+  // Until the user enters the Part 1 score, use what the grading found for task 1 (if anything),
+  // so this view and the exam list show the same total.
+  const gradedPartOneScore = isPhysics
+    ? (exam.tasks || [])
+        .filter((t) => getRootProblemNumber(t.taskId) === 1)
+        .reduce((sum, t) => sum + (t.score || 0), 0)
+    : 0;
   const [autoGradedScore, setAutoGradedScore] = useState<number>(
-    exam.autoGradedSection?.score ?? (isPhysics ? 0 : 0)
+    exam.autoGradedSection?.score ?? gradedPartOneScore
   );
   const [autoGradedMax, setAutoGradedMax] = useState<number>(
     exam.autoGradedSection?.maxScore ?? (isPhysics ? 20 : 0)
@@ -79,9 +91,10 @@ export function ExamResultView({
       exam.tasks || [],
       isPhysics || autoGradedMax > 0
         ? { score: effectiveAutoScore, maxScore: effectiveAutoMax }
-        : undefined
+        : undefined,
+      examSession
     );
-  }, [exam.exam.subject, exam.tasks, effectiveAutoScore, effectiveAutoMax, isPhysics, autoGradedMax]);
+  }, [exam.exam.subject, exam.tasks, effectiveAutoScore, effectiveAutoMax, isPhysics, autoGradedMax, examSession]);
 
   // Total score calculated strictly under official YTL section rules and quotas
   const totalScore = useMemo(() => {
@@ -112,10 +125,12 @@ export function ExamResultView({
     saveTimeoutRef.current = setTimeout(async () => {
       setIsSavingAutoGrade(true);
       try {
-        const sectionsAfterChange = groupTasksByYtlSections(exam.exam.subject, exam.tasks || [], {
-          score: newScore,
-          maxScore: newMax,
-        });
+        const sectionsAfterChange = groupTasksByYtlSections(
+          exam.exam.subject,
+          exam.tasks || [],
+          { score: newScore, maxScore: newMax },
+          examSession
+        );
         const updatedTotal = sectionsAfterChange.reduce((sum, s) => sum + s.earnedScore, 0);
         const updatedMax = sectionsAfterChange.reduce((sum, s) => sum + s.maxScore, 0);
         const updatedPercentage = updatedMax > 0 ? Math.round((updatedTotal / updatedMax) * 100) : 0;

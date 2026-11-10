@@ -1,6 +1,11 @@
 import { GoogleGenAI, ThinkingLevel, MediaResolution, HarmCategory, HarmBlockThreshold } from '@google/genai';
 import crypto from 'crypto';
-import { getGradingSystemPrompt, getMistakeReviewSystemPrompt, getHintLadderSystemPrompt } from './gradingPrompts';
+import {
+  getGradingSystemPrompt,
+  buildGradingUserPrompt,
+  getMistakeReviewSystemPrompt,
+  getHintLadderSystemPrompt,
+} from './gradingPrompts';
 import {
   GradedExam,
   MistakeReviewItem,
@@ -17,6 +22,7 @@ import {
   ParsedExamTask,
 } from '../src/types';
 import { canonicalizeSkill } from '../src/utils/skillMapping';
+import { computeExamTotals } from '../src/utils/ytlSections';
 
 let aiClient: GoogleGenAI | null = null;
 
@@ -198,6 +204,23 @@ export function logGeminiUsage(model: string, usageMetadata: any): void {
   }
 }
 
+/** Upper bound for a single model call. Override with LLM_TIMEOUT_MS. */
+const MODEL_CALL_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 8 * 60 * 1000;
+
+/**
+ * Errors that will fail the same way on every model in a cascade (bad or missing API key,
+ * no permission). Trying the remaining models only wastes uploads.
+ */
+export function isFatalProviderError(err: any): boolean {
+  const status = err?.status ?? err?.code;
+  const msg = String(err?.message || err || '');
+  return (
+    status === 401 ||
+    status === 403 ||
+    /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED|GEMINI_API_KEY is not configured/i.test(msg)
+  );
+}
+
 function getGenAI(): GoogleGenAI {
   if (!aiClient) {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -209,7 +232,15 @@ function getGenAI(): GoogleGenAI {
 
     (client.models as any).generateContent = async (params: any) => {
       try {
-        const response = await originalGenerateContent(params);
+        // Without a deadline a stalled request would leave the grading job "processing" forever.
+        const withDeadline = {
+          ...params,
+          config: {
+            ...(params?.config || {}),
+            abortSignal: params?.config?.abortSignal ?? AbortSignal.timeout(MODEL_CALL_TIMEOUT_MS),
+          },
+        };
+        const response = await originalGenerateContent(withDeadline);
         logGeminiUsage(params?.model, response?.usageMetadata || {});
         return response;
       } catch (err: any) {
@@ -363,10 +394,13 @@ export async function getOrCreateExamContextCache(
   systemPrompt: string
 ): Promise<string | null> {
   try {
+    // A Gemini cache stores the system instruction together with the documents. The prompt is part
+    // of the key so that grading, revision and hints never reuse each other's cache (and prompt).
+    const promptKey = crypto.createHash('sha256').update(systemPrompt).digest('hex').slice(0, 12);
     const keysToCheck: string[] = [];
-    if (identifier.sha256) keysToCheck.push(`${model}:hash:${identifier.sha256}`);
-    if (identifier.examKey) keysToCheck.push(`${model}:exam:${identifier.examKey}`);
-    if (identifier.examId) keysToCheck.push(`${model}:examId:${identifier.examId}`);
+    if (identifier.sha256) keysToCheck.push(`${model}:${promptKey}:hash:${identifier.sha256}`);
+    if (identifier.examKey) keysToCheck.push(`${model}:${promptKey}:exam:${identifier.examKey}`);
+    if (identifier.examId) keysToCheck.push(`${model}:${promptKey}:examId:${identifier.examId}`);
 
     // 1. Check for an active cache in our store matching any identifier key
     for (const key of keysToCheck) {
@@ -427,24 +461,6 @@ export async function getOrCreateExamContextCache(
   }
   return null;
 }
-
-/**
- * The exact grading user prompt sent on every "Grade Exam" execution.
- * Configured with concise LaTeX, streamlined formatting rules, and official YTL task structures:
- * - Long Math: 13 tasks total, answer 10 (Part A tasks 1–6 answer 5; Part B1 tasks 7–10 answer 3; Part B2 tasks 11–13 answer 2). All 12p each.
- * - Physics: 11 tasks total, answer 7 (Part 1 auto-graded 20p; Part 2 tasks 2–8 answer 4, 15p each; Part 3 tasks 9–11 answer 2, 20p each).
- */
-export const EXACT_GRADING_USER_PROMPT =
-  'Grade my submitted answers for this examination. Use the official YTL assessment instructions and official solution as the primary authority for scoring. Grade each answered task independently, award partial credit where justified, and do not infer reasoning that I did not submit. First solve each task yourself, then compare my actual answer against the official criteria. Treat the visual PDF as authoritative if extracted text is malformed.\n\n' +
-  'OFFICIAL YTL EXAM STRUCTURE AND TASK VALUES:\n' +
-  '- Long Mathematics (MAA): 13 tasks in exam, answer 10. All tasks are 12 points each. (Part A tasks 1–6, answer 5; Part B1 tasks 7–10, answer 3; Part B2 tasks 11–13, answer 2). Total 120 points.\n' +
-  '- Physics (FY): 11 tasks in exam, answer 7. Part 1 is auto-graded (Task 1, 20p). Part 2 contains 7 tasks (Tasks 2–8, 15p each, answer 4). Part 3 contains 3 tasks (Tasks 9–11, 20p each, answer 2). Subtasks can exist (e.g. 2.1, 2.2), but each task total is ALWAYS 15p in Part 2 and 20p in Part 3. Total 120 points.\n\n' +
-  'CRITICAL CONCISENESS & COVERAGE DIRECTIVES:\n' +
-  '1. Complete Coverage: Grade EVERY task that the student answered across the entire submission from first to last before printing the final total score summary. Do not omit or stop before finishing every answered task.\n' +
-  '2. Streamlined Per-Task Format: Keep justifications compact and high-density:\n' +
-  '   - If a task earns full marks (e.g. 15/15 p in Physics Part 2, 20/20 p in Physics Part 3, or 12/12 p in Long Math), write a single concise sentence under "### What is correct" (e.g. "- Fully correct; all steps and final answer comply with YTL criteria.") and leave deductions blank.\n' +
-  '   - If points are lost, state the exact point deduction and physical/mathematical cause in 1-2 direct bullet points under "### Points lost" and "### Why". Keep "### Correct approach" to 1-2 sentences.\n' +
-  '3. Concise LaTeX: Avoid sprawling multi-line algebraic scratchpad expansions or repeating elementary arithmetic steps. Wrap key formulas and expressions in standard LaTeX delimiters ($...$ for inline, $$...$$ for display) so they render cleanly in the UI.';
 
 /**
  * Default ordered model cascade for full exams: starts at gemini-3.8-flash
@@ -509,6 +525,7 @@ export async function callWithRetry<T>(
       return await operation(attempt);
     } catch (err: any) {
       lastError = err;
+      if (isFatalProviderError(err)) break;
       const errMsg = String(err?.message || err || '');
       const errStatus = err?.status || err?.code;
       const is503 =
@@ -830,9 +847,7 @@ export function parseGradingMarkdown(
             subject,
             year: Number(year) || parsedJson.exam.year || new Date().getFullYear(),
             season: season || parsedJson.exam.season || 'spring',
-            score: parsedJson.exam.score ?? 0,
-            maxScore: parsedJson.exam.maxScore ?? 120,
-            percentage: parsedJson.exam.percentage ?? 0,
+            ...computeExamTotals(subject, parsedJson.tasks, undefined, { year: Number(year), season }),
           },
           tasks: parsedJson.tasks,
           createdAt: new Date().toISOString(),
@@ -849,8 +864,13 @@ export function parseGradingMarkdown(
   // Parse Table Errors from "## ERROR LOG"
   const errorMap: Record<string, TaskError[]> = {};
   const tableRowRegex = /\|\s*([0-9a-zA-Z\.\-_]+)\s*\|\s*([^|\n]+?)\s*\|\s*([^|\n]+?)\s*\|\s*([0-9]+)\s*\|\s*([^|\n]*?)\s*\|/g;
+  // Only rows of the "## ERROR LOG" table are deductions; other tables in the report are not.
+  const errorLogStart = rawText.search(/##+\s*ERROR\s*LOG/i);
+  const afterErrorLog = errorLogStart >= 0 ? rawText.slice(errorLogStart) : '';
+  const nextHeading = afterErrorLog.slice(2).search(/\n##+\s/);
+  const errorLogText = nextHeading >= 0 ? afterErrorLog.slice(0, nextHeading + 2) : afterErrorLog;
   let rowMatch: RegExpExecArray | null;
-  while ((rowMatch = tableRowRegex.exec(rawText)) !== null) {
+  while ((rowMatch = tableRowRegex.exec(errorLogText)) !== null) {
     const rawTaskId = rowMatch[1].trim();
     if (rawTaskId.toLowerCase() === 'task' || rawTaskId.includes('---')) continue;
 
@@ -868,11 +888,12 @@ export function parseGradingMarkdown(
 
   // Parse individual task blocks: ## Task X or ## Task X: Title
   const tasks: ExamTask[] = [];
-  const taskBlockRegex = /(?:^|\n)##+\s*Task\s+([0-9a-zA-Z\.\-_]+)(?:[ \t]*:[ \t]*([^\n]*))?([\s\S]*?)(?=(?:\n##+\s*Task\s+[0-9a-zA-Z\.\-_]+|\n##+\s*(?:TOTAL\s*SCORE|FINAL\s*EXAM\s*REPORT|PERFORMANCE\s*ANALYSIS|ERROR\s*LOG)|$))/gi;
+  const taskBlockRegex = /(?:^|\n)##+\s*\**(?:Task|Tehtävä)\s+([0-9a-zA-Z\.\-_]+)\**(?:[ \t]*:[ \t]*([^\n]*))?([\s\S]*?)(?=(?:\n##+\s*\**(?:Task|Tehtävä)\s+[0-9a-zA-Z\.\-_]+|\n##+\s*(?:TOTAL\s*SCORE|FINAL\s*EXAM\s*REPORT|PERFORMANCE\s*ANALYSIS|ERROR\s*LOG)|$))/gi;
 
   let taskMatch: RegExpExecArray | null;
   let hasLowConfidenceTask = false;
   let lowConfidenceReason = '';
+  const unreadableScoreTasks: string[] = [];
 
   while ((taskMatch = taskBlockRegex.exec(rawText)) !== null) {
     const taskId = taskMatch[1].trim();
@@ -880,8 +901,12 @@ export function parseGradingMarkdown(
     const taskContent = taskMatch[3].trim();
 
     // Extract Score: X / Y
-    const scoreMatch = /Score\s*[:=]?\s*([0-9]+)\s*\/\s*([0-9]+)/i.exec(taskContent);
-    const score = scoreMatch ? parseInt(scoreMatch[1], 10) : 0;
+    // Tolerates markdown emphasis and a unit, e.g. "**Score:** 9 / 12" or "Score: 9 p / 12 p".
+    const scoreMatch = /(?:Score|Pisteet)\**\s*[:=]?\s*\**\s*([0-9]+)\s*(?:p\.?|pistettä)?\s*\/\s*([0-9]+)/i.exec(taskContent);
+    if (!scoreMatch) {
+      // A missing score must not silently become 0 points.
+      unreadableScoreTasks.push(taskId);
+    }
     
     // Official YTL point allocation:
     // Long Math: 12p for every task
@@ -890,7 +915,8 @@ export function parseGradingMarkdown(
     const defaultMax = subject === 'physics'
       ? (taskNum === 1 ? 20 : taskNum >= 9 ? 20 : 15)
       : 12;
-    const maxScore = scoreMatch ? parseInt(scoreMatch[2], 10) : defaultMax;
+    const maxScore = scoreMatch ? parseInt(scoreMatch[2], 10) || defaultMax : defaultMax;
+    const score = scoreMatch ? Math.min(maxScore, Math.max(0, parseInt(scoreMatch[1], 10))) : 0;
 
     // Confidence: High / Medium / Low
     const confMatch = /Confidence\s*[:=]?\s*(High|Medium|Low)/i.exec(taskContent);
@@ -917,10 +943,9 @@ export function parseGradingMarkdown(
     const correctApproachText = correctApproachMatch ? correctApproachMatch[1].trim() : '';
 
     // Status and Result determination
+    // Only a task without points can be "not attempted"; the phrase alone may refer to one subpart.
     const isUnattempted =
-      taskContent.toLowerCase().includes('not attempted') ||
-      taskContent.toLowerCase().includes('unanswered') ||
-      taskContent.toLowerCase().includes('did not answer');
+      score === 0 && /not attempted|unanswered|did not answer|ei vastattu|vastaamatta/i.test(taskContent);
 
     let status: 'completed' | 'incomplete' | 'not_attempted' = 'completed';
     let result: 'correct' | 'partially_correct' | 'incorrect' | null = 'correct';
@@ -1009,21 +1034,15 @@ export function parseGradingMarkdown(
     });
   }
 
-  // Parse Total Score & Percentage
-  const totalScoreMatch = /(?:##\s*)?TOTAL\s*SCORE\s*[:\n\r*#]+\s*([0-9]+)\s*\/\s*([0-9]+)/i.exec(rawText);
-  let totalScore = totalScoreMatch ? parseInt(totalScoreMatch[1], 10) : 0;
-  let maxScore = totalScoreMatch ? parseInt(totalScoreMatch[2], 10) : 120;
+  // The total is always computed from the task scores under the official section rules.
+  // A total stated by the model is not trusted: it can contradict its own task scores.
+  const totals = computeExamTotals(subject, tasks, undefined, { year: Number(year), season });
 
-  // If total score wasn't explicitly parsed, compute from tasks (scale to official 120)
-  if (!totalScoreMatch && tasks.length > 0) {
-    totalScore = tasks.reduce((sum, t) => sum + t.score, 0);
-    maxScore = 120;
-  }
-
-  const percentageMatch = /(?:##\s*)?PERCENTAGE\s*[:\n\r*#]+\s*([0-9]+(?:\.[0-9]+)?)\s*%/i.exec(rawText);
-  let percentage = percentageMatch ? Math.round(parseFloat(percentageMatch[1])) : 0;
-  if (!percentageMatch && maxScore > 0) {
-    percentage = Math.round((totalScore / maxScore) * 100);
+  if (unreadableScoreTasks.length > 0) {
+    hasLowConfidenceTask = true;
+    lowConfidenceReason =
+      `The score of task ${unreadableScoreTasks.join(', ')} could not be read from the model's report and is shown as 0. ` +
+      'Check the full report or grade the exam again.';
   }
 
   // Global reliability check
@@ -1041,9 +1060,7 @@ export function parseGradingMarkdown(
       subject,
       year: Number(year) || new Date().getFullYear(),
       season: season || 'spring',
-      score: totalScore,
-      maxScore: maxScore || 120,
-      percentage,
+      ...totals,
     },
     tasks,
     createdAt: new Date().toISOString(),
@@ -1071,7 +1088,8 @@ export async function gradeExam(params: GradeExamRequestParams): Promise<GradedE
   const ai = getGenAI();
 
   // Select the dedicated system instruction set based on subject
-  const systemPrompt = getGradingSystemPrompt(params.subject);
+  const session = { year: params.year, season: params.season };
+  const systemPrompt = getGradingSystemPrompt(params.subject, session);
   const cacheKey = `${params.subject}_${params.year}_${params.season}`;
 
   // Multimodal input parts:
@@ -1128,7 +1146,7 @@ export async function gradeExam(params: GradeExamRequestParams): Promise<GradedE
   };
 
   const promptPart = {
-    text: EXACT_GRADING_USER_PROMPT,
+    text: buildGradingUserPrompt(params.subject, session),
   };
 
   // Ordered cascade: gemini-3.8-flash -> gemini-3.7-flash -> gemini-3.6-flash -> gemini-3.5-flash
@@ -1194,6 +1212,7 @@ export async function gradeExam(params: GradeExamRequestParams): Promise<GradedE
       }
     } catch (err: any) {
       lastGradingError = err;
+      if (isFatalProviderError(err)) break;
       console.warn(
         `[gradeExam] Model ${model} encountered an error. Cascading to next model tier in sequence...`,
         err?.message || err
@@ -1237,6 +1256,15 @@ export async function gradeExam(params: GradeExamRequestParams): Promise<GradedE
     } catch {
       console.warn('No structured tasks parsed from model output. Raw response:', responseText.slice(0, 500));
     }
+  }
+
+  // Totals are always recomputed from the tasks (covers the JSON recovery path above as well).
+  Object.assign(examRecord.exam, computeExamTotals(params.subject, examRecord.tasks || [], undefined, session));
+
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    examRecord.lowConfidence = true;
+    examRecord.lowConfidenceReason =
+      'The model ran out of output space before finishing the report, so the last tasks may be missing or incomplete. Grade the exam again.';
   }
 
   if (params.ytlFile) {
@@ -1387,6 +1415,7 @@ Return STRICT JSON object only.`;
       }
     } catch (err: any) {
       lastReviewError = err;
+      if (isFatalProviderError(err)) break;
       console.warn(
         `[reviewMistakes] Model ${model} encountered an error. Cascading to next model tier in sequence...`,
         err?.message || err
@@ -1593,7 +1622,11 @@ export async function gradeRevisionProblem(params: GradeRevisionRequestParams): 
           const normalizedTasks: GradedRevisionTask[] = rawTasks.map((t: any, idx: number) => {
             const taskId = String(t.taskId || params.taskNumberHint || `Task ${idx + 1}`);
             const maxScore = Number(t.maxScore) || 12;
-            const score = Math.min(maxScore, Math.max(0, Number(t.score) ?? maxScore));
+            const rawScore = Number(t.score);
+            if (t.score === undefined || t.score === null || !Number.isFinite(rawScore)) {
+              throw new Error(`Model ${model} returned no numeric score for task ${taskId}.`);
+            }
+            const score = Math.min(maxScore, Math.max(0, rawScore));
             const status = score === maxScore ? 'completed' : score > 0 ? 'completed' : 'incomplete';
             const result = score === maxScore ? 'correct' : score > 0 ? 'partially_correct' : 'incorrect';
 
@@ -1669,6 +1702,7 @@ export async function gradeRevisionProblem(params: GradeRevisionRequestParams): 
       }
     } catch (err: any) {
       lastRevisionError = err;
+      if (isFatalProviderError(err)) break;
       console.warn(
         `[gradeRevisionProblem] Model ${model} encountered an error. Cascading to next tier...`,
         err?.message || err
@@ -1901,6 +1935,7 @@ export async function generateHintLadder(
       }
     } catch (err: any) {
       lastHintError = err;
+      if (isFatalProviderError(err)) break;
       console.warn(
         `[generateHintLadder] Model ${model} encountered an error. Cascading to next tier...`,
         err?.message || err
@@ -2062,6 +2097,7 @@ export async function parseExamPdfWithGemini(
       }
     } catch (err: any) {
       lastError = err;
+      if (isFatalProviderError(err)) break;
       console.warn(`[parseExamPdfWithGemini] Model ${model} error:`, err?.message || err);
     }
   }

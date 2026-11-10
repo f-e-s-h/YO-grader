@@ -129,6 +129,14 @@ export function RevisionGrader({
     pollIntervalRef.current = setInterval(async () => {
       try {
         const res = await fetch(`/api/grade-revision/status/${jobId}`);
+        if (res.status === 404) {
+          // Job registry is in server memory; a restart loses the job.
+          if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+          setIsSubmitting(false);
+          setJobId(null);
+          setErrorMessage('The grading job was lost because the server restarted. Please submit again.');
+          return;
+        }
         const data = await res.json();
 
         if (data.stage) {

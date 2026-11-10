@@ -156,6 +156,15 @@ export function NewExamForm({ onExamGraded }: NewExamFormProps) {
           const statusRes = await fetch(`/api/grade/status/${jobId}`);
           const statusContentType = statusRes.headers.get('content-type') || '';
 
+          // The job registry lives in server memory, so a restart loses the job. Stop instead of polling forever.
+          if (statusRes.status === 404) {
+            isPollingRef.current = false;
+            if (timerRef.current) clearInterval(timerRef.current);
+            setIsLoading(false);
+            setGeneralError('The grading job was lost because the server restarted. Please submit the exam again.');
+            return;
+          }
+
           if (statusContentType.includes('application/json')) {
             const statusData = await statusRes.json();
             consecutiveErrors = 0;
@@ -185,13 +194,15 @@ export function NewExamForm({ onExamGraded }: NewExamFormProps) {
         } catch (pollErr) {
           console.warn('[Polling warning]:', pollErr);
           consecutiveErrors++;
-          if (consecutiveErrors > 15) {
-            isPollingRef.current = false;
-            if (timerRef.current) clearInterval(timerRef.current);
-            setIsLoading(false);
-            setGeneralError('Lost connection to grading service. Please check your internet connection and try again.');
-            return;
-          }
+        }
+
+        // Counts both failed requests and non-JSON replies (e.g. a proxy error page).
+        if (consecutiveErrors > 15) {
+          isPollingRef.current = false;
+          if (timerRef.current) clearInterval(timerRef.current);
+          setIsLoading(false);
+          setGeneralError('Lost connection to grading service. Please check your internet connection and try again.');
+          return;
         }
 
         // Schedule next poll in 2.5 seconds

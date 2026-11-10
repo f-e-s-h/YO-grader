@@ -1,4 +1,5 @@
 import { GradedExam } from '../types';
+import { computeTotalsForExam } from '../utils/ytlSections';
 import { FileCheck, Trash2, ArrowRight, PlusCircle, AlertTriangle } from 'lucide-react';
 
 interface ExamsListProps {
@@ -56,7 +57,10 @@ export function ExamsList({
 
       <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-xs">
         <div className="divide-y divide-zinc-200">
-          {exams.map((exam) => (
+          {exams.map((exam) => {
+            // Same calculation as the result view, so both always show the same total.
+            const totals = computeTotalsForExam(exam);
+            return (
             <div
               key={exam.id}
               className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/70 transition-colors"
@@ -84,19 +88,19 @@ export function ExamsList({
               <div className="flex items-center gap-4 sm:gap-6 justify-between sm:justify-end">
                 <div className="text-right">
                   <p className="text-lg font-bold text-zinc-900">
-                    {exam.exam.score}{' '}
-                    <span className="text-xs font-normal text-zinc-400">/ {exam.exam.maxScore}</span>
+                    {totals.score}{' '}
+                    <span className="text-xs font-normal text-zinc-400">/ {totals.maxScore}</span>
                   </p>
                   <p
                     className={`text-xs font-bold ${
-                      exam.exam.percentage >= 80
+                      totals.percentage >= 80
                         ? 'text-emerald-600'
-                        : exam.exam.percentage >= 50
+                        : totals.percentage >= 50
                         ? 'text-amber-600'
                         : 'text-rose-600'
                     }`}
                   >
-                    {exam.exam.percentage}%
+                    {totals.percentage}%
                   </p>
                 </div>
 
@@ -121,7 +125,8 @@ export function ExamsList({
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

@@ -24,6 +24,7 @@ import {
   deleteRevision,
 } from './server/storage';
 import { GradedExam, RevisionGradingResult, HintLadderResult } from './src/types';
+import { computeTotalsForExam } from './src/utils/ytlSections';
 
 dotenv.config();
 
@@ -34,10 +35,11 @@ const PORT = 3000;
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
-// Multer memory storage (up to 50MB per file)
+// Multer memory storage. 30 MB per file matches the limit stated in the upload error message
+// and stays under the 32 MB request limit of the hosting proxy.
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 },
+  limits: { fileSize: 30 * 1024 * 1024 },
 });
 
 // API Routes FIRST
@@ -88,11 +90,23 @@ app.put('/api/exams/:id', async (req, res) => {
     if (!existing) {
       return res.status(404).json({ success: false, error: 'Exam not found' });
     }
-    const updatedExam: GradedExam = {
-      ...existing,
-      ...req.body,
-      id: existing.id,
-    };
+    // Only the manually entered Part 1 score and the totals derived from it can be changed here.
+    const body = req.body || {};
+    const updatedExam: GradedExam = { ...existing };
+    if (body.autoGradedSection && typeof body.autoGradedSection === 'object') {
+      const score = Number(body.autoGradedSection.score);
+      const maxScore = Number(body.autoGradedSection.maxScore);
+      if (!Number.isFinite(score) || !Number.isFinite(maxScore) || score < 0 || maxScore <= 0 || score > maxScore) {
+        return res.status(400).json({ success: false, error: 'Invalid auto-graded section score.' });
+      }
+      updatedExam.autoGradedSection = {
+        score,
+        maxScore,
+        title: typeof body.autoGradedSection.title === 'string' ? body.autoGradedSection.title : undefined,
+        notes: typeof body.autoGradedSection.notes === 'string' ? body.autoGradedSection.notes : undefined,
+      };
+    }
+    updatedExam.exam = { ...existing.exam, ...computeTotalsForExam(updatedExam) };
     await saveExam(updatedExam);
     res.json({ success: true, exam: updatedExam });
   } catch (error: any) {

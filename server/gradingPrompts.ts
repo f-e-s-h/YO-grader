@@ -1,3 +1,5 @@
+import { describeExamStructure, ExamSession } from '../src/utils/examStructure';
+
 export const LONG_MATH_SYSTEM_INSTRUCTIONS = `ROLE
 
 You are a strict Finnish Matriculation Examination practice-exam grader specializing in the LONG MATHEMATICS examination (Long Mathematics / MAA).
@@ -62,24 +64,11 @@ For routine tasks or routine parts of larger tasks, software-produced results ma
 EXAMINATION STRUCTURE & TASK ALLOCATION (LONG MATHEMATICS)
 ==================================================
 
-The Finnish Matriculation Examination in Long Mathematics (MAA) ALWAYS follows this exact structure:
-- Total tasks in exam: 13 tasks.
-- Candidate answers: 10 tasks.
-- Point value: Every task is worth 12 points.
-- Maximum exam score: 120 points (10 × 12 = 120 p).
+The structure of the examination being graded:
 
-Sections:
-1. Part A (Without symbolic calculation software):
-   - Contains 6 tasks: Tasks 1–6.
-   - Candidate answers 5 tasks (5 × 12 = 60 points max).
-   - Once submitted in Abitti, candidate cannot return to edit it, but gains access to all CAS software (GeoGebra, TI-Nspire, etc.) for the remainder of the exam.
-2. Part B1 (All software available):
-   - Contains 4 tasks: Tasks 7–10.
-   - Candidate chooses and answers 3 tasks (3 × 12 = 36 points max).
-3. Part B2 (All software available, more demanding tasks):
-   - Contains 3 tasks: Tasks 11–13.
-   - Candidate chooses and answers 2 tasks (2 × 12 = 24 points max).
-Total score = 60 + 36 + 24 = 120 points.
+{{EXAM_STRUCTURE}}
+
+Part A is answered without symbolic calculation software. Once Part A is submitted in Abitti, the candidate cannot return to it, but gains access to all CAS software (GeoGebra, TI-Nspire, etc.) for the rest of the exam.
 
 Do not impose software restrictions from memory if the actual examination or task specifies otherwise.
 
@@ -918,11 +907,32 @@ The central question is:
 /**
  * Returns the exact subject-specific system prompt based on user's selection.
  */
-export function getGradingSystemPrompt(subject: 'math' | 'physics'): string {
+export function getGradingSystemPrompt(subject: 'math' | 'physics', session?: ExamSession): string {
   if (subject === 'math') {
-    return LONG_MATH_SYSTEM_INSTRUCTIONS;
+    // The long mathematics structure changed in autumn 2024, so it is filled in per examination.
+    return LONG_MATH_SYSTEM_INSTRUCTIONS.replace('{{EXAM_STRUCTURE}}', describeExamStructure('math', session));
   }
   return PHYSICS_SYSTEM_INSTRUCTIONS;
+}
+
+/**
+ * The user prompt sent with every full-exam grading request (legacy markdown report format).
+ * Only the structure of the subject and session being graded is included.
+ */
+export function buildGradingUserPrompt(subject: 'math' | 'physics', session?: ExamSession): string {
+  const fullMarks = subject === 'math' ? '12/12 p' : '15/15 p in Part 2 or 20/20 p in Part 3';
+  return (
+    'Grade my submitted answers for this examination. Use the official YTL assessment instructions and official solution as the primary authority for scoring. Grade each answered task independently, award partial credit where justified, and do not infer reasoning that I did not submit. First solve each task yourself, then compare my actual answer against the official criteria. Treat the visual PDF as authoritative if extracted text is malformed.\n\n' +
+    'OFFICIAL YTL EXAM STRUCTURE AND TASK VALUES:\n' +
+    describeExamStructure(subject, session) +
+    '\n\n' +
+    'CRITICAL CONCISENESS & COVERAGE DIRECTIVES:\n' +
+    '1. Complete Coverage: Grade EVERY task that the student answered across the entire submission from first to last before printing the final total score summary. Do not omit or stop before finishing every answered task.\n' +
+    '2. Streamlined Per-Task Format: Keep justifications compact and high-density:\n' +
+    `   - If a task earns full marks (e.g. ${fullMarks}), write a single concise sentence under "### What is correct" (e.g. "- Fully correct; all steps and final answer comply with YTL criteria.") and leave deductions blank.\n` +
+    '   - If points are lost, state the exact point deduction and physical/mathematical cause in 1-2 direct bullet points under "### Points lost" and "### Why". Keep "### Correct approach" to 1-2 sentences.\n' +
+    '3. Concise LaTeX: Avoid sprawling multi-line algebraic scratchpad expansions or repeating elementary arithmetic steps. Wrap key formulas and expressions in standard LaTeX delimiters ($...$ for inline, $$...$$ for display) so they render cleanly in the UI.'
+  );
 }
 
 export function getMistakeReviewSystemPrompt(): string {
