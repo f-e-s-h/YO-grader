@@ -3,7 +3,8 @@ import path from 'path';
 import { GradedExam, RevisionGradingResult } from '../src/types';
 import { canonicalizeSkill } from '../src/utils/skillMapping';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+// DATA_DIR lets tests and the evaluation run against a separate folder.
+const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
 const EXAMS_FILE = path.join(DATA_DIR, 'exams.json');
 const REVISIONS_FILE = path.join(DATA_DIR, 'revisions.json');
 

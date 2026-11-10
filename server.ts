@@ -8,11 +8,12 @@ import {
   reviewMistakes,
   gradeRevisionProblem,
   generateHintLadder,
-  parseExamPdfWithGemini,
+  parseExamPdf,
   UploadedFilePart,
   formatFriendlyErrorMessage,
   checkHasReference,
-} from './server/geminiService';
+  activeProvider,
+} from './server/aiService';
 import {
   getExams,
   getExamById,
@@ -44,7 +45,13 @@ const upload = multer({
 
 // API Routes FIRST
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  let provider: string;
+  try {
+    provider = activeProvider();
+  } catch (err: any) {
+    provider = `misconfigured: ${err.message}`;
+  }
+  res.json({ status: 'ok', provider, timestamp: new Date().toISOString() });
 });
 
 // Get all saved exams
@@ -269,7 +276,7 @@ app.post(
       gradingJobs.set(jobId, {
         id: jobId,
         status: 'processing',
-        stage: 'Ingesting lean reference documents & initiating Gemini grading engine...',
+        stage: 'Preparing the documents...',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
@@ -288,19 +295,21 @@ app.post(
           console.log(`[GradingJob ${jobId}] Starting background evaluation for ${subject} ${parsedYear} (${season})...`);
           const job = gradingJobs.get(jobId);
           if (job) {
-            job.stage = 'Analyzing official scoring rubrics & student calculations...';
+            job.stage = 'Reading the documents...';
             job.updatedAt = Date.now();
           }
 
-          const gradedExam = await gradeExam({
-            subject,
-            year: parsedYear,
-            season,
-            examFile,
-            ytlFile,
-            solutionFile,
-            studentFile,
-          });
+          const onStage = (stage: string) => {
+            const running = gradingJobs.get(jobId);
+            if (running && running.status === 'processing') {
+              running.stage = stage;
+              running.updatedAt = Date.now();
+            }
+          };
+          const gradedExam = await gradeExam(
+            { subject, year: parsedYear, season, examFile, ytlFile, solutionFile, studentFile },
+            { onStage }
+          );
 
           await saveExam(gradedExam);
 
@@ -454,9 +463,7 @@ app.post(
       revisionJobs.set(jobId, {
         id: jobId,
         status: 'processing',
-        stage: hasCached && !hvpFile
-          ? 'Reusing pre-warmed YTL criteria context cache & evaluating revision...'
-          : 'Ingesting student solution & official HVP rubric into Gemini reasoning engine...',
+        stage: hasCached && !hvpFile ? 'Using the stored assessment criteria...' : 'Preparing the documents...',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
@@ -475,18 +482,21 @@ app.post(
           console.log(`[RevisionJob ${jobId}] Evaluating revision problem (task hint: "${taskNumberHint || 'auto-detect'}", examKey: ${examKey || 'none'})...`);
           const job = revisionJobs.get(jobId);
           if (job) {
-            job.stage = 'Matching student reasoning steps line-by-line against official HVP criteria...';
+            job.stage = 'Reading the documents...';
             job.updatedAt = Date.now();
           }
 
-          const revisionResult = await gradeRevisionProblem({
-            studentFile,
-            hvpFile,
-            examKey,
-            examId,
-            taskNumberHint,
-            subject,
-          });
+          const onStage = (stage: string) => {
+            const running = revisionJobs.get(jobId);
+            if (running && running.status === 'processing') {
+              running.stage = stage;
+              running.updatedAt = Date.now();
+            }
+          };
+          const revisionResult = await gradeRevisionProblem(
+            { studentFile, hvpFile, examKey, examId, taskNumberHint, subject },
+            { onStage }
+          );
 
           await saveRevision(revisionResult);
 
@@ -650,9 +660,7 @@ app.post(
       hintJobs.set(jobId, {
         id: jobId,
         status: 'processing',
-        stage: hasCached && !hvpFile
-          ? 'Reusing pre-warmed YTL criteria context cache & analyzing prompt...'
-          : 'Ingesting HVP criteria & your partial work into Gemini reasoning model...',
+        stage: hasCached && !hvpFile ? 'Using the stored assessment criteria...' : 'Preparing the documents...',
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
@@ -671,20 +679,21 @@ app.post(
           console.log(`[HintJob ${jobId}] Starting progressive hint generation for ${taskLabel || 'task'} (${subject}, examKey: ${examKey || 'none'})...`);
           const job = hintJobs.get(jobId);
           if (job) {
-            job.stage = 'Analyzing mathematical foundation & calibrating anti-spoiler tiers...';
+            job.stage = 'Reading the documents...';
             job.updatedAt = Date.now();
           }
 
-          const result = await generateHintLadder({
-            studentFile,
-            studentText,
-            hvpFile,
-            examKey,
-            examId,
-            taskLabel,
-            stuckContext,
-            subject,
-          });
+          const onStage = (stage: string) => {
+            const running = hintJobs.get(jobId);
+            if (running && running.status === 'processing') {
+              running.stage = stage;
+              running.updatedAt = Date.now();
+            }
+          };
+          const result = await generateHintLadder(
+            { studentFile, studentText, hvpFile, examKey, examId, taskLabel, stuckContext, subject },
+            { onStage }
+          );
 
           const currentJob = hintJobs.get(jobId);
           if (currentJob) {
@@ -1337,11 +1346,7 @@ app.post('/api/exam-recommender/parse', upload.single('examPdf'), async (req, re
     const subjectHint = req.body.subject === 'physics' ? 'physics' : req.body.subject === 'math' ? 'math' : undefined;
     console.log(`[POST /api/exam-recommender/parse] Parsing PDF: ${req.file.originalname} (${req.file.size} bytes), hint: ${subjectHint || 'none'}`);
 
-    const parsedExam = await parseExamPdfWithGemini(
-      req.file.buffer,
-      req.file.mimetype || 'application/pdf',
-      subjectHint
-    );
+    const parsedExam = await parseExamPdf(req.file.buffer, req.file.mimetype || 'application/pdf', subjectHint);
 
     res.json({
       success: true,
@@ -1406,6 +1411,11 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`YO Grader server running on http://0.0.0.0:${PORT}`);
+    try {
+      console.log(`AI provider: ${activeProvider()}`);
+    } catch (err: any) {
+      console.error(`AI provider configuration error: ${err.message}`);
+    }
   });
 }
 

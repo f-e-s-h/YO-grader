@@ -279,7 +279,7 @@ export function ExamResultView({
         <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg text-sm text-amber-900 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">Low Confidence Grading Flag</p>
+            <p className="font-semibold">Parts of this result need a manual check</p>
             <p className="text-xs text-amber-800 mt-0.5">
               {exam.lowConfidenceReason ||
                 'Portions of the student submission were difficult to read or partially blurry. The grading did not invent missing steps.'}
@@ -302,6 +302,13 @@ export function ExamResultView({
               Graded on {new Date(exam.createdAt).toLocaleDateString()} at{' '}
               {new Date(exam.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </p>
+            {exam.grading && (
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                {exam.grading.model}
+                {exam.grading.runs > 1 ? ` · ${exam.grading.runs} grading runs` : ''} · {exam.grading.durationSeconds} s ·
+                about ${exam.grading.estimatedCostUsd.toFixed(3)}
+              </p>
+            )}
             {(isPhysics || autoGradedMax > 0) && (
               <p className="text-[11px] text-zinc-500 mt-1 font-medium">
                 Avoin tekoälytarkistus: <span className="font-semibold text-zinc-800">{aiTasksEarned} p</span> · OSA 1 (monivalinta): <span className="font-semibold text-zinc-800">{effectiveAutoScore} / {effectiveAutoMax} p</span>
@@ -623,6 +630,82 @@ export function ExamResultView({
                               YTL Assessment Criteria & Notes:
                             </span>
                             <LatexText content={task.gradingExplanation} as="div" className="space-y-1" />
+                          </div>
+                        )}
+
+                        {/* Why this result should be checked by hand */}
+                        {task.reviewReasons && task.reviewReasons.length > 0 && (
+                          <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 p-3 rounded-md flex items-start gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <div>
+                              <span className="font-semibold block">Check this task by hand</span>
+                              <ul className="list-disc list-inside space-y-0.5 mt-0.5">
+                                {task.reviewReasons.map((reason, i) => (
+                                  <li key={i}>
+                                    <LatexText content={reason} as="span" />
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Points per scoring item of the official criteria */}
+                        {task.criteria && task.criteria.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+                              Scoring items ({task.criteria.length}):
+                            </p>
+                            <ul className="space-y-1">
+                              {task.criteria.map((c, i) => (
+                                <li
+                                  key={i}
+                                  className="text-xs flex items-start gap-2 border border-zinc-200 bg-white p-2 rounded"
+                                >
+                                  <span
+                                    className={`font-bold font-mono shrink-0 ${
+                                      c.awardedPoints === c.maxPoints
+                                        ? 'text-emerald-700'
+                                        : c.awardedPoints > 0
+                                        ? 'text-amber-700'
+                                        : 'text-rose-700'
+                                    }`}
+                                  >
+                                    {c.awardedPoints}/{c.maxPoints}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <LatexText content={c.description} as="span" className="font-medium text-zinc-900" />
+                                    {c.comment && (
+                                      <LatexText content={c.comment} as="div" className="text-zinc-600 mt-0.5" />
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                              {(task.adjustments || []).map((a, i) => (
+                                <li
+                                  key={`adj-${i}`}
+                                  className="text-xs flex items-start gap-2 border border-zinc-200 bg-zinc-50 p-2 rounded"
+                                >
+                                  <span className="font-bold font-mono shrink-0 text-rose-700">
+                                    {a.points > 0 ? '+' : ''}
+                                    {a.points}
+                                  </span>
+                                  <LatexText content={a.reason} as="span" className="min-w-0 flex-1 text-zinc-800" />
+                                </li>
+                              ))}
+                            </ul>
+                            {task.runScores && task.runScores.length > 1 && (
+                              <p className="text-[11px] text-zinc-500">
+                                Independent grading runs: {task.runScores.join(', ')} p
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {task.correctApproach && (
+                          <div className="text-xs text-zinc-700 leading-relaxed">
+                            <span className="font-semibold text-zinc-900 block mb-0.5">Correct approach:</span>
+                            <LatexText content={task.correctApproach} as="div" />
                           </div>
                         )}
 

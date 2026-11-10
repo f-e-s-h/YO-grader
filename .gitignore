@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Transcripts of uploaded documents and reference lookups (personal, rebuilt on demand)
+data/cache/
+# Evaluation output
+eval/results/

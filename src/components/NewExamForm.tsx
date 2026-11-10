@@ -144,7 +144,7 @@ export function NewExamForm({ onExamGraded }: NewExamFormProps) {
         throw new Error('Server did not provide a valid grading job ID.');
       }
 
-      setLoadingStep('Analyzing 40–80 pages of official criteria and student work with Gemini...');
+      setLoadingStep('Reading the documents...');
       isPollingRef.current = true;
 
       // Start resilient polling loop
@@ -443,7 +443,7 @@ export function NewExamForm({ onExamGraded }: NewExamFormProps) {
               </div>
             </div>
             <p className="text-[11px] text-zinc-500 leading-relaxed">
-              Evaluating official assessment criteria and student calculations with mixed-resolution multimodal ingestion and context caching. Your connection is protected from gateway timeouts.
+              Each page is read first, then your answers are graded against the criteria. A long HVP takes a few minutes the first time; after that it is reused. You can leave this page open.
             </p>
           </div>
         )}

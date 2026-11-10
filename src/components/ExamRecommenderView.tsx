@@ -185,7 +185,7 @@ export function ExamRecommenderView({
             <UploadCloud className="w-4 h-4 text-indigo-600" />
             Lataa oma YO-koepaperi (PDF)
           </h3>
-          <span className="text-xs text-zinc-500">Gemini 2.5 Flash · Tehtävien automaattinen poiminta</span>
+          <span className="text-xs text-zinc-500">Tehtävien automaattinen poiminta</span>
         </div>
 
         <form onSubmit={handleFileUpload} className="space-y-4">

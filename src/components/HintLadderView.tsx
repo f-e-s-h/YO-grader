@@ -184,7 +184,7 @@ export function HintLadderView({
     setIsSubmitting(true);
     setJobStage(
       hasCachedReference && !hvpFile
-        ? 'Reusing pre-warmed YTL criteria context cache & analyzing prompt...'
+        ? 'Using the stored assessment criteria...'
         : 'Initiating progressive hint scaffolding engine...'
     );
     setElapsedSeconds(0);

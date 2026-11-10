@@ -1,0 +1,18 @@
+{
+  "description": "Synthetic practice exam made for testing the pipeline: typeset pages scanned to images (no selectable text). Not an official YTL exam. Expected scores follow the point rules written in its own HVP.",
+  "subject": "math",
+  "year": 2025,
+  "season": "autumn",
+  "expected": {
+    "1": 10,
+    "2": 7,
+    "7": 11,
+    "8": 11
+  },
+  "notes": {
+    "1": "1.2 misses the factor 2 from the chain rule: product rule 2 p, result 0 p.",
+    "2": "Endpoints not examined: the HVP caps the task at 7 p.",
+    "7": "Answer given to one significant figure: -1 p.",
+    "8": "No concluding sentence by the induction principle: -1 p."
+  }
+}

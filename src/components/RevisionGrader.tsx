@@ -198,8 +198,8 @@ export function RevisionGrader({
     setElapsedSeconds(0);
     setJobStage(
       hasCachedReference && !hvpFile
-        ? 'Reusing pre-warmed YTL criteria context cache & evaluating revision...'
-        : 'Ingesting student solution & official HVP rubric into Gemini reasoning engine...'
+        ? 'Using the stored assessment criteria...'
+        : 'Preparing the documents...'
     );
 
     const formData = new FormData();

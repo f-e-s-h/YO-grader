@@ -24,6 +24,21 @@ export interface TaskSkill {
 export type TaskStatus = 'completed' | 'incomplete' | 'not_attempted';
 export type TaskResult = 'correct' | 'partially_correct' | 'incorrect' | null;
 
+/** One scoring item of the official criteria and what the answer earned for it. */
+export interface TaskCriterion {
+  description: string;
+  maxPoints: number;
+  awardedPoints: number;
+  comment?: string;
+}
+
+/** A deduction or cap that applies to the task as a whole (e.g. precision, "at most 7 p"). */
+export interface TaskAdjustment {
+  reason: string;
+  /** Signed; negative for deductions. */
+  points: number;
+}
+
 export interface ExamTask {
   taskId: string;
   score: number;
@@ -33,6 +48,35 @@ export interface ExamTask {
   errors: TaskError[];
   skills: TaskSkill[];
   gradingExplanation: string;
+  /** Present when the task was graded with the structured (criterion-level) pipeline. */
+  title?: string;
+  criteria?: TaskCriterion[];
+  adjustments?: TaskAdjustment[];
+  correctApproach?: string;
+  confidence?: ConfidenceLevel;
+  confidenceNote?: string;
+  /** Scores from each independent grading run, when the exam was graded more than once. */
+  runScores?: number[];
+  /** True when the result should be checked by hand (runs disagreed, arithmetic did not add up, unreadable work). */
+  needsReview?: boolean;
+  reviewReasons?: string[];
+}
+
+/** How an exam was graded: provider, cost and the documents used. */
+export interface GradingInfo {
+  provider: string;
+  model: string;
+  runs: number;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  estimatedCostUsd: number;
+  durationSeconds: number;
+  /** SHA-256 of the uploaded documents, used to find their stored transcripts again. */
+  hvpSha256?: string;
+  studentSha256?: string;
+  examSha256?: string;
+  solutionSha256?: string;
 }
 
 export interface AutoGradedSection {
@@ -53,6 +97,7 @@ export interface GradedExam {
   rawReport?: string;
   reviews?: MistakeReviewItem[];
   actionPlan?: PostExamActionPlan;
+  grading?: GradingInfo;
 }
 
 export interface MistakeReviewItem {

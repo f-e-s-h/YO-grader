@@ -75,7 +75,7 @@ export function ExamsList({
                   </span>
                   {exam.lowConfidence && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                      <AlertTriangle className="w-3 h-3" /> Low Confidence Scan
+                      <AlertTriangle className="w-3 h-3" /> Check by hand
                     </span>
                   )}
                 </div>
