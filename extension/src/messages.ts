@@ -1,0 +1,36 @@
+/** Messages between the content script / options page and the background worker. */
+
+export interface Settings {
+  /** Where the YO Grader server runs (`npm run dev`). */
+  serverUrl: string;
+  /** Language of the grading feedback and the panel. */
+  language: 'fi' | 'en';
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  serverUrl: 'http://localhost:3000',
+  language: 'fi',
+};
+
+/** The only server paths the background worker will proxy. */
+export const ALLOWED_API_PATH = /^\/api\/(grade-answer(\/status\/[A-Za-z0-9_-]+)?|health)$/;
+
+export interface ApiRequest {
+  method: 'GET' | 'POST';
+  path: string;
+  body?: unknown;
+}
+
+export interface ApiResponse {
+  ok: boolean;
+  status: number;
+  json: any;
+  /** True when the server could not be reached at all (not running, wrong address). */
+  networkError?: boolean;
+  serverUrl: string;
+}
+
+export type ExtensionMessage =
+  | { type: 'api'; request: ApiRequest }
+  | { type: 'cache-get'; key: string }
+  | { type: 'cache-set'; key: string; value: unknown };

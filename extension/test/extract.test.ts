@@ -1,0 +1,163 @@
+/**
+ * Runs extension/src/extract.ts in a real Chromium page against saved Valkolakki exam
+ * fragments (extension/test/fixtures), so a Valkolakki markup change shows up as a
+ * failing selector here instead of a silently missing button.
+ *
+ * Needs Playwright with Chromium: `npm i -D playwright && npx playwright install chromium`
+ * if `require('playwright')` does not resolve on your machine.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+
+let chromium: any;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  throw new Error('These tests need Playwright: npm i -D playwright && npx playwright install chromium');
+}
+
+let browser: any;
+let extractBundle = '';
+
+before(async () => {
+  const result = await build({
+    entryPoints: [path.join(here, '../src/extract.ts')],
+    bundle: true,
+    format: 'iife',
+    globalName: 'YOExtract',
+    write: false,
+    target: 'chrome110',
+  });
+  extractBundle = result.outputFiles[0].text;
+  browser = await chromium.launch();
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+/** Loads a fixture (scripts stripped) into a page at the exam frame's URL, then injects the extractor. */
+async function loadFixture(name: string) {
+  const html = readFileSync(path.join(here, 'fixtures', `${name}.html`), 'utf8');
+  const shareMatch = html.match(/<!-- captured from (\S+) -->/);
+  const page = await browser.newPage();
+  await page.route('https://valkolakki.com/**', (route: any) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`,
+    })
+  );
+  await page.goto(`https://valkolakki.com${shareMatch ? shareMatch[1] : '/exam'}`);
+  await page.addScriptTag({ content: extractBundle });
+  return page;
+}
+
+/** extractTask() for the first open HVP block in the page. */
+async function extractOpenTask(page: any) {
+  return page.evaluate(() => {
+    const X = (window as any).YOExtract;
+    const gi = document.querySelector(`${X.SELECTORS.gradingInstruction}.${X.SELECTORS.gradingInstructionOpen}`);
+    return {
+      open: gi ? X.isGradingInstructionOpen(gi) : false,
+      task: gi ? X.extractTask(gi) : null,
+      exam: X.detectExam(document, location.href),
+    };
+  });
+}
+
+test('physics: subtask 2.1 with its HVP open', async () => {
+  const page = await loadFixture('physics');
+  const { open, task, exam } = await extractOpenTask(page);
+
+  assert.equal(open, true);
+  assert.deepEqual(
+    { subject: exam.subject, examKey: exam.examKey, examTitle: exam.examTitle },
+    { subject: 'physics', examKey: 'valkolakki:fysiikka/kevat-2025', examTitle: 'FI – Fysiikka, 21.3.2025' }
+  );
+  assert.equal(task.questionId, '2.1');
+  assert.equal(task.maxScore, 7);
+  // Subtask text carries the parent task's title and instruction.
+  assert.match(task.questionText, /^2 Puhelimen akun lataaminen/);
+  assert.match(task.questionText, /2\.1 Taulukossa 2\.A on esitetty/);
+  assert.doesNotMatch(task.questionText, /7 p\./);
+  // Answer: typed text with the equation as LaTeX.
+  assert.match(task.answerText, /^Teho on \$P=UI\$ joten P = 2,4 W\.$/);
+  assert.deepEqual(task.imageSrcs, []);
+  // HVP: selected version, formulas as LaTeX, no version tabs or duplicated screen-reader text.
+  assert.equal(task.hvpVersion, 'Lopulliset');
+  assert.ok(task.hvpText.length > 50, 'HVP text should not be empty');
+  assert.doesNotMatch(task.hvpText, /Alustavat|Hyvän vastauksen piirteet/);
+  await page.close();
+});
+
+test('chemistry: answer with an equation and a pasted screenshot', async () => {
+  const page = await loadFixture('chemistry');
+  const { task, exam } = await extractOpenTask(page);
+
+  assert.equal(exam.subject, 'chemistry');
+  assert.equal(exam.examKey, 'valkolakki:kemia/kevat-2025');
+  assert.equal(task.questionId, '2.1');
+  assert.equal(task.maxScore, 10);
+  assert.match(task.questionText, /kaliumkloraatti KClO₃/);
+  assert.match(task.answerText, /^Reaktiossa syntyy vettä \$H_\{2O\}\$ ja lämpöä vapautuu\. \[kuva 1\]$/);
+  assert.equal(task.imageSrcs.length, 1);
+  assert.match(task.imageSrcs[0], /^\/ktp\/authorized\/screenshot\//);
+  // Subscripts become Unicode, states of matter stay.
+  assert.match(task.hvpText, /2KClO₃\(s\) → 2KCl\(s\) \+ 3O₂\(g\)/);
+  assert.match(task.hvpText, /\(3 p\.\)/);
+  await page.close();
+});
+
+test('long math: whole task 2 graded as one answer', async () => {
+  const page = await loadFixture('math');
+  const { task, exam } = await extractOpenTask(page);
+
+  assert.equal(exam.subject, 'math');
+  assert.equal(exam.mathLevel, 'pitka');
+  assert.equal(task.questionId, '2');
+  assert.equal(task.maxScore, 12);
+  assert.match(task.answerText, /^Ratkaistaan yhtälö \$x\^\{2-4=0\}\$ joten x = 2 tai x = -2\.$/);
+  assert.match(task.hvpText, /Osatehtävä 2\.1/);
+  assert.match(task.hvpText, /\$\(y-2\)\(y\+2\)\$/);
+  await page.close();
+});
+
+test('closed HVP blocks are not treated as open', async () => {
+  const page = await loadFixture('physics');
+  const counts = await page.evaluate(() => {
+    const X = (window as any).YOExtract;
+    const all = [...document.querySelectorAll(X.SELECTORS.gradingInstruction)];
+    return { all: all.length, open: all.filter((gi: Element) => X.isGradingInstructionOpen(gi)).length };
+  });
+  assert.equal(counts.all, 3);
+  assert.equal(counts.open, 1);
+  await page.close();
+});
+
+test('subject detection falls back to the exam heading', async () => {
+  const page = await browser.newPage();
+  await page.setContent('<div class="e-exam"><div class="main-exam"><div class="e-exam-heading"><h1>SV – Matematik, kort lärokurs</h1></div><p><strong>1.4.2026</strong></p></div></div>');
+  await page.addScriptTag({ content: extractBundle });
+  const exams = await page.evaluate(() => {
+    const X = (window as any).YOExtract;
+    return {
+      heading: X.detectExam(document, 'https://valkolakki.com/exam'),
+      history: X.subjectFromTitle('FI – Historia'),
+      slugUnsupported: X.detectExam(document, 'https://valkolakki.com/exam?share=%2Fyo-kokeet%2Fhistoria%2Fkevat-2025').subject,
+    };
+  });
+  assert.equal(exams.heading.subject, 'math');
+  assert.equal(exams.heading.mathLevel, 'lyhyt');
+  assert.equal(exams.heading.examTitle, 'SV – Matematik, kort lärokurs, 1.4.2026');
+  assert.equal(exams.history.subject, null);
+  assert.equal(exams.slugUnsupported, null);
+  await page.close();
+});

@@ -28,6 +28,24 @@ export const PHYSICS_SKILLS = [
   'data_analysis',
 ] as const;
 
+/**
+ * Chemistry (Kemia, KE). Lab work and data handling reuse the shared keys
+ * `experimental_methods` and `data_analysis`; stats are always keyed by (skill, subject).
+ */
+export const CHEMISTRY_SKILLS = [
+  'atomic_structure',
+  'bonding_and_structure',
+  'organic_chemistry',
+  'stoichiometry',
+  'thermochemistry',
+  'reaction_kinetics',
+  'chemical_equilibrium',
+  'acids_and_bases',
+  'electrochemistry',
+  'experimental_methods',
+  'data_analysis',
+] as const;
+
 export const SKILL_LABELS: Record<string, string> = {
   algebra: 'Algebra (Algebra)',
   functions: 'Functions (Funktiot)',
@@ -53,4 +71,13 @@ export const SKILL_LABELS: Record<string, string> = {
   modern_physics: 'Modern Physics & Quantum (Moderni fysiikka & kvantti-ilmiöt)',
   experimental_methods: 'Experimental Methods (Kokeelliset menetelmät & mittausvirheet)',
   data_analysis: 'Data Analysis & Graphs (Mittausdatan käsittely & sovitukset)',
+  atomic_structure: 'Atomic Structure & Periodic Table (Atomin rakenne & jaksollinen järjestelmä)',
+  bonding_and_structure: 'Bonding & Structure (Sidokset & aineen rakenne)',
+  organic_chemistry: 'Organic Chemistry (Orgaaninen kemia)',
+  stoichiometry: 'Stoichiometry & Quantities (Stoikiometria & ainemäärät)',
+  thermochemistry: 'Thermochemistry (Termokemia & reaktioenergia)',
+  reaction_kinetics: 'Reaction Kinetics (Reaktionopeus)',
+  chemical_equilibrium: 'Chemical Equilibrium (Kemiallinen tasapaino)',
+  acids_and_bases: 'Acids & Bases (Hapot & emäkset, pH)',
+  electrochemistry: 'Electrochemistry & Redox (Sähkökemia & hapetus-pelkistys)',
 };

@@ -349,7 +349,7 @@ export function RevisionGrader({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-900 text-white uppercase tracking-wider">
-                    {currentResult.subject === 'physics' ? 'Physics' : 'Long Math'}
+                    {currentResult.subject === 'physics' ? 'Physics' : currentResult.subject === 'chemistry' ? 'Chemistry' : 'Long Math'}
                   </span>
                   <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     {currentResult.taskLabel || 'Revision Task'}
@@ -746,7 +746,7 @@ export function RevisionGrader({
                           {rev.taskLabel || 'Revision Task'}
                         </span>
                         <span className="text-[11px] px-2 py-0.2 rounded bg-zinc-100 text-zinc-700 font-medium uppercase">
-                          {rev.subject === 'physics' ? 'Physics' : 'Math'}
+                          {rev.subject === 'physics' ? 'Physics' : rev.subject === 'chemistry' ? 'Chemistry' : 'Math'}
                         </span>
                       </div>
                       <p className="text-xs text-zinc-500 mt-0.5">

@@ -1,8 +1,11 @@
-export type Subject = 'math' | 'physics';
+export type Subject = 'math' | 'physics' | 'chemistry';
+
+/** Subjects supported by full-exam PDF grading (chemistry is typed-answer grading only). */
+export type ExamSubject = 'math' | 'physics';
 export type Season = 'spring' | 'autumn';
 
 export interface ExamHeader {
-  subject: Subject;
+  subject: ExamSubject;
   year: number;
   season: Season;
   score: number;
@@ -157,6 +160,12 @@ export interface RevisionGradingResult {
   rawReport?: string;
   confidence: 'High' | 'Medium' | 'Low';
   confidenceNotes?: string;
+  /** Where the graded work came from: an uploaded file (default) or a typed answer in a browser exam. */
+  source?: 'upload' | 'valkolakki';
+  /** Typed-answer metadata, e.g. "FI – Kemia, 26.3.2025", "valkolakki:kemia/kevat-2025", "Lopulliset". */
+  examTitle?: string;
+  examKey?: string;
+  hvpVersion?: string;
 }
 
 export interface RevisionJobStatus {
@@ -203,7 +212,7 @@ export interface HintLadderResult {
   id: string;
   createdAt: string;
   taskLabel: string;
-  subject: Subject;
+  subject: ExamSubject;
   userStuckContext?: string;
   tier1: HintTier1;
   tier2: HintTier2;
@@ -236,7 +245,7 @@ export interface ParsedExamTask {
 }
 
 export interface ParsedExamMetadata {
-  examSubject: Subject;
+  examSubject: ExamSubject;
   examYear?: number;
   examSeason?: Season;
   examTitle?: string;

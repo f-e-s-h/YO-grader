@@ -1,6 +1,14 @@
 import { GoogleGenAI, ThinkingLevel, MediaResolution, HarmCategory, HarmBlockThreshold } from '@google/genai';
 import crypto from 'crypto';
-import { getGradingSystemPrompt, getMistakeReviewSystemPrompt, getHintLadderSystemPrompt } from './gradingPrompts';
+import {
+  getGradingSystemPrompt,
+  getMistakeReviewSystemPrompt,
+  getHintLadderSystemPrompt,
+  getTypedAnswerSystemPrompt,
+  buildTypedAnswerUserPrompt,
+  MathLevel,
+  FeedbackLanguage,
+} from './gradingPrompts';
 import {
   GradedExam,
   MistakeReviewItem,
@@ -15,8 +23,9 @@ import {
   HintLadderResult,
   ParsedExamMetadata,
   ParsedExamTask,
+  Subject,
 } from '../src/types';
-import { canonicalizeSkill } from '../src/utils/skillMapping';
+import { canonicalizeSkill, inferSkillFromText } from '../src/utils/skillMapping';
 
 let aiClient: GoogleGenAI | null = null;
 
@@ -760,11 +769,14 @@ const PHYSICS_PATTERNS: SkillPattern[] = [
  * 3. Contextual student error logs / explanation text (weight multiplier: 1x)
  */
 function inferSkill(
-  subject: 'math' | 'physics',
+  subject: Subject,
   taskTitle: string,
   problemText: string,
   contextText: string
 ): string {
+  if (subject === 'chemistry') {
+    return inferSkillFromText(`${taskTitle} ${problemText} ${contextText}`, 'chemistry');
+  }
   const patterns = subject === 'math' ? MATH_PATTERNS : PHYSICS_PATTERNS;
   const scores: Record<string, number> = {};
 
@@ -1402,6 +1414,202 @@ Return STRICT JSON object only.`;
   );
 }
 
+export interface NormalizeRevisionContext {
+  subject?: Subject;
+  taskNumberHint?: string;
+  responseText: string;
+  /** Known maximum for a single graded task (e.g. "7 p." read from the exam). Overrides the model's value. */
+  knownMaxScore?: number;
+  taskLabel?: string;
+}
+
+/**
+ * Turns the model's JSON into a RevisionGradingResult: clamps scores, canonicalizes skills
+ * (falling back to keyword inference) and fills defaults. Shared by PDF revision grading
+ * and typed-answer grading.
+ */
+export function normalizeRevisionResult(parsed: any, ctx: NormalizeRevisionContext): RevisionGradingResult {
+  const subject = (parsed.subject || ctx.subject || 'math') as Subject;
+  const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [parsed];
+  const enforceMax = ctx.knownMaxScore && ctx.knownMaxScore > 0 && rawTasks.length === 1 ? ctx.knownMaxScore : undefined;
+
+  const normalizedTasks: GradedRevisionTask[] = rawTasks.map((t: any, idx: number) => {
+    const taskId = String(t.taskId || ctx.taskNumberHint || `Task ${idx + 1}`);
+    const maxScore = enforceMax ?? (Number(t.maxScore) || 12);
+    const rawScore = Number(t.score);
+    const score = Math.min(maxScore, Math.max(0, Number.isFinite(rawScore) ? rawScore : 0));
+    const status = score > 0 ? 'completed' : 'incomplete';
+    const result = score === maxScore ? 'correct' : score > 0 ? 'partially_correct' : 'incorrect';
+
+    const inferredSkill = inferSkill(
+      subject,
+      t.taskTitle || taskId,
+      t.correctApproach || '',
+      `${t.whatIsCorrect} ${t.pointsLostExplanation}`
+    );
+
+    let taskSkills: TaskSkill[] = [];
+    if (Array.isArray(t.skills) && t.skills.length > 0) {
+      for (const sk of t.skills) {
+        const rawSkillName = typeof sk === 'string' ? sk : sk?.skill;
+        const canonicalName = canonicalizeSkill(rawSkillName, subject);
+        const perf = (sk?.performance === 'strong' || sk?.performance === 'adequate' || sk?.performance === 'weak')
+          ? sk.performance
+          : score === maxScore ? 'strong' : score >= maxScore * 0.5 ? 'adequate' : 'weak';
+
+        if (canonicalName && !taskSkills.some((existing) => existing.skill === canonicalName)) {
+          taskSkills.push({ skill: canonicalName, performance: perf });
+        }
+      }
+    }
+
+    if (taskSkills.length === 0) {
+      taskSkills = [
+        {
+          skill: inferredSkill,
+          performance: score === maxScore ? 'strong' : score >= maxScore * 0.5 ? 'adequate' : 'weak',
+        },
+      ];
+    }
+
+    return {
+      taskId,
+      taskTitle: t.taskTitle || undefined,
+      score,
+      maxScore,
+      status,
+      result,
+      skills: taskSkills,
+      deltaVerdict: t.deltaVerdict ? String(t.deltaVerdict) : undefined,
+      criteriaChecklist: Array.isArray(t.criteriaChecklist) ? t.criteriaChecklist : undefined,
+      whatIsCorrect: String(t.whatIsCorrect || 'Steps and calculations verified against HVP.'),
+      pointsLostExplanation: score === maxScore ? String(t.pointsLostExplanation || 'None. All criteria fulfilled.') : String(t.pointsLostExplanation || 'Deductions per YTL marking guide.'),
+      errorClassification: t.errorClassification || (score === maxScore ? 'None' : 'reasoning_error'),
+      correctApproach: String(t.correctApproach || ''),
+      alternativePaths: t.alternativePaths ? String(t.alternativePaths) : undefined,
+    };
+  });
+
+  const totalScore = normalizedTasks.reduce((acc, t) => acc + t.score, 0);
+  const maxScore = normalizedTasks.reduce((acc, t) => acc + t.maxScore, 0);
+
+  return {
+    id: 'rev_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+    createdAt: new Date().toISOString(),
+    subject,
+    taskLabel: ctx.taskLabel || parsed.taskLabel || ctx.taskNumberHint || normalizedTasks[0]?.taskId || 'Revision Problem',
+    totalScore,
+    maxScore: maxScore || 12,
+    tasks: normalizedTasks,
+    rawReport: ctx.responseText,
+    confidence: parsed.confidence === 'Low' ? 'Low' : parsed.confidence === 'Medium' ? 'Medium' : 'High',
+    confidenceNotes: parsed.confidenceNotes,
+  };
+}
+
+export interface TypedAnswerImage {
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface GradeTypedAnswerParams {
+  subject: Subject;
+  mathLevel?: MathLevel;
+  language?: FeedbackLanguage;
+  source?: 'valkolakki';
+  examKey?: string;
+  examTitle?: string;
+  questionId: string;
+  questionText: string;
+  maxScore?: number;
+  answerText: string;
+  answerImages?: TypedAnswerImage[];
+  hvpText: string;
+  hvpVersion?: string;
+}
+
+/**
+ * Grades ONE answer typed in a browser exam (e.g. Valkolakki.com) against that task's HVP text.
+ * Input is plain text (equations as $LaTeX$) plus pasted screenshots, so no PDF upload and no
+ * context cache: the request is small.
+ */
+export async function gradeTypedAnswer(params: GradeTypedAnswerParams): Promise<RevisionGradingResult> {
+  const ai = getGenAI();
+  const images = params.answerImages || [];
+  const systemInstruction = getTypedAnswerSystemPrompt(params.subject, params.mathLevel, params.language || 'fi');
+  const userPrompt = buildTypedAnswerUserPrompt({
+    questionId: params.questionId,
+    questionText: params.questionText,
+    maxScore: params.maxScore,
+    answerText: params.answerText,
+    imageCount: images.length,
+    hvpText: params.hvpText,
+    hvpVersion: params.hvpVersion,
+    examTitle: params.examTitle,
+  });
+
+  const contents: any[] = [
+    { text: userPrompt },
+    ...images.map((img) => ({
+      inlineData: { data: img.dataBase64, mimeType: img.mimeType },
+      mediaResolution: { level: 'MEDIA_RESOLUTION_HIGH' },
+    })),
+  ];
+
+  let lastError: any = null;
+  for (const model of REVISION_MODEL_CASCADE) {
+    try {
+      console.log(`[gradeTypedAnswer] ${params.subject} ${params.questionId}: grading with ${model}...`);
+      const response = await callWithRetry(
+        () =>
+          ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+              responseMimeType: 'application/json',
+              maxOutputTokens: 8192,
+              temperature: 0.1,
+            },
+          }),
+        2,
+        2500,
+        `gradeTypedAnswer (${model})`
+      );
+
+      const responseText = response?.text || '';
+      if (!responseText) throw new Error(`Model ${model} returned an empty response.`);
+
+      const parsed = robustJsonParse<any>(responseText);
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error(`Model ${model} output was not valid structured JSON.`);
+      }
+
+      const result = normalizeRevisionResult(parsed, {
+        subject: params.subject,
+        taskNumberHint: params.questionId,
+        responseText,
+        knownMaxScore: params.maxScore,
+      });
+      return {
+        ...result,
+        subject: params.subject,
+        source: params.source,
+        examKey: params.examKey,
+        examTitle: params.examTitle,
+        hvpVersion: params.hvpVersion,
+        taskLabel: params.examTitle ? `${params.examTitle} · ${params.questionId}` : result.taskLabel,
+      };
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[gradeTypedAnswer] Model ${model} failed, cascading to next tier...`, err?.message || err);
+    }
+  }
+
+  throw lastError || new Error('Typed-answer grading failed across all cascading models.');
+}
+
 export interface GradeRevisionRequestParams {
   studentFile: UploadedFilePart;
   hvpFile?: UploadedFilePart;
@@ -1585,84 +1793,12 @@ export async function gradeRevisionProblem(params: GradeRevisionRequestParams): 
           console.warn('[gradeRevisionProblem] Failed direct JSON parse, parsing markdown fallback...', jsonErr);
         }
 
-        const revisionId = 'rev_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-
         if (parsed && typeof parsed === 'object') {
-          // Normalize tasks
-          const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [parsed];
-          const normalizedTasks: GradedRevisionTask[] = rawTasks.map((t: any, idx: number) => {
-            const taskId = String(t.taskId || params.taskNumberHint || `Task ${idx + 1}`);
-            const maxScore = Number(t.maxScore) || 12;
-            const score = Math.min(maxScore, Math.max(0, Number(t.score) ?? maxScore));
-            const status = score === maxScore ? 'completed' : score > 0 ? 'completed' : 'incomplete';
-            const result = score === maxScore ? 'correct' : score > 0 ? 'partially_correct' : 'incorrect';
-
-            const taskSubject = (parsed.subject || params.subject || 'math') as 'math' | 'physics';
-            const inferredSkill = inferSkill(
-              taskSubject,
-              t.taskTitle || taskId,
-              t.correctApproach || '',
-              `${t.whatIsCorrect} ${t.pointsLostExplanation}`
-            );
-
-            // Canonicalize skills
-            let taskSkills: TaskSkill[] = [];
-            if (Array.isArray(t.skills) && t.skills.length > 0) {
-              for (const s of t.skills) {
-                const rawSkillName = typeof s === 'string' ? s : s?.skill;
-                const canonicalName = canonicalizeSkill(rawSkillName, taskSubject);
-                const perf = (s?.performance === 'strong' || s?.performance === 'adequate' || s?.performance === 'weak')
-                  ? s.performance
-                  : score === maxScore ? 'strong' : score >= maxScore * 0.5 ? 'adequate' : 'weak';
-
-                if (canonicalName && !taskSkills.some((existing) => existing.skill === canonicalName)) {
-                  taskSkills.push({ skill: canonicalName, performance: perf });
-                }
-              }
-            }
-
-            if (taskSkills.length === 0) {
-              taskSkills = [
-                {
-                  skill: inferredSkill,
-                  performance: score === maxScore ? 'strong' : score >= maxScore * 0.5 ? 'adequate' : 'weak',
-                },
-              ];
-            }
-
-            return {
-              taskId,
-              taskTitle: t.taskTitle || undefined,
-              score,
-              maxScore,
-              status,
-              result,
-              skills: taskSkills,
-              deltaVerdict: t.deltaVerdict ? String(t.deltaVerdict) : undefined,
-              criteriaChecklist: Array.isArray(t.criteriaChecklist) ? t.criteriaChecklist : undefined,
-              whatIsCorrect: String(t.whatIsCorrect || 'Steps and calculations verified against HVP.'),
-              pointsLostExplanation: score === maxScore ? 'None. All criteria fulfilled.' : String(t.pointsLostExplanation || 'Deductions per YTL marking guide.'),
-              errorClassification: t.errorClassification || (score === maxScore ? 'None' : 'reasoning_error'),
-              correctApproach: String(t.correctApproach || ''),
-              alternativePaths: t.alternativePaths ? String(t.alternativePaths) : undefined,
-            };
+          return normalizeRevisionResult(parsed, {
+            subject: params.subject,
+            taskNumberHint: params.taskNumberHint,
+            responseText,
           });
-
-          const totalScore = normalizedTasks.reduce((acc, t) => acc + t.score, 0);
-          const maxScore = normalizedTasks.reduce((acc, t) => acc + t.maxScore, 0);
-
-          return {
-            id: revisionId,
-            createdAt: new Date().toISOString(),
-            subject: (parsed.subject || params.subject || 'math') as 'math' | 'physics',
-            taskLabel: parsed.taskLabel || params.taskNumberHint || normalizedTasks[0]?.taskId || 'Revision Problem',
-            totalScore,
-            maxScore: maxScore || 12,
-            tasks: normalizedTasks,
-            rawReport: responseText,
-            confidence: parsed.confidence === 'Low' ? 'Low' : parsed.confidence === 'Medium' ? 'Medium' : 'High',
-            confidenceNotes: parsed.confidenceNotes,
-          };
         }
 
         throw new Error(`Model ${model} output was not valid structured JSON. Cascading to next model...`);

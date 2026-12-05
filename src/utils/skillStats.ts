@@ -1,5 +1,5 @@
 import { GradedExam, RevisionGradingResult, SkillStat, Subject, ConfidenceLevel, SkillEvidenceItem } from '../types';
-import { MATH_SKILLS, PHYSICS_SKILLS } from '../constants/skills';
+import { MATH_SKILLS, PHYSICS_SKILLS, CHEMISTRY_SKILLS } from '../constants/skills';
 import { matchTaskSkill, inferSkillFromText } from './skillMapping';
 
 export function calculateConfidence(observations: number): ConfidenceLevel {
@@ -46,6 +46,12 @@ export function computeSkillStatistics(
   if (subjectFilter === 'all' || subjectFilter === 'physics') {
     for (const skill of PHYSICS_SKILLS) {
       skillsToTrack.push({ skill, subject: 'physics' });
+    }
+  }
+
+  if (subjectFilter === 'all' || subjectFilter === 'chemistry') {
+    for (const skill of CHEMISTRY_SKILLS) {
+      skillsToTrack.push({ skill, subject: 'chemistry' });
     }
   }
 

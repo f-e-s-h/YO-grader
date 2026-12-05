@@ -228,6 +228,16 @@ export function SkillsView({ exams, revisions = [], onNavigateToRevision }: Skil
             >
               Physics
             </button>
+            <button
+              onClick={() => setSubjectFilter('chemistry')}
+              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                subjectFilter === 'chemistry'
+                  ? 'bg-white text-zinc-900 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              Chemistry
+            </button>
           </div>
         </div>
       </div>
@@ -417,7 +427,7 @@ export function SkillsView({ exams, revisions = [], onNavigateToRevision }: Skil
 
                         <td className="py-3 px-4">
                           <span className="text-xs px-2 py-0.5 rounded font-medium bg-zinc-100 text-zinc-700">
-                            {row.subject === 'math' ? 'Long Math' : 'Physics'}
+                            {row.subject === 'math' ? 'Long Math' : row.subject === 'chemistry' ? 'Chemistry' : 'Physics'}
                           </span>
                         </td>
 

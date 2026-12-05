@@ -7,6 +7,9 @@ import {
   gradeExam,
   reviewMistakes,
   gradeRevisionProblem,
+  gradeTypedAnswer,
+  GradeTypedAnswerParams,
+  TypedAnswerImage,
   generateHintLadder,
   parseExamPdfWithGemini,
   UploadedFilePart,
@@ -134,6 +137,7 @@ interface HintJob {
 const gradingJobs = new Map<string, GradingJob>();
 const revisionJobs = new Map<string, RevisionJob>();
 const hintJobs = new Map<string, HintJob>();
+const typedAnswerJobs = new Map<string, RevisionJob>();
 
 // Cleanup jobs older than 2 hours periodically
 setInterval(() => {
@@ -151,6 +155,11 @@ setInterval(() => {
   for (const [id, job] of hintJobs.entries()) {
     if (now - job.createdAt > 2 * 60 * 60 * 1000) {
       hintJobs.delete(id);
+    }
+  }
+  for (const [id, job] of typedAnswerJobs.entries()) {
+    if (now - job.createdAt > 2 * 60 * 60 * 1000) {
+      typedAnswerJobs.delete(id);
     }
   }
 }, 10 * 60 * 1000);
@@ -543,6 +552,118 @@ app.get('/api/grade-revision/status/:jobId', (req, res) => {
     stage: job.stage,
     elapsedSeconds,
   });
+});
+
+// Typed-answer grader: ONE answer typed in a browser exam (e.g. the Valkolakki.com extension)
+// graded against that task's HVP text. JSON body; same async job pattern as /api/grade-revision.
+const TYPED_ANSWER_SUBJECTS = ['math', 'physics', 'chemistry'] as const;
+const MAX_TYPED_ANSWER_IMAGES = 8;
+
+function asTrimmedString(value: unknown, maxLength: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+/** Validates the request body; returns the grading params or an error message for a 400. */
+function parseTypedAnswerBody(body: any): GradeTypedAnswerParams | string {
+  if (!body || typeof body !== 'object') return 'Request body must be JSON.';
+
+  const subject = body.subject;
+  if (!TYPED_ANSWER_SUBJECTS.includes(subject)) {
+    return `Unsupported subject "${subject}". Supported: ${TYPED_ANSWER_SUBJECTS.join(', ')}.`;
+  }
+
+  const answerText = asTrimmedString(body.answerText, 50_000);
+  const hvpText = asTrimmedString(body.hvpText, 50_000);
+  const questionId = asTrimmedString(body.questionId, 40);
+  const questionText = asTrimmedString(body.questionText, 30_000);
+
+  const rawImages: unknown[] = Array.isArray(body.answerImages) ? body.answerImages : [];
+  if (rawImages.length > MAX_TYPED_ANSWER_IMAGES) {
+    return `Too many images (${rawImages.length}); at most ${MAX_TYPED_ANSWER_IMAGES} are graded.`;
+  }
+  const answerImages: TypedAnswerImage[] = [];
+  for (const img of rawImages as any[]) {
+    if (!img || typeof img.dataBase64 !== 'string' || !/^image\/(png|jpeg|webp|gif)$/.test(img.mimeType)) {
+      return 'Each answer image needs a mimeType (png, jpeg, webp or gif) and dataBase64.';
+    }
+    answerImages.push({ mimeType: img.mimeType, dataBase64: img.dataBase64 });
+  }
+
+  if (!hvpText) return 'hvpText is required: open the task\'s "Hyvän vastauksen piirteet" first.';
+  if (!questionId) return 'questionId is required.';
+  if (!answerText && answerImages.length === 0) return 'The answer is empty: nothing to grade.';
+
+  const maxScore = Number(body.maxScore);
+  return {
+    subject,
+    mathLevel: body.mathLevel === 'lyhyt' ? 'lyhyt' : body.mathLevel === 'pitka' ? 'pitka' : undefined,
+    language: body.language === 'en' ? 'en' : 'fi',
+    source: body.source === 'valkolakki' ? 'valkolakki' : undefined,
+    examKey: asTrimmedString(body.examKey, 200) || undefined,
+    examTitle: asTrimmedString(body.examTitle, 200) || undefined,
+    questionId,
+    questionText,
+    maxScore: Number.isFinite(maxScore) && maxScore > 0 ? maxScore : undefined,
+    answerText,
+    answerImages,
+    hvpText,
+    hvpVersion: asTrimmedString(body.hvpVersion, 40) || undefined,
+  };
+}
+
+app.post('/api/grade-answer', (req, res) => {
+  const params = parseTypedAnswerBody(req.body);
+  if (typeof params === 'string') {
+    return res.status(400).json({ success: false, error: params });
+  }
+
+  const jobId = 'ans_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+  typedAnswerJobs.set(jobId, {
+    id: jobId,
+    status: 'processing',
+    stage: `Grading task ${params.questionId} against the HVP...`,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  res.status(202).json({ success: true, jobId });
+
+  (async () => {
+    const job = typedAnswerJobs.get(jobId);
+    try {
+      const revision = await gradeTypedAnswer(params);
+      await saveRevision(revision);
+      if (job) {
+        job.status = 'completed';
+        job.stage = 'Grading completed.';
+        job.revision = revision;
+        job.updatedAt = Date.now();
+      }
+      console.log(`[TypedAnswerJob ${jobId}] ${params.subject} ${params.questionId}: ${revision.totalScore}/${revision.maxScore}`);
+    } catch (error: any) {
+      console.error(`[TypedAnswerJob ${jobId}] Failed:`, error);
+      if (job) {
+        job.status = 'failed';
+        job.stage = 'Grading failed.';
+        job.error = formatFriendlyErrorMessage(error);
+        job.updatedAt = Date.now();
+      }
+    }
+  })();
+});
+
+app.get('/api/grade-answer/status/:jobId', (req, res) => {
+  const job = typedAnswerJobs.get(req.params.jobId);
+  if (!job) {
+    return res.status(404).json({ success: false, error: 'Grading job not found or has expired.' });
+  }
+  const elapsedSeconds = Math.floor((Date.now() - job.createdAt) / 1000);
+  if (job.status === 'completed') {
+    return res.json({ success: true, status: 'completed', stage: job.stage, elapsedSeconds, revision: job.revision });
+  }
+  if (job.status === 'failed') {
+    return res.json({ success: false, status: 'failed', stage: job.stage, elapsedSeconds, error: job.error || 'Grading failed.' });
+  }
+  return res.json({ success: true, status: 'processing', stage: job.stage, elapsedSeconds });
 });
 
 // Get all saved revisions

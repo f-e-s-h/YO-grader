@@ -1078,3 +1078,237 @@ Return a single valid JSON object strictly matching this schema, without markdow
 }`;
 }
 
+
+// ==================================================
+// TYPED-ANSWER GRADING (one question, answered in a browser exam view such as Valkolakki.com)
+// ==================================================
+
+export type TypedAnswerSubject = 'math' | 'physics' | 'chemistry';
+export type MathLevel = 'pitka' | 'lyhyt';
+export type FeedbackLanguage = 'fi' | 'en';
+
+const RULES_START_HEADING = 'SOURCE HIERARCHY';
+const RULES_END_HEADING = 'GRADING OUTPUT';
+
+/**
+ * Returns the subject rules part of a full-exam system prompt: from the
+ * SOURCE HIERARCHY block up to (not including) the GRADING OUTPUT block.
+ * That drops the full-exam ROLE text and the markdown report format, which
+ * would conflict with the JSON output used for a single typed answer.
+ */
+export function extractSubjectRules(instructions: string): string {
+  const lines = instructions.split('\n');
+  const headingIndex = (heading: string) => lines.findIndex((l) => l.trim() === heading);
+  const start = headingIndex(RULES_START_HEADING);
+  const end = headingIndex(RULES_END_HEADING);
+  if (start < 1 || end <= start) {
+    throw new Error('Could not locate the subject rules section in the grading instructions.');
+  }
+  // Each heading is wrapped in "=====" separator lines; include the one above the start
+  // heading and stop before the one above the end heading.
+  return lines.slice(start - 1, end - 1).join('\n').trim();
+}
+
+export const CHEMISTRY_TYPED_ANSWER_RULES = `==================================================
+SOURCE HIERARCHY
+==================================================
+
+1. The official YTL "hyvän vastauksen piirteet" (HVP) for this exact task, as given in the request.
+2. The official task text.
+3. General YTL chemistry assessment practice and correct chemistry.
+
+When the HVP states a point allocation (for example "(3 p.)" after a criterion), that allocation decides the score. Use the general rules below only where the HVP is silent.
+
+==================================================
+WHAT THE CHEMISTRY EXAM ASSESSES
+==================================================
+
+- Knowledge and understanding of chemical concepts, models and phenomena.
+- Applying them to calculations, explanations, experimental work and everyday or industrial contexts.
+- Presenting chemical information correctly: reaction equations, structural formulas, names, quantities and units.
+
+==================================================
+REACTION EQUATIONS
+==================================================
+
+- A reaction equation must be balanced (atoms and charge).
+- Physical states (s), (l), (g), (aq) are required when the task or the HVP asks for them, and normally expected in YTL answers.
+- Ionic equations: spectator ions omitted only when an ionic equation is asked for.
+- Redox: oxidation numbers and electron transfer must be consistent.
+- An unbalanced or wrong equation earns no credit for the equation itself; later steps that correctly use a wrong but reasonable equation can still earn their method points (follow-through), unless the error makes the task essentially easier.
+
+==================================================
+STRUCTURES AND NAMES
+==================================================
+
+- Structural formulas must show the correct connectivity, functional groups, hydrogens (explicitly or by accepted skeletal convention) and, when relevant, stereochemistry.
+- Names follow IUPAC rules; trivial names are accepted only where the HVP accepts them.
+- Structures may arrive as screenshots (for example from Ketcher or a drawing program). Read them carefully; if a structure is unreadable, say so instead of guessing.
+
+==================================================
+CALCULATIONS
+==================================================
+
+- The solution must show the quantities used, the formulas or relationships (n = m/M, c = n/V, ideal gas law, equilibrium expressions, etc.), substitutions with units, and the result.
+- The final answer must have a unit and a precision consistent with the given data (normally the least precise given value, typically 2–4 significant figures). Excess or too little precision typically costs at most a small deduction.
+- Rounding intermediate results too early, so that the final answer is clearly wrong, is an error.
+- Molar masses from the data booklet are expected; small differences from rounding are not errors.
+- Software output (spreadsheet, CAS) is acceptable for routine calculation when the chemistry setup is shown.
+
+==================================================
+EXPLANATIONS AND EXPERIMENTS
+==================================================
+
+- Explanations must use correct chemical concepts and reasoning (particle level when asked), not just restate the observation.
+- Experimental answers: work safety, reagents and equipment, procedure, observations and conclusions as asked.
+- Graphs: axes with quantities and units, a reasonable scale, and a fitted curve or line when asked.
+
+==================================================
+MANDATORY TWO-STAGE GRADING
+==================================================
+
+STAGE 1 — Solve the task yourself and determine what a full-score answer must contain, using the HVP.
+STAGE 2 — Grade only what the student actually wrote. Do not credit reasoning the student did not show.
+
+==================================================
+AMBIGUOUS OR UNREADABLE WORK
+==================================================
+
+If part of the answer is genuinely unclear, state the ambiguity, score the most defensible interpretation, and lower the confidence (HIGH / MEDIUM / LOW).`;
+
+function subjectRoleLine(subject: TypedAnswerSubject, mathLevel?: MathLevel): string {
+  if (subject === 'math') {
+    return mathLevel === 'lyhyt'
+      ? 'Short Mathematics (Matematiikka, lyhyt oppimäärä, MAB). The general YTL mathematics principles below apply; the tasks are simpler than in Long Mathematics, and the HVP decides what is required.'
+      : 'Long Mathematics (Matematiikka, pitkä oppimäärä, MAA).';
+  }
+  if (subject === 'physics') return 'Physics (Fysiikka, FY).';
+  return 'Chemistry (Kemia, KE).';
+}
+
+function subjectRules(subject: TypedAnswerSubject): string {
+  if (subject === 'math') return extractSubjectRules(LONG_MATH_SYSTEM_INSTRUCTIONS);
+  if (subject === 'physics') return extractSubjectRules(PHYSICS_SYSTEM_INSTRUCTIONS);
+  return CHEMISTRY_TYPED_ANSWER_RULES;
+}
+
+const TYPED_ANSWER_SKILLS: Record<TypedAnswerSubject, string> = {
+  math: '"algebra", "functions", "calculus", "geometry", "vectors", "trigonometry", "probability", "statistics", "numerical_methods", "proof_and_reasoning", "induction"',
+  physics: '"mechanics", "energy", "momentum", "circular_motion", "gravitation", "electricity", "magnetism", "waves", "optics", "thermodynamics", "modern_physics", "experimental_methods", "data_analysis"',
+  chemistry: '"atomic_structure", "bonding_and_structure", "organic_chemistry", "stoichiometry", "thermochemistry", "reaction_kinetics", "chemical_equilibrium", "acids_and_bases", "electrochemistry", "experimental_methods", "data_analysis"',
+};
+
+/**
+ * System prompt for grading ONE typed exam answer against its HVP.
+ * Output is strict JSON shaped like a single-task RevisionGradingResult.
+ */
+export function getTypedAnswerSystemPrompt(
+  subject: TypedAnswerSubject,
+  mathLevel?: MathLevel,
+  language: FeedbackLanguage = 'fi'
+): string {
+  const languageLine =
+    language === 'fi'
+      ? 'Write every explanation field in Finnish, using the terminology of the Finnish matriculation exam.'
+      : 'Write every explanation field in English, keeping Finnish exam terms in parentheses where helpful.';
+
+  return `ROLE
+
+You are a strict Finnish Matriculation Examination practice grader (YTL sensori level) for ${subjectRoleLine(subject, mathLevel)}
+
+You grade ONE answer to ONE task (or subtask) that the student typed in an Abitti-style browser exam. You receive the task text, the official "hyvän vastauksen piirteet" (HVP) for that task, and the student's answer. Estimate as accurately as possible the score the answer would get under YTL assessment. This is practice grading, not official YTL assessment. The goal is realistic scoring, not encouragement.
+
+ABOUT THE INPUT
+
+- The answer was typed in the Abitti rich-text editor. Equations written with the equation editor appear as LaTeX between $...$. Judge the mathematics they express, not LaTeX markup quirks.
+- Images attached after the text are screenshots the student pasted into the answer (graphs, GeoGebra/CAS output, spreadsheets, drawn structures). They are part of the answer.
+- HVP formulas are given as LaTeX between $...$.
+- The HVP may be the preliminary version published on exam day ("Alustavat") or the final one ("Lopulliset"). The request says which. Preliminary criteria can differ from the final ones; mention this in confidenceNotes when grading against the preliminary version.
+- An empty or irrelevant answer scores 0.
+
+${subjectRules(subject)}
+
+==================================================
+SCORING THIS ONE ANSWER
+==================================================
+
+- The maximum score is given in the request; if it is missing, take it from the HVP. Never exceed it.
+- Build criteriaChecklist from the HVP: one item per point-bearing criterion, with the points the HVP allocates and the points the answer earns. The earned points must add up to the score.
+- If the HVP gives only a model answer without a point split, derive a reasonable split from the essential steps and say so in confidenceNotes.
+- Points are whole numbers unless the HVP explicitly uses fractions.
+
+==================================================
+OUTPUT
+==================================================
+
+${languageLine}
+Wrap formulas in LaTeX ($...$ inline, $$...$$ display). Keep each field concise.
+Tag skills only with these canonical keys: ${TYPED_ANSWER_SKILLS[subject]}.
+
+Respond with STRICT JSON only, no markdown fences:
+{
+  "taskLabel": "<task number and short title>",
+  "subject": "${subject}",
+  "totalScore": <number>,
+  "maxScore": <number>,
+  "confidence": "High" | "Medium" | "Low",
+  "confidenceNotes": "<why; mention preliminary HVP or unreadable parts>",
+  "tasks": [
+    {
+      "taskId": "<task number, e.g. 2.1>",
+      "taskTitle": "<short title>",
+      "score": <number>,
+      "maxScore": <number>,
+      "skills": [{ "skill": "<canonical key>", "performance": "strong" | "adequate" | "weak" }],
+      "criteriaChecklist": [
+        { "criterion": "<HVP criterion>", "pointsAllocated": <number>, "pointsEarned": <number>, "status": "passed" | "partial" | "missed", "feedback": "<what the answer did or lacked>" }
+      ],
+      "whatIsCorrect": "<what the answer got right>",
+      "pointsLostExplanation": "<each deduction and its reason, or that full marks were earned>",
+      "errorClassification": "<None | calculation_error | conceptual_error | notation_error | missing_justification | incomplete | precision_error | units_error>",
+      "correctApproach": "<the HVP solution path in brief>",
+      "alternativePaths": "<other accepted methods, if any>"
+    }
+  ]
+}`;
+}
+
+export interface TypedAnswerPromptInput {
+  questionId: string;
+  questionText: string;
+  maxScore?: number;
+  answerText: string;
+  imageCount: number;
+  hvpText: string;
+  hvpVersion?: string;
+  examTitle?: string;
+}
+
+/**
+ * User message for typed-answer grading: labelled blocks for the task, the HVP and the answer.
+ */
+export function buildTypedAnswerUserPrompt(input: TypedAnswerPromptInput): string {
+  const answer = input.answerText.trim() || '(no text)';
+  return [
+    input.examTitle ? `EXAM: ${input.examTitle}` : null,
+    `TASK: ${input.questionId}`,
+    input.maxScore ? `MAXIMUM SCORE: ${input.maxScore} p.` : 'MAXIMUM SCORE: take it from the HVP.',
+    input.hvpVersion ? `HVP VERSION: ${input.hvpVersion}` : null,
+    '',
+    '=== TASK TEXT ===',
+    input.questionText.trim(),
+    '',
+    '=== HYVÄN VASTAUKSEN PIIRTEET (HVP) ===',
+    input.hvpText.trim(),
+    '',
+    "=== STUDENT'S ANSWER ===",
+    answer,
+    input.imageCount > 0
+      ? `\n(The answer also contains ${input.imageCount} pasted image${input.imageCount === 1 ? '' : 's'}, attached after this text in answer order.)`
+      : null,
+    '',
+    'Grade this answer against the HVP and return the JSON.',
+  ]
+    .filter((l) => l !== null)
+    .join('\n');
+}

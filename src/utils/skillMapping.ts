@@ -1,5 +1,5 @@
 import { Subject } from '../types';
-import { MATH_SKILLS, PHYSICS_SKILLS } from '../constants/skills';
+import { MATH_SKILLS, PHYSICS_SKILLS, CHEMISTRY_SKILLS } from '../constants/skills';
 
 /**
  * Normalizes a raw skill string by converting to lowercase, replacing hyphens/spaces with underscores,
@@ -518,20 +518,51 @@ const PHYSICS_SKILL_SYNONYMS: Record<string, string> = {
 };
 
 /**
+ * Chemistry (KE) partial matchers, checked in order. Keys are normalized
+ * (lowercase, spaces → underscores) or free text, so patterns avoid \b and
+ * use explicit (^|[_\s]) boundaries where a short token needs one.
+ */
+const CHEMISTRY_SKILL_PATTERNS: { skill: string; pattern: RegExp }[] = [
+  { skill: 'electrochemistry', pattern: /sähkökem|redox|hapetus|pelkist|hapetusluku|galvaan|elektrolyy|electrochem|oxidation|reduction|galvanic|electrolys|kenno|cell_potential|normaalipotentiaal/i },
+  { skill: 'acids_and_bases', pattern: /happo|emäs|emäks|(?:^|[_\s])ph(?:[_\s-]|$)|puskuri|titraus|neutraloi|protoly|acid|(?:^|[_\s])bases?(?:[_\s]|$)|buffer|titrat|neutraliz|pka|pkb/i },
+  { skill: 'chemical_equilibrium', pattern: /tasapaino|le_chatelier|le chatelier|liukoisuustulo|equilibri|ksp/i },
+  { skill: 'reaction_kinetics', pattern: /reaktionopeu|nopeusvakio|katalyy|aktivoitumisenergia|kinetiik|kinetic|rate_constant|catalys|activation_energy|reaction_rate/i },
+  { skill: 'thermochemistry', pattern: /termokem|reaktioentalpia|entalpia|hessin|sidosenergia|palamislämpö|thermochem|enthalp|hess|bond_energ|calorimet|kalorimet/i },
+  { skill: 'organic_chemistry', pattern: /orgaan|funktionaalinen|isomeri|alkaani|alkeeni|alkyyni|alkoholi|aldehydi|ketoni|karboksyyli|esteri|amiini|amidi|polymeer|rakennekaava|organic|functional_group|isomer|alkane|alkene|alcohol|ester|amine|polymer|structural_formula|iupac|nimeä/i },
+  { skill: 'stoichiometry', pattern: /stoikiom|ainemäärä|moolimassa|konsentraatio|pitoisuus|saanto|rajoittava|reaktioyhtälö|stoichiom|molar_mass|amount_of_substance|concentration|yield|limiting_reagent|(?:^|[_\s])moles?(?:[_\s]|$)|mooli/i },
+  { skill: 'bonding_and_structure', pattern: /sidos|poolisuus|molekyylin_muoto|vsepr|hila|vuorovaikutus|vetysidos|bond|polarity|molecular_geometry|intermolecular|hydrogen_bond|lattice/i },
+  { skill: 'atomic_structure', pattern: /atomin_rakenne|elektronirakenne|orbitaali|jaksollinen|isotoop|ionisoitumisenergia|elektronegatiiv|atomic|electron_configuration|orbital|periodic|isotope|ionization_energy|electronegativ/i },
+  { skill: 'data_analysis', pattern: /kuvaaja|sovitus|regressio|graafi|spektri|spektroskop|data_analysis|graph|curve_fit|spectr/i },
+  { skill: 'experimental_methods', pattern: /työturvallisuus|koejärjestely|mittausvirhe|tunnistusreaktio|erotusmenetelmä|kromatograf|experimental|lab_|laboratory|safety|chromatograph|separation/i },
+];
+
+function canonicalizeChemistrySkill(normalized: string): string | null {
+  if (CHEMISTRY_SKILLS.includes(normalized as any)) return normalized;
+  for (const { skill, pattern } of CHEMISTRY_SKILL_PATTERNS) {
+    if (pattern.test(normalized)) return skill;
+  }
+  return null;
+}
+
+/**
  * Resolves any raw skill phrase, tag, or synonym into a canonical YTL skill key.
  */
 export function canonicalizeSkill(
   rawSkill: string,
-  subject?: 'math' | 'physics' | Subject
+  subject?: Subject
 ): string | null {
   if (!rawSkill || typeof rawSkill !== 'string') return null;
 
   const normalized = normalizeSkillKey(rawSkill);
   if (!normalized) return null;
 
+  // Chemistry has its own skill set; never fall through to math/physics synonyms.
+  if (subject === 'chemistry') return canonicalizeChemistrySkill(normalized);
+
   // Direct check if it's already one of the canonical skills
   if (MATH_SKILLS.includes(normalized as any)) return normalized;
   if (PHYSICS_SKILLS.includes(normalized as any)) return normalized;
+  if (!subject && CHEMISTRY_SKILLS.includes(normalized as any)) return normalized;
 
   // Check subject-specific synonyms first if subject known
   if (subject === 'math') {
@@ -626,6 +657,11 @@ export function inferSkillFromText(
     if (/\b(?:numeerinen|newtonin menetelmä|puolitusmenetelmä|iteraatio|numerical|bisection|newton-raphson)\b/i.test(clean)) return 'numerical_methods';
     if (/\b(?:määrittelyjoukko|arvojoukko|käänteisfunktio|yhdistetty funktio|function|domain|range|composite function)\b/i.test(clean)) return 'functions';
     return 'algebra';
+  } else if (subject === 'chemistry') {
+    for (const { skill, pattern } of CHEMISTRY_SKILL_PATTERNS) {
+      if (pattern.test(clean)) return skill;
+    }
+    return 'stoichiometry';
   } else {
     if (/\b(?:optiik|taittumis|kokonaisheijastus|linssi|peili|hila|optics|refraction|reflection|lens|mirror|diffraction grating)\b/i.test(clean)) return 'optics';
     if (/\b(?:aaltoliik|värähdys|aallonpituus|interferenssi|diffraktio|seisova aalto|doppler|waves?|oscillation|standing wave)\b/i.test(clean)) return 'waves';
