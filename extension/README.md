@@ -9,7 +9,7 @@ When you open a task's **Hyvän vastauksen piirteet** in a math (pitkä or lyhyt
 - a checklist of the HVP criteria (✔ / ½ / ✘ with points),
 - what was correct, where points were lost, and the model approach.
 
-Each grade is also saved to YO Grader's Revision list and Skills view.
+Each grade is also saved to YO Grader, where it shows up on the Answers page (grouped by exam) and in Skills. Grading a task again replaces its earlier grade.
 
 ## Set up (once)
 

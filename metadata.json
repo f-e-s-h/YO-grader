@@ -1,6 +1,0 @@
-{
-  "name": "YO Grader",
-  "description": "AI-assisted Finnish Matriculation Examination (Ylioppilastutkinto) exam grader, problem revision tracker, tiered hint ladder, and intelligent exam problem recommender for Long Mathematics and Physics.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
