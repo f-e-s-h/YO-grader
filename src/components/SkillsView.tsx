@@ -1,7 +1,7 @@
-import { useState, Fragment } from 'react';
+import { useMemo, useState, Fragment } from 'react';
 import { RevisionGradingResult, Subject } from '../types';
 import { computeSkillStatistics } from '../utils/skillStats';
-import { SKILL_LABELS } from '../constants/skills';
+import { SKILL_LABELS, SUBJECTS } from '../constants/skills';
 import { formatPoints, subjectLabel } from '../utils/grades';
 import { LatexText } from './LatexText';
 import { Info, HelpCircle, ChevronDown, ChevronUp, CheckCircle2, Flame, ListChecks } from 'lucide-react';
@@ -12,17 +12,22 @@ interface SkillsViewProps {
 
 const SUBJECT_FILTERS: { id: Subject | 'all'; label: string }[] = [
   { id: 'all', label: 'All Subjects' },
-  { id: 'math', label: 'Math' },
-  { id: 'physics', label: 'Physics' },
-  { id: 'chemistry', label: 'Chemistry' },
+  ...SUBJECTS.map((id) => ({ id, label: subjectLabel(id) })),
 ];
+
+/** Colours for a percentage: green from 70 %, amber from 50 %, red below. */
+function percentTone(percent: number): { badge: string; bar: string } {
+  if (percent >= 70) return { badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'bg-emerald-500' };
+  if (percent >= 50) return { badge: 'bg-amber-50 text-amber-700 border-amber-200', bar: 'bg-amber-500' };
+  return { badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'bg-rose-500' };
+}
 
 export function SkillsView({ revisions }: SkillsViewProps) {
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>('all');
   const [filterFocus, setFilterFocus] = useState<'all' | 'needs_work'>('all');
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
 
-  const stats = computeSkillStatistics(revisions, subjectFilter);
+  const stats = useMemo(() => computeSkillStatistics(revisions, subjectFilter), [revisions, subjectFilter]);
   const displayedStats =
     filterFocus === 'needs_work' ? stats.filter((row) => row.observations > 0 && row.averagePerformance < 65) : stats;
 
@@ -62,25 +67,14 @@ export function SkillsView({ revisions }: SkillsViewProps) {
       return <span className="text-zinc-400 font-mono text-xs">— (No data)</span>;
     }
 
-    let color = 'text-emerald-700 bg-emerald-50 border-emerald-200';
-    if (perf < 50) {
-      color = 'text-rose-700 bg-rose-50 border-rose-200';
-    } else if (perf < 70) {
-      color = 'text-amber-700 bg-amber-50 border-amber-200';
-    }
-
+    const tone = percentTone(perf);
     return (
       <div className="flex items-center gap-2">
-        <span className={`px-2.5 py-0.5 rounded font-mono font-bold text-xs border ${color}`}>
+        <span className={`px-2.5 py-0.5 rounded font-mono font-bold text-xs border ${tone.badge}`}>
           {perf}%
         </span>
         <div className="w-16 bg-zinc-100 rounded-full h-1.5 hidden sm:block overflow-hidden">
-          <div
-            className={`h-1.5 rounded-full ${
-              perf >= 70 ? 'bg-emerald-500' : perf >= 50 ? 'bg-amber-500' : 'bg-rose-500'
-            }`}
-            style={{ width: `${perf}%` }}
-          />
+          <div className={`h-1.5 rounded-full ${tone.bar}`} style={{ width: `${perf}%` }} />
         </div>
       </div>
     );
@@ -310,7 +304,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                               </div>
 
                               {/* Evidence Items List */}
-                              {row.recentEvidences && row.recentEvidences.length > 0 ? (
+                              {row.recentEvidences.length > 0 ? (
                                 <div className="space-y-2">
                                   {row.recentEvidences.map((ev) => (
                                     <div
@@ -330,13 +324,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                                           {formatPoints(ev.score)} / {formatPoints(ev.maxScore)} p
                                         </div>
                                         <span
-                                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
-                                            ev.percentage >= 70
-                                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                              : ev.percentage >= 50
-                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                                          }`}
+                                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${percentTone(ev.percentage).badge}`}
                                         >
                                           {ev.percentage}%
                                         </span>

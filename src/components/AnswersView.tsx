@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ExternalLink, Trash2, ChevronRight, Puzzle, AlertTriangle } from 'lucide-react';
 import { RevisionGradingResult } from '../types';
 import { GradeDetail } from './GradeDetail';
-import { formatPoints, groupByExam, scoreToneClass, subjectLabel } from '../utils/grades';
+import { formatPoints, gradeTitle, groupByExam, scoreToneClass, subjectLabel } from '../utils/grades';
 
 interface AnswersViewProps {
   grades: RevisionGradingResult[];
@@ -96,7 +96,7 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
 
           <ul className="divide-y divide-zinc-100">
             {group.grades.map((grade) => {
-              const taskId = grade.tasks[0]?.taskId;
+              const title = gradeTitle(grade);
               return (
                 <li key={grade.id} className="group flex items-center gap-2 pr-3 hover:bg-zinc-50">
                   <button
@@ -105,9 +105,7 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
                     className="flex-1 min-w-0 flex items-center justify-between gap-4 px-5 py-3 text-left"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-zinc-900 truncate">
-                        {grade.source === 'valkolakki' && taskId ? `Task ${taskId}` : grade.taskLabel || `Task ${taskId}`}
-                      </div>
+                      <div className="text-sm font-semibold text-zinc-900 truncate">{title}</div>
                       <div className="text-xs text-zinc-500 mt-0.5 flex items-center gap-1.5">
                         {new Date(grade.createdAt).toLocaleDateString()}
                         {grade.confidence === 'Low' && (
@@ -128,7 +126,7 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
                     type="button"
                     onClick={() => deleteGrade(grade.id)}
                     title="Delete this grade"
-                    aria-label={`Delete grade for task ${taskId ?? ''}`}
+                    aria-label={`Delete the grade for ${title}`}
                     className="p-1 text-zinc-400 hover:text-rose-600 rounded opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                   >
                     <Trash2 className="w-4 h-4" />

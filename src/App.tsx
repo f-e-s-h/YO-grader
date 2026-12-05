@@ -21,18 +21,12 @@ export default function App() {
     }
   }, []);
 
-  // Grades arrive from the extension while this tab is in the background, so refresh on return.
+  // Grades arrive from the extension while this tab is in the background, so refresh when it gets
+  // focus again (switching back to the tab or the window both fire 'focus').
   useEffect(() => {
     fetchGrades();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchGrades();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-    };
+    window.addEventListener('focus', fetchGrades);
+    return () => window.removeEventListener('focus', fetchGrades);
   }, [fetchGrades]);
 
   const handleDelete = async (id: string) => {
@@ -49,10 +43,7 @@ export default function App() {
     <div className="min-h-screen bg-zinc-100/60 text-zinc-900 flex flex-col font-sans">
       <Navigation
         currentPage={currentPage}
-        onNavigate={(page) => {
-          setCurrentPage(page);
-          fetchGrades();
-        }}
+        onNavigate={setCurrentPage}
         answerCount={grades.length}
       />
 

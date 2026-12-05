@@ -1,4 +1,4 @@
-import { Subject } from '../types';
+import { GradedRevisionTask, Subject, TaskSkill } from '../types';
 import { MATH_SKILLS, PHYSICS_SKILLS, CHEMISTRY_SKILLS } from '../constants/skills';
 
 /**
@@ -606,33 +606,21 @@ export function canonicalizeSkill(
   return null;
 }
 
-/**
- * Checks if a given task skill item (string or { skill: string }) matches
- * the target canonical skill.
- */
-export function matchTaskSkill(
-  taskSkill: any,
-  targetCanonicalSkill: string,
-  subject?: Subject
-): boolean {
-  if (!taskSkill) return false;
+/** How a skill tag rates one task's result: full points strong, at least half adequate. */
+export function performanceFromScore(score: number, maxScore: number): TaskSkill['performance'] {
+  return score >= maxScore ? 'strong' : score >= maxScore * 0.5 ? 'adequate' : 'weak';
+}
 
-  const raw = typeof taskSkill === 'string' ? taskSkill : taskSkill.skill;
-  if (!raw || typeof raw !== 'string') return false;
-
-  const targetNormalized = targetCanonicalSkill.toLowerCase().trim();
-
-  // 1. Exact string match
-  if (raw.toLowerCase().trim() === targetNormalized) return true;
-
-  // 2. Canonicalized mapping match
-  const canonical = canonicalizeSkill(raw, subject);
-  if (canonical === targetNormalized) return true;
-
-  // 3. Fallback normalized comparison
-  if (normalizeSkillKey(raw) === targetNormalized) return true;
-
-  return false;
+/** Infers the one skill of a task that has no skill tags, from its title and feedback text. */
+export function inferTaskSkill(
+  task: Pick<GradedRevisionTask, 'taskTitle' | 'whatIsCorrect' | 'correctApproach' | 'pointsLostExplanation'>,
+  subject: Subject,
+  label?: string
+): string {
+  return inferSkillFromText(
+    `${task.taskTitle || ''} ${label || ''} ${task.whatIsCorrect || ''} ${task.correctApproach || ''} ${task.pointsLostExplanation || ''}`,
+    subject
+  );
 }
 
 /**

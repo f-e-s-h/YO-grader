@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { RevisionGradingResult } from '../src/types';
-import { canonicalizeSkill } from '../src/utils/skillMapping';
+import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '../src/utils/skillMapping';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const REVISIONS_FILE = path.join(DATA_DIR, 'revisions.json');
@@ -16,21 +16,22 @@ if (!fs.existsSync(REVISIONS_FILE)) {
   fs.writeFileSync(REVISIONS_FILE, JSON.stringify([], null, 2), 'utf8');
 }
 
+/**
+ * Older grades may store skills as plain or non-canonical strings, or none at all: canonicalize
+ * the tags, and infer one skill for an untagged task, so Skills can match tags exactly.
+ */
 function normalizeRevisionSkills(revisions: RevisionGradingResult[]): RevisionGradingResult[] {
   return revisions.map((rev) => {
     const subject = rev.subject || 'math';
     const tasks = (rev.tasks || []).map((t) => {
-      let skills = t.skills || [];
-      if (Array.isArray(skills)) {
-        skills = skills.map((s: any) => {
-          const raw = typeof s === 'string' ? s : s?.skill;
-          const canonical = canonicalizeSkill(raw, subject) || raw;
-          return {
-            skill: canonical,
-            performance: s?.performance || 'strong',
-          };
-        });
-      }
+      const tags: any[] = Array.isArray(t.skills) ? t.skills : [];
+      const skills =
+        tags.length > 0
+          ? tags.map((s) => {
+              const raw = typeof s === 'string' ? s : s?.skill;
+              return { skill: canonicalizeSkill(raw, subject) || raw, performance: s?.performance || 'strong' };
+            })
+          : [{ skill: inferTaskSkill(t, subject, rev.taskLabel), performance: performanceFromScore(t.score, t.maxScore) }];
       return { ...t, skills };
     });
     return { ...rev, tasks };
@@ -50,11 +51,6 @@ export async function getRevisions(): Promise<RevisionGradingResult[]> {
     console.error('Error reading revisions file:', error);
     return [];
   }
-}
-
-export async function getRevisionById(id: string): Promise<RevisionGradingResult | null> {
-  const revisions = await getRevisions();
-  return revisions.find((r) => r.id === id) || null;
 }
 
 /** True when both grades are for the same task of the same Valkolakki exam. */

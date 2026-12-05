@@ -6,7 +6,6 @@ export interface TaskSkill {
 }
 
 export type TaskStatus = 'completed' | 'incomplete' | 'not_attempted';
-export type TaskResult = 'correct' | 'partially_correct' | 'incorrect' | null;
 export type ConfidenceLevel = 'Low' | 'Medium' | 'High';
 
 /** One graded task that counts towards a skill, as listed under that skill in the Skills view. */
@@ -27,7 +26,7 @@ export interface SkillStat {
   observations: number;
   confidence: ConfidenceLevel;
   statusType: 'weak_performance' | 'insufficient_evidence' | 'solid_performance';
-  recentEvidences?: SkillEvidenceItem[];
+  recentEvidences: SkillEvidenceItem[];
 }
 
 /** One HVP criterion and how many of its points the answer earned. */
@@ -45,7 +44,6 @@ export interface GradedRevisionTask {
   score: number;
   maxScore: number;
   status: TaskStatus;
-  result: TaskResult;
   skills: TaskSkill[];
   criteriaChecklist?: RevisionCriterionItem[];
   whatIsCorrect: string;

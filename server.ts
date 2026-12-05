@@ -8,7 +8,8 @@ import {
   TypedAnswerImage,
   formatFriendlyErrorMessage,
 } from './server/geminiService';
-import { getRevisions, getRevisionById, saveRevision, deleteRevision } from './server/storage';
+import { getRevisions, saveRevision, deleteRevision } from './server/storage';
+import { SUBJECTS } from './src/constants/skills';
 import { RevisionGradingResult } from './src/types';
 
 dotenv.config();
@@ -40,9 +41,7 @@ app.get('/api/health', (req, res) => {
 interface TypedAnswerJob {
   id: string;
   status: 'processing' | 'completed' | 'failed';
-  stage: string;
   createdAt: number;
-  updatedAt: number;
   revision?: RevisionGradingResult;
   error?: string;
 }
@@ -57,9 +56,8 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000);
 
-// Typed-answer grader: ONE answer typed in a browser exam (e.g. the Valkolakki.com extension)
-// graded against that task's HVP text. JSON body; same async job pattern as /api/grade-revision.
-const TYPED_ANSWER_SUBJECTS = ['math', 'physics', 'chemistry'] as const;
+// Typed-answer grader: ONE answer typed in a browser exam (the Valkolakki.com extension) graded
+// against that task's HVP text. Replies 202 with a job id; the extension polls the status route.
 const MAX_TYPED_ANSWER_IMAGES = 8;
 
 function asTrimmedString(value: unknown, maxLength: number): string {
@@ -71,8 +69,8 @@ function parseTypedAnswerBody(body: any): GradeTypedAnswerParams | string {
   if (!body || typeof body !== 'object') return 'Request body must be JSON.';
 
   const subject = body.subject;
-  if (!TYPED_ANSWER_SUBJECTS.includes(subject)) {
-    return `Unsupported subject "${subject}". Supported: ${TYPED_ANSWER_SUBJECTS.join(', ')}.`;
+  if (!SUBJECTS.includes(subject)) {
+    return `Unsupported subject "${subject}". Supported: ${SUBJECTS.join(', ')}.`;
   }
 
   const answerText = asTrimmedString(body.answerText, 50_000);
@@ -121,13 +119,7 @@ app.post('/api/grade-answer', (req, res) => {
   }
 
   const jobId = 'ans_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-  typedAnswerJobs.set(jobId, {
-    id: jobId,
-    status: 'processing',
-    stage: `Grading task ${params.questionId} against the HVP...`,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  });
+  typedAnswerJobs.set(jobId, { id: jobId, status: 'processing', createdAt: Date.now() });
   res.status(202).json({ success: true, jobId });
 
   (async () => {
@@ -137,18 +129,14 @@ app.post('/api/grade-answer', (req, res) => {
       await saveRevision(revision);
       if (job) {
         job.status = 'completed';
-        job.stage = 'Grading completed.';
         job.revision = revision;
-        job.updatedAt = Date.now();
       }
       console.log(`[TypedAnswerJob ${jobId}] ${params.subject} ${params.questionId}: ${revision.totalScore}/${revision.maxScore}`);
     } catch (error: any) {
       console.error(`[TypedAnswerJob ${jobId}] Failed:`, error);
       if (job) {
         job.status = 'failed';
-        job.stage = 'Grading failed.';
         job.error = formatFriendlyErrorMessage(error);
-        job.updatedAt = Date.now();
       }
     }
   })();
@@ -161,12 +149,12 @@ app.get('/api/grade-answer/status/:jobId', (req, res) => {
   }
   const elapsedSeconds = Math.floor((Date.now() - job.createdAt) / 1000);
   if (job.status === 'completed') {
-    return res.json({ success: true, status: 'completed', stage: job.stage, elapsedSeconds, revision: job.revision });
+    return res.json({ success: true, status: 'completed', elapsedSeconds, revision: job.revision });
   }
   if (job.status === 'failed') {
-    return res.json({ success: false, status: 'failed', stage: job.stage, elapsedSeconds, error: job.error || 'Grading failed.' });
+    return res.json({ success: false, status: 'failed', elapsedSeconds, error: job.error || 'Grading failed.' });
   }
-  return res.json({ success: true, status: 'processing', stage: job.stage, elapsedSeconds });
+  return res.json({ success: true, status: 'processing', elapsedSeconds });
 });
 
 // Get all saved revisions
@@ -174,19 +162,6 @@ app.get('/api/revisions', async (req, res) => {
   try {
     const revisions = await getRevisions();
     res.json({ success: true, revisions });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Get a single revision by ID
-app.get('/api/revisions/:id', async (req, res) => {
-  try {
-    const revision = await getRevisionById(req.params.id);
-    if (!revision) {
-      return res.status(404).json({ success: false, error: 'Revision not found' });
-    }
-    res.json({ success: true, revision });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

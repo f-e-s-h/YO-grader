@@ -1,6 +1,5 @@
 import { RevisionGradingResult, SkillStat, Subject, ConfidenceLevel, SkillEvidenceItem } from '../types';
-import { MATH_SKILLS, PHYSICS_SKILLS, CHEMISTRY_SKILLS } from '../constants/skills';
-import { matchTaskSkill, inferSkillFromText } from './skillMapping';
+import { SKILLS_BY_SUBJECT, SUBJECTS } from '../constants/skills';
 
 export function calculateConfidence(observations: number): ConfidenceLevel {
   if (observations <= 2) return 'Low';
@@ -8,64 +7,51 @@ export function calculateConfidence(observations: number): ConfidenceLevel {
   return 'High';
 }
 
-const SKILLS_BY_SUBJECT: Record<Subject, readonly string[]> = {
-  math: MATH_SKILLS,
-  physics: PHYSICS_SKILLS,
-  chemistry: CHEMISTRY_SKILLS,
-};
-
 /**
- * Per-skill performance across all graded answers: the average percentage of the tasks that
- * exercised the skill, how many tasks that is, and those tasks newest first.
+ * Per-skill performance across all graded answers: the average percentage of the tasks tagged with
+ * the skill, how many tasks that is, and those tasks newest first. The server sends every task with
+ * canonical skill tags (an untagged older task gets an inferred one), so tags are matched exactly.
  */
 export function computeSkillStatistics(grades: RevisionGradingResult[], subjectFilter: Subject | 'all' = 'all'): SkillStat[] {
-  const subjects = subjectFilter === 'all' ? (Object.keys(SKILLS_BY_SUBJECT) as Subject[]) : [subjectFilter];
-  const results: SkillStat[] = [];
+  const subjects: readonly Subject[] = subjectFilter === 'all' ? SUBJECTS : [subjectFilter];
+  const bySkill = new Map<string, { total: number; evidences: SkillEvidenceItem[] }>();
 
-  for (const subject of subjects) {
-    for (const skill of SKILLS_BY_SUBJECT[subject]) {
-      let totalPercentage = 0;
-      const evidences: SkillEvidenceItem[] = [];
+  for (const grade of grades) {
+    const subject = grade.subject || 'math';
+    if (!subjects.includes(subject)) continue;
 
-      for (const grade of grades) {
-        if ((grade.subject || 'math') !== subject) continue;
+    for (const task of grade.tasks || []) {
+      if (task.status === 'not_attempted' && task.score === 0) continue;
 
-        for (const task of grade.tasks || []) {
-          if (task.status === 'not_attempted' && task.score === 0) continue;
+      const maxScore = task.maxScore > 0 ? task.maxScore : grade.maxScore > 0 ? grade.maxScore : 6;
+      const percentage = Math.min(100, Math.max(0, (task.score / maxScore) * 100));
+      const evidence: SkillEvidenceItem = {
+        id: `${grade.id}_task_${task.taskId}`,
+        sourceTitle: grade.examTitle ? `${grade.examTitle} · Task ${task.taskId}` : grade.taskLabel || `Task ${task.taskId}`,
+        score: task.score,
+        maxScore,
+        percentage: Math.round(percentage),
+        date: grade.createdAt,
+        notes: task.whatIsCorrect || task.pointsLostExplanation,
+      };
 
-          // Match the task's skill tags. Only an untagged task gets its skill inferred from the feedback
-          // text: the inference falls back to a default skill, so using it on tagged tasks would count
-          // every task towards that default.
-          const tags = task.skills || [];
-          const matched =
-            tags.length > 0
-              ? tags.some((s) => matchTaskSkill(s, skill, subject))
-              : inferSkillFromText(
-                  `${task.taskTitle || ''} ${grade.taskLabel || ''} ${task.whatIsCorrect || ''} ${task.correctApproach || ''} ${task.pointsLostExplanation || ''}`,
-                  subject
-                ) === skill;
-          if (!matched) continue;
-
-          const maxScore = task.maxScore > 0 ? task.maxScore : grade.maxScore > 0 ? grade.maxScore : 6;
-          const percentage = Math.min(100, Math.max(0, (task.score / maxScore) * 100));
-          totalPercentage += percentage;
-          evidences.push({
-            id: `${grade.id}_task_${task.taskId}`,
-            sourceTitle: grade.examTitle ? `${grade.examTitle} · Tehtävä ${task.taskId}` : grade.taskLabel || `Tehtävä ${task.taskId}`,
-            score: task.score,
-            maxScore,
-            percentage: Math.round(percentage),
-            date: grade.createdAt,
-            notes: task.whatIsCorrect || task.pointsLostExplanation,
-          });
-        }
+      for (const skill of new Set((task.skills || []).map((s) => s.skill))) {
+        const key = `${subject}:${skill}`;
+        let entry = bySkill.get(key);
+        if (!entry) bySkill.set(key, (entry = { total: 0, evidences: [] }));
+        entry.total += percentage;
+        entry.evidences.push(evidence);
       }
+    }
+  }
 
+  const results: SkillStat[] = subjects.flatMap((subject) =>
+    SKILLS_BY_SUBJECT[subject].map((skill) => {
+      const { total, evidences } = bySkill.get(`${subject}:${skill}`) || { total: 0, evidences: [] };
       evidences.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       const observations = evidences.length;
-      const averagePerformance = observations > 0 ? Math.round(totalPercentage / observations) : 0;
-
-      results.push({
+      const averagePerformance = observations > 0 ? Math.round(total / observations) : 0;
+      return {
         skill,
         subject,
         averagePerformance,
@@ -74,9 +60,9 @@ export function computeSkillStatistics(grades: RevisionGradingResult[], subjectF
         statusType:
           observations <= 2 ? 'insufficient_evidence' : averagePerformance < 65 ? 'weak_performance' : 'solid_performance',
         recentEvidences: evidences,
-      });
-    }
-  }
+      };
+    })
+  );
 
   // Weakest observed skills first; skills without any evidence last.
   results.sort((a, b) => {

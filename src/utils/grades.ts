@@ -1,4 +1,4 @@
-import { RevisionGradingResult, Subject } from '../types';
+import { RevisionCriterionItem, RevisionGradingResult, Subject } from '../types';
 
 export function subjectLabel(subject?: Subject): string {
   if (subject === 'physics') return 'Physics';
@@ -19,10 +19,23 @@ export function scoreToneClass(score: number, maxScore: number): string {
   return 'bg-rose-100 text-rose-800';
 }
 
-/** Points with a Finnish decimal comma: 4 → "4", 1.5 → "1,5". */
+/** Points with a Finnish decimal comma: 4 → "4", 1.5 → "1,5". Shared with the extension's panel. */
 export function formatPoints(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',');
 }
+
+/** A grade's title: "Task 2.1" for a single-task grade (every Valkolakki grade), else its stored label. */
+export function gradeTitle(grade: RevisionGradingResult): string {
+  const taskId = grade.tasks.length === 1 ? grade.tasks[0].taskId : undefined;
+  return taskId ? `Task ${taskId}` : grade.taskLabel || 'Graded answer';
+}
+
+/** An HVP criterion's status for its checklist mark; an unknown status counts as missed. */
+export function criterionStatus(item: RevisionCriterionItem): RevisionCriterionItem['status'] {
+  return item.status === 'passed' || item.status === 'partial' ? item.status : 'missed';
+}
+
+export const CRITERION_SYMBOL: Record<RevisionCriterionItem['status'], string> = { passed: '✔', partial: '½', missed: '✘' };
 
 export interface ExamGroup {
   key: string;

@@ -5,6 +5,7 @@
  */
 import katex from 'katex';
 import { parseLatexSegments } from '../../src/utils/latexSegments';
+import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '../../src/utils/grades';
 import type { RevisionGradingResult, RevisionCriterionItem } from '../../src/types';
 
 export type UiLanguage = 'fi' | 'en';
@@ -92,10 +93,6 @@ export function richText(text: string | undefined, className = 'text'): HTMLElem
     else el.append(renderMath(segment.content, segment.type === 'display-math'));
   }
   return el;
-}
-
-function formatPoints(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
 }
 
 export interface PanelHandle {
@@ -195,9 +192,9 @@ function renderCriteria(items: RevisionCriterionItem[], points: string): HTMLEle
   for (const item of items) {
     const li = document.createElement('li');
     const mark = document.createElement('span');
-    const status = item.status === 'passed' || item.status === 'partial' || item.status === 'missed' ? item.status : 'missed';
+    const status = criterionStatus(item);
     mark.className = `mark ${status}`;
-    mark.textContent = status === 'passed' ? '✔' : status === 'partial' ? '½' : '✘';
+    mark.textContent = CRITERION_SYMBOL[status];
     mark.setAttribute('aria-label', status);
     const pts = document.createElement('span');
     pts.className = 'pts';

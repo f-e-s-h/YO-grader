@@ -14,7 +14,15 @@ import {
 import { LatexText } from './LatexText';
 import { RevisionGradingResult, RevisionCriterionItem } from '../types';
 import { SKILL_LABELS } from '../constants/skills';
-import { formatPoints, scoreToneClass, subjectLabel, valkolakkiExamUrl } from '../utils/grades';
+import {
+  CRITERION_SYMBOL,
+  criterionStatus,
+  formatPoints,
+  gradeTitle,
+  scoreToneClass,
+  subjectLabel,
+  valkolakkiExamUrl,
+} from '../utils/grades';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;
@@ -28,10 +36,10 @@ const CONFIDENCE_CLASS: Record<RevisionGradingResult['confidence'], string> = {
   Low: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
-const CRITERION_MARK: Record<RevisionCriterionItem['status'], { symbol: string; className: string }> = {
-  passed: { symbol: '✔', className: 'text-emerald-700' },
-  partial: { symbol: '½', className: 'text-amber-700' },
-  missed: { symbol: '✘', className: 'text-rose-700' },
+const CRITERION_CLASS: Record<RevisionCriterionItem['status'], string> = {
+  passed: 'text-emerald-700',
+  partial: 'text-amber-700',
+  missed: 'text-rose-700',
 };
 
 /** The HVP criteria with points earned, as the extension's panel shows them. */
@@ -44,11 +52,11 @@ function CriteriaChecklist({ items }: { items: RevisionCriterionItem[] }) {
       </div>
       <ul className="divide-y divide-indigo-100">
         {items.map((item, i) => {
-          const mark = CRITERION_MARK[item.status] || CRITERION_MARK.missed;
+          const status = criterionStatus(item);
           return (
             <li key={i} className="py-2 grid grid-cols-[1.5rem_1fr_auto] gap-x-2 text-sm">
-              <span className={`font-bold text-center ${mark.className}`} aria-label={item.status}>
-                {mark.symbol}
+              <span className={`font-bold text-center ${CRITERION_CLASS[status]}`} aria-label={status}>
+                {CRITERION_SYMBOL[status]}
               </span>
               <LatexText content={item.criterion} className="text-zinc-900" as="div" />
               <span className="tabular-nums whitespace-nowrap text-zinc-700">
@@ -68,7 +76,6 @@ function CriteriaChecklist({ items }: { items: RevisionCriterionItem[] }) {
 export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
   const [showRawReport, setShowRawReport] = useState(false);
   const examUrl = valkolakkiExamUrl(grade.examKey);
-  const singleTaskId = grade.tasks.length === 1 ? grade.tasks[0].taskId : undefined;
 
   return (
     <div className="space-y-6">
@@ -141,7 +148,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
             </div>
             {grade.examTitle && <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{grade.examTitle}</p>}
             <h3 className="text-xl font-bold text-zinc-900">
-              {singleTaskId ? `Task ${singleTaskId}` : grade.taskLabel || 'Graded answer'}
+              {gradeTitle(grade)}
             </h3>
           </div>
 

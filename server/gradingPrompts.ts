@@ -4,6 +4,9 @@
  * for long math, physics and chemistry; the prompt asks for strict JSON.
  */
 
+import { Subject } from '../src/types';
+import { SKILLS_BY_SUBJECT } from '../src/constants/skills';
+
 const LONG_MATH_RULES = `==================================================
 SOURCE HIERARCHY
 ==================================================
@@ -593,7 +596,6 @@ HIGH
 MEDIUM
 LOW`;
 
-export type TypedAnswerSubject = 'math' | 'physics' | 'chemistry';
 export type MathLevel = 'pitka' | 'lyhyt';
 export type FeedbackLanguage = 'fi' | 'en';
 
@@ -664,7 +666,7 @@ AMBIGUOUS OR UNREADABLE WORK
 
 If part of the answer is genuinely unclear, state the ambiguity, score the most defensible interpretation, and lower the confidence (HIGH / MEDIUM / LOW).`;
 
-function subjectRoleLine(subject: TypedAnswerSubject, mathLevel?: MathLevel): string {
+function subjectRoleLine(subject: Subject, mathLevel?: MathLevel): string {
   if (subject === 'math') {
     return mathLevel === 'lyhyt'
       ? 'Short Mathematics (Matematiikka, lyhyt oppimäärä, MAB). The general YTL mathematics principles below apply; the tasks are simpler than in Long Mathematics, and the HVP decides what is required.'
@@ -674,24 +676,23 @@ function subjectRoleLine(subject: TypedAnswerSubject, mathLevel?: MathLevel): st
   return 'Chemistry (Kemia, KE).';
 }
 
-function subjectRules(subject: TypedAnswerSubject): string {
+function subjectRules(subject: Subject): string {
   if (subject === 'math') return LONG_MATH_RULES;
   if (subject === 'physics') return PHYSICS_RULES;
   return CHEMISTRY_TYPED_ANSWER_RULES;
 }
 
-const TYPED_ANSWER_SKILLS: Record<TypedAnswerSubject, string> = {
-  math: '"algebra", "functions", "calculus", "geometry", "vectors", "trigonometry", "probability", "statistics", "numerical_methods", "proof_and_reasoning", "induction"',
-  physics: '"mechanics", "energy", "momentum", "circular_motion", "gravitation", "electricity", "magnetism", "waves", "optics", "thermodynamics", "modern_physics", "experimental_methods", "data_analysis"',
-  chemistry: '"atomic_structure", "bonding_and_structure", "organic_chemistry", "stoichiometry", "thermochemistry", "reaction_kinetics", "chemical_equilibrium", "acids_and_bases", "electrochemistry", "experimental_methods", "data_analysis"',
-};
+/** The canonical skill keys the model may tag, quoted for the prompt. */
+function skillKeyList(subject: Subject): string {
+  return SKILLS_BY_SUBJECT[subject].map((skill) => `"${skill}"`).join(', ');
+}
 
 /**
  * System prompt for grading ONE typed exam answer against its HVP.
  * Output is strict JSON shaped like a single-task RevisionGradingResult.
  */
 export function getTypedAnswerSystemPrompt(
-  subject: TypedAnswerSubject,
+  subject: Subject,
   mathLevel?: MathLevel,
   language: FeedbackLanguage = 'fi'
 ): string {
@@ -731,7 +732,7 @@ OUTPUT
 
 ${languageLine}
 Wrap formulas in LaTeX ($...$ inline, $$...$$ display). Keep each field concise.
-Tag skills only with these canonical keys: ${TYPED_ANSWER_SKILLS[subject]}.
+Tag skills only with these canonical keys: ${skillKeyList(subject)}.
 
 Respond with STRICT JSON only, no markdown fences:
 {

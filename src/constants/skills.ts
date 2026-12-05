@@ -46,6 +46,14 @@ export const CHEMISTRY_SKILLS = [
   'data_analysis',
 ] as const;
 
+export const SUBJECTS = ['math', 'physics', 'chemistry'] as const;
+
+export const SKILLS_BY_SUBJECT: Record<(typeof SUBJECTS)[number], readonly string[]> = {
+  math: MATH_SKILLS,
+  physics: PHYSICS_SKILLS,
+  chemistry: CHEMISTRY_SKILLS,
+};
+
 export const SKILL_LABELS: Record<string, string> = {
   algebra: 'Algebra (Algebra)',
   functions: 'Functions (Funktiot)',
