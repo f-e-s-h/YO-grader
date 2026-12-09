@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigation, NavigationPage } from './components/Navigation';
 import { AnswersView } from './components/AnswersView';
 import { SkillsView } from './components/SkillsView';
-import { RevisionGradingResult } from './types';
+import { RevisionGradingResult } from '@contract/types';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<NavigationPage>('answers');

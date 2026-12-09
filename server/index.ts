@@ -8,10 +8,10 @@ import {
   TypedAnswerImage,
   formatFriendlyErrorMessage,
   describeGradingSetup,
-} from './server/gradingService';
-import { getRevisions, saveRevision, deleteRevision } from './server/storage';
-import { SUBJECTS } from './src/constants/skills';
-import { RevisionGradingResult } from './src/types';
+} from './gradingService';
+import { getRevisions, saveRevision, deleteRevision } from './storage';
+import { SUBJECTS } from '@domain/skills';
+import { RevisionGradingResult } from '@contract/types';
 
 dotenv.config();
 
@@ -206,7 +206,9 @@ app.all('/api/*', (req, res) => {
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
+    // vite.config.ts at the repo root serves the React app from app/.
     const vite = await createViteServer({
+      configFile: path.join(process.cwd(), 'vite.config.ts'),
       server: { middlewareMode: true },
       appType: 'spa',
     });

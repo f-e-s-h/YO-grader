@@ -1,6 +1,6 @@
-import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt, MathLevel, FeedbackLanguage } from './gradingPrompts';
-import { TaskSkill, RevisionGradingResult, Subject } from '../src/types';
-import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '../src/utils/skillMapping';
+import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt, MathLevel, FeedbackLanguage } from '../prompts/loader';
+import { TaskSkill, RevisionGradingResult, Subject } from '@contract/types';
+import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 import { GEMINI_MODELS, callGemini } from './geminiService';
 import { deepSeekModelsFor, callDeepSeek } from './deepseekService';
 

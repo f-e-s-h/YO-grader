@@ -1,4 +1,4 @@
-import { RevisionCriterionItem, RevisionGradingResult, Subject } from '../types';
+import { RevisionCriterionItem, RevisionGradingResult, Subject } from '@contract/types';
 
 export function subjectLabel(subject?: Subject): string {
   if (subject === 'physics') return 'Physics';
@@ -10,13 +10,6 @@ export function subjectLabel(subject?: Subject): string {
 export function valkolakkiExamUrl(examKey?: string): string | undefined {
   const match = examKey?.match(/^valkolakki:([a-z0-9-]+)\/([a-z0-9-]+)$/);
   return match ? `https://valkolakki.com/yo-kokeet/${match[1]}/${match[2]}` : undefined;
-}
-
-/** Badge colours for a score: green for full points, amber for at least half, red below that. */
-export function scoreToneClass(score: number, maxScore: number): string {
-  if (score >= maxScore) return 'bg-emerald-100 text-emerald-800';
-  if (score >= maxScore * 0.5) return 'bg-amber-100 text-amber-800';
-  return 'bg-rose-100 text-rose-800';
 }
 
 /** Points with a Finnish decimal comma: 4 → "4", 1.5 → "1,5". Shared with the extension's panel. */

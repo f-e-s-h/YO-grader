@@ -4,9 +4,9 @@
  * Formulas are rendered with KaTeX as MathML, which needs no web fonts.
  */
 import katex from 'katex';
-import { parseLatexSegments } from '../../src/utils/latexSegments';
-import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '../../src/utils/grades';
-import type { RevisionGradingResult, RevisionCriterionItem } from '../../src/types';
+import { parseLatexSegments } from '@domain/latexSegments';
+import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
+import type { RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 
 export type UiLanguage = 'fi' | 'en';
 

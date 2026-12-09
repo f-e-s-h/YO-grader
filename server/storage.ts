@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { RevisionGradingResult } from '../src/types';
-import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '../src/utils/skillMapping';
+import { RevisionGradingResult } from '@contract/types';
+import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const REVISIONS_FILE = path.join(DATA_DIR, 'revisions.json');

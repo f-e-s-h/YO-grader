@@ -12,17 +12,17 @@ import {
   Info,
 } from 'lucide-react';
 import { LatexText } from './LatexText';
-import { RevisionGradingResult, RevisionCriterionItem } from '../types';
-import { SKILL_LABELS } from '../constants/skills';
+import { RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
+import { SKILL_LABELS } from '@domain/skills';
 import {
   CRITERION_SYMBOL,
   criterionStatus,
   formatPoints,
   gradeTitle,
-  scoreToneClass,
   subjectLabel,
   valkolakkiExamUrl,
-} from '../utils/grades';
+} from '@domain/grades';
+import { scoreToneClass } from '../utils/scoreTone';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchSnapshot } from '../../tools/snapshot';
-import { canonicalizeSkill, inferSkillFromText } from '../../src/utils/skillMapping';
+import { canonicalizeSkill, inferSkillFromText } from './skills';
 
 type Subject = 'math' | 'physics' | 'chemistry';
 

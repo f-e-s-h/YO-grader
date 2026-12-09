@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import katex from 'katex';
-import { parseLatexSegments } from '../utils/latexSegments';
+import { parseLatexSegments } from '@domain/latexSegments';
 
 interface LatexTextProps {
   content?: string | null;

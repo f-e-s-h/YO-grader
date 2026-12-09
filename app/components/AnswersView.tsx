@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ExternalLink, Trash2, ChevronRight, Puzzle, AlertTriangle } from 'lucide-react';
-import { RevisionGradingResult } from '../types';
+import { RevisionGradingResult } from '@contract/types';
 import { GradeDetail } from './GradeDetail';
-import { formatPoints, gradeTitle, groupByExam, scoreToneClass, subjectLabel } from '../utils/grades';
+import { formatPoints, gradeTitle, groupByExam, subjectLabel } from '@domain/grades';
+import { scoreToneClass } from '../utils/scoreTone';
 
 interface AnswersViewProps {
   grades: RevisionGradingResult[];

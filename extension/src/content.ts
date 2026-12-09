@@ -8,7 +8,7 @@
  */
 import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
 import { createPanel, PanelHandle } from './panel';
-import type { RevisionGradingResult } from '../../src/types';
+import type { RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
 

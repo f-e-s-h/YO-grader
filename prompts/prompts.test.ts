@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchSnapshot } from '../tools/snapshot';
-import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt } from '../server/gradingPrompts';
+import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt } from './loader';
 
 const snapshots = path.join(path.dirname(fileURLToPath(import.meta.url)), '__snapshots__');
 

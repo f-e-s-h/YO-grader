@@ -1,8 +1,8 @@
 import { useMemo, useState, Fragment } from 'react';
-import { RevisionGradingResult, Subject } from '../types';
-import { computeSkillStatistics } from '../utils/skillStats';
-import { SKILL_LABELS, SUBJECTS } from '../constants/skills';
-import { formatPoints, subjectLabel } from '../utils/grades';
+import { RevisionGradingResult, Subject } from '@contract/types';
+import { computeSkillStatistics } from '@domain/skillStats';
+import { SKILL_LABELS, SUBJECTS } from '@domain/skills';
+import { formatPoints, subjectLabel } from '@domain/grades';
 import { LatexText } from './LatexText';
 import { Info, HelpCircle, ChevronDown, ChevronUp, CheckCircle2, Flame, ListChecks } from 'lucide-react';
 

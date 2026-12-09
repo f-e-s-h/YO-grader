@@ -1,5 +1,5 @@
-import { RevisionGradingResult, SkillStat, Subject, ConfidenceLevel, SkillEvidenceItem } from '../types';
-import { SKILLS_BY_SUBJECT, SUBJECTS } from '../constants/skills';
+import { RevisionGradingResult, SkillStat, Subject, ConfidenceLevel, SkillEvidenceItem } from '@contract/types';
+import { SKILLS_BY_SUBJECT, SUBJECTS } from './skills';
 
 export function calculateConfidence(observations: number): ConfidenceLevel {
   if (observations <= 2) return 'Low';
