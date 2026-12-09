@@ -334,6 +334,9 @@ YO-grader/
 | `npm run lint` | Type-checks the whole project. |
 | `npm run build:extension` | Builds the browser extension into `extension/dist/`. |
 | `npm run test:extension` | Tests the extension's page reading on saved Valkolakki pages (needs Playwright's Chromium: `npx playwright install chromium`). |
+| `npm test` | Runs the unit tests (`**/*.test.ts` in `app/`, `server/`, `shared/` and `prompts/`). |
+| `npm run format` | Formats the code with Prettier (`npm run format:check` only checks). |
+| `npm run verify` | Runs every check in order: format, types, unit tests, both builds and the extension tests. |
 
 ## Disclaimer
 
