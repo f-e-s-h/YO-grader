@@ -1,0 +1,6 @@
+*.md
+extension/test/fixtures/
+dist/
+extension/dist/
+data/
+package-lock.json
