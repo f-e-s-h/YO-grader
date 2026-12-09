@@ -70,9 +70,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
     const tone = percentTone(perf);
     return (
       <div className="flex items-center gap-2">
-        <span className={`px-2.5 py-0.5 rounded font-mono font-bold text-xs border ${tone.badge}`}>
-          {perf}%
-        </span>
+        <span className={`px-2.5 py-0.5 rounded font-mono font-bold text-xs border ${tone.badge}`}>{perf}%</span>
         <div className="w-16 bg-zinc-100 rounded-full h-1.5 hidden sm:block overflow-hidden">
           <div className={`h-1.5 rounded-full ${tone.bar}`} style={{ width: `${perf}%` }} />
         </div>
@@ -154,9 +152,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
 
         <div className="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
-              Mastered Skills
-            </span>
+            <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Mastered Skills</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
@@ -167,9 +163,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
 
         <div className="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">
-              Priority Focus
-            </span>
+            <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">Priority Focus</span>
             <Flame className="w-4 h-4 text-rose-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
@@ -215,9 +209,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           </button>
         </div>
 
-        <span className="text-xs text-zinc-500">
-          Click any row to see its tasks
-        </span>
+        <span className="text-xs text-zinc-500">Click any row to see its tasks</span>
       </div>
 
       {/* Skills Table */}
@@ -256,9 +248,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                           <div className="flex items-center gap-2">
                             <div>
                               <div className="font-semibold text-zinc-900">{SKILL_LABELS[row.skill] || row.skill}</div>
-                              <div className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                                {row.skill}
-                              </div>
+                              <div className="text-[11px] text-zinc-400 font-mono mt-0.5">{row.skill}</div>
                             </div>
                           </div>
                         </td>
@@ -269,13 +259,9 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                           </span>
                         </td>
 
-                        <td className="py-3 px-4">
-                          {getPerformanceBadge(row.averagePerformance, row.observations)}
-                        </td>
+                        <td className="py-3 px-4">{getPerformanceBadge(row.averagePerformance, row.observations)}</td>
 
-                        <td className="py-3 px-4">
-                          {getEvidenceDescription(row.observations, row.statusType)}
-                        </td>
+                        <td className="py-3 px-4">{getEvidenceDescription(row.observations, row.statusType)}</td>
 
                         <td className="py-3 px-4">{getConfidenceBadge(row.confidence)}</td>
 
@@ -315,7 +301,11 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                                         <div className="font-semibold text-zinc-900">{ev.sourceTitle}</div>
 
                                         {ev.notes && (
-                                          <LatexText as="div" content={ev.notes} className="text-zinc-600 text-[11px] leading-relaxed" />
+                                          <LatexText
+                                            as="div"
+                                            content={ev.notes}
+                                            className="text-zinc-600 text-[11px] leading-relaxed"
+                                          />
                                         )}
                                       </div>
 
@@ -356,9 +346,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           <HelpCircle className="w-3.5 h-3.5" />
           Sorted by lowest performance first to highlight study priorities
         </span>
-        <span>
-          Confidence thresholds: 0-2 obs (Low), 3-5 obs (Medium), 6+ obs (High)
-        </span>
+        <span>Confidence thresholds: 0-2 obs (Low), 3-5 obs (Medium), 6+ obs (High)</span>
       </div>
     </div>
   );

@@ -63,7 +63,11 @@ function CriteriaChecklist({ items }: { items: RevisionCriterionItem[] }) {
                 {formatPoints(Number(item.pointsEarned) || 0)} / {formatPoints(Number(item.pointsAllocated) || 0)} p
               </span>
               {item.feedback && (
-                <LatexText content={item.feedback} className="col-start-2 col-span-2 text-xs text-zinc-600 mt-0.5" as="div" />
+                <LatexText
+                  content={item.feedback}
+                  className="col-start-2 col-span-2 text-xs text-zinc-600 mt-0.5"
+                  as="div"
+                />
               )}
             </li>
           );
@@ -142,14 +146,16 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                   HVP: {grade.hvpVersion}
                 </span>
               )}
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${CONFIDENCE_CLASS[grade.confidence]}`}>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${CONFIDENCE_CLASS[grade.confidence]}`}
+              >
                 {grade.confidence} confidence
               </span>
             </div>
-            {grade.examTitle && <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{grade.examTitle}</p>}
-            <h3 className="text-xl font-bold text-zinc-900">
-              {gradeTitle(grade)}
-            </h3>
+            {grade.examTitle && (
+              <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{grade.examTitle}</p>
+            )}
+            <h3 className="text-xl font-bold text-zinc-900">{gradeTitle(grade)}</h3>
           </div>
 
           <div className="flex items-baseline gap-2 bg-white px-5 py-3 rounded-xl border border-zinc-200 shadow-sm">
@@ -161,7 +167,9 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
               </div>
             </div>
             <div className="ml-2 pl-3 border-l border-zinc-200">
-              <span className={`inline-block px-2 py-1 rounded-md text-xs font-bold ${scoreToneClass(grade.totalScore, grade.maxScore)}`}>
+              <span
+                className={`inline-block px-2 py-1 rounded-md text-xs font-bold ${scoreToneClass(grade.totalScore, grade.maxScore)}`}
+              >
                 {Math.round((grade.totalScore / (grade.maxScore || 1)) * 100)}%
               </span>
             </div>
@@ -207,13 +215,18 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                   </div>
                   <div className="text-sm text-zinc-800 leading-relaxed">
                     <LatexText
-                      content={task.pointsLostExplanation || (task.score === task.maxScore ? 'None.' : 'Points deducted per the HVP.')}
+                      content={
+                        task.pointsLostExplanation ||
+                        (task.score === task.maxScore ? 'None.' : 'Points deducted per the HVP.')
+                      }
                     />
                   </div>
                   {task.errorClassification && task.errorClassification !== 'None' && (
                     <div className="pt-2 border-t border-rose-100 flex items-center gap-2 text-xs">
                       <span className="text-zinc-500">Error type:</span>
-                      <span className="font-semibold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">{task.errorClassification}</span>
+                      <span className="font-semibold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">
+                        {task.errorClassification}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -230,7 +243,9 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                   </div>
                   {task.alternativePaths && (
                     <div className="pt-2 border-t border-zinc-200 text-sm text-zinc-700">
-                      <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Other accepted methods: </span>
+                      <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                        Other accepted methods:{' '}
+                      </span>
                       <LatexText content={task.alternativePaths} />
                     </div>
                   )}

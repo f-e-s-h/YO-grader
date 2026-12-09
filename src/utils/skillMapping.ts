@@ -523,17 +523,56 @@ const PHYSICS_SKILL_SYNONYMS: Record<string, string> = {
  * use explicit (^|[_\s]) boundaries where a short token needs one.
  */
 const CHEMISTRY_SKILL_PATTERNS: { skill: string; pattern: RegExp }[] = [
-  { skill: 'electrochemistry', pattern: /sähkökem|redox|hapetus|pelkist|hapetusluku|galvaan|elektrolyy|electrochem|oxidation|reduction|galvanic|electrolys|kenno|cell_potential|normaalipotentiaal/i },
-  { skill: 'acids_and_bases', pattern: /happo|emäs|emäks|(?:^|[_\s])ph(?:[_\s-]|$)|puskuri|titraus|neutraloi|protoly|acid|(?:^|[_\s])bases?(?:[_\s]|$)|buffer|titrat|neutraliz|pka|pkb/i },
+  {
+    skill: 'electrochemistry',
+    pattern:
+      /sähkökem|redox|hapetus|pelkist|hapetusluku|galvaan|elektrolyy|electrochem|oxidation|reduction|galvanic|electrolys|kenno|cell_potential|normaalipotentiaal/i,
+  },
+  {
+    skill: 'acids_and_bases',
+    pattern:
+      /happo|emäs|emäks|(?:^|[_\s])ph(?:[_\s-]|$)|puskuri|titraus|neutraloi|protoly|acid|(?:^|[_\s])bases?(?:[_\s]|$)|buffer|titrat|neutraliz|pka|pkb/i,
+  },
   { skill: 'chemical_equilibrium', pattern: /tasapaino|le_chatelier|le chatelier|liukoisuustulo|equilibri|ksp/i },
-  { skill: 'reaction_kinetics', pattern: /reaktionopeu|nopeusvakio|katalyy|aktivoitumisenergia|kinetiik|kinetic|rate_constant|catalys|activation_energy|reaction_rate/i },
-  { skill: 'thermochemistry', pattern: /termokem|reaktioentalpia|entalpia|hessin|sidosenergia|palamislämpö|thermochem|enthalp|hess|bond_energ|calorimet|kalorimet/i },
-  { skill: 'organic_chemistry', pattern: /orgaan|funktionaalinen|isomeri|alkaani|alkeeni|alkyyni|alkoholi|aldehydi|ketoni|karboksyyli|esteri|amiini|amidi|polymeer|rakennekaava|organic|functional_group|isomer|alkane|alkene|alcohol|ester|amine|polymer|structural_formula|iupac|nimeä/i },
-  { skill: 'stoichiometry', pattern: /stoikiom|ainemäärä|moolimassa|konsentraatio|pitoisuus|saanto|rajoittava|reaktioyhtälö|stoichiom|molar_mass|amount_of_substance|concentration|yield|limiting_reagent|(?:^|[_\s])moles?(?:[_\s]|$)|mooli/i },
-  { skill: 'bonding_and_structure', pattern: /sidos|poolisuus|molekyylin_muoto|vsepr|hila|vuorovaikutus|vetysidos|bond|polarity|molecular_geometry|intermolecular|hydrogen_bond|lattice/i },
-  { skill: 'atomic_structure', pattern: /atomin_rakenne|elektronirakenne|orbitaali|jaksollinen|isotoop|ionisoitumisenergia|elektronegatiiv|atomic|electron_configuration|orbital|periodic|isotope|ionization_energy|electronegativ/i },
-  { skill: 'data_analysis', pattern: /kuvaaja|sovitus|regressio|graafi|spektri|spektroskop|data_analysis|graph|curve_fit|spectr/i },
-  { skill: 'experimental_methods', pattern: /työturvallisuus|koejärjestely|mittausvirhe|tunnistusreaktio|erotusmenetelmä|kromatograf|experimental|lab_|laboratory|safety|chromatograph|separation/i },
+  {
+    skill: 'reaction_kinetics',
+    pattern:
+      /reaktionopeu|nopeusvakio|katalyy|aktivoitumisenergia|kinetiik|kinetic|rate_constant|catalys|activation_energy|reaction_rate/i,
+  },
+  {
+    skill: 'thermochemistry',
+    pattern:
+      /termokem|reaktioentalpia|entalpia|hessin|sidosenergia|palamislämpö|thermochem|enthalp|hess|bond_energ|calorimet|kalorimet/i,
+  },
+  {
+    skill: 'organic_chemistry',
+    pattern:
+      /orgaan|funktionaalinen|isomeri|alkaani|alkeeni|alkyyni|alkoholi|aldehydi|ketoni|karboksyyli|esteri|amiini|amidi|polymeer|rakennekaava|organic|functional_group|isomer|alkane|alkene|alcohol|ester|amine|polymer|structural_formula|iupac|nimeä/i,
+  },
+  {
+    skill: 'stoichiometry',
+    pattern:
+      /stoikiom|ainemäärä|moolimassa|konsentraatio|pitoisuus|saanto|rajoittava|reaktioyhtälö|stoichiom|molar_mass|amount_of_substance|concentration|yield|limiting_reagent|(?:^|[_\s])moles?(?:[_\s]|$)|mooli/i,
+  },
+  {
+    skill: 'bonding_and_structure',
+    pattern:
+      /sidos|poolisuus|molekyylin_muoto|vsepr|hila|vuorovaikutus|vetysidos|bond|polarity|molecular_geometry|intermolecular|hydrogen_bond|lattice/i,
+  },
+  {
+    skill: 'atomic_structure',
+    pattern:
+      /atomin_rakenne|elektronirakenne|orbitaali|jaksollinen|isotoop|ionisoitumisenergia|elektronegatiiv|atomic|electron_configuration|orbital|periodic|isotope|ionization_energy|electronegativ/i,
+  },
+  {
+    skill: 'data_analysis',
+    pattern: /kuvaaja|sovitus|regressio|graafi|spektri|spektroskop|data_analysis|graph|curve_fit|spectr/i,
+  },
+  {
+    skill: 'experimental_methods',
+    pattern:
+      /työturvallisuus|koejärjestely|mittausvirhe|tunnistusreaktio|erotusmenetelmä|kromatograf|experimental|lab_|laboratory|safety|chromatograph|separation/i,
+  },
 ];
 
 function canonicalizeChemistrySkill(normalized: string): string | null {
@@ -547,10 +586,7 @@ function canonicalizeChemistrySkill(normalized: string): string | null {
 /**
  * Resolves any raw skill phrase, tag, or synonym into a canonical YTL skill key.
  */
-export function canonicalizeSkill(
-  rawSkill: string,
-  subject?: Subject
-): string | null {
+export function canonicalizeSkill(rawSkill: string, subject?: Subject): string | null {
   if (!rawSkill || typeof rawSkill !== 'string') return null;
 
   const normalized = normalizeSkillKey(rawSkill);
@@ -578,7 +614,8 @@ export function canonicalizeSkill(
   // Partial substring matches (e.g. "mathematical induction" contains "induct")
   if (/indukti|induction/i.test(normalized)) return 'induction';
   if (/todist|proof|vastaolet|reasoning|logic/i.test(normalized)) return 'proof_and_reasoning';
-  if (/derivaat|integraal|differen|calculus|ääriarvo|raja_arvo|derivative|integral|continuity|jatkuv/i.test(normalized)) return 'calculus';
+  if (/derivaat|integraal|differen|calculus|ääriarvo|raja_arvo|derivative|integral|continuity|jatkuv/i.test(normalized))
+    return 'calculus';
   if (/vektori|vector/i.test(normalized)) return 'vectors';
   if (/trigono|sini|kosini|tangent|sine|cosine/i.test(normalized)) return 'trigonometry';
   if (/todennäk|probab|kombinat|binom|combinator/i.test(normalized)) return 'probability';
@@ -589,19 +626,32 @@ export function canonicalizeSkill(
   if (/algeb|polynom|yhtälö|epäyhtälö|logarit|equation|inequality/i.test(normalized)) return 'algebra';
 
   // Physics partial matches
-  if (/sähkö|kirchhoff|elec|piiri|circuit|kondensaat|resistan|diod|semiconduct|cautery|polttolaite/i.test(normalized)) return 'electricity';
+  if (/sähkö|kirchhoff|elec|piiri|circuit|kondensaat|resistan|diod|semiconduct|cautery|polttolaite/i.test(normalized))
+    return 'electricity';
   if (/magneet|magnet|induktio|induction|lorentz|faraday|muuntaja|transformer/i.test(normalized)) return 'magnetism';
-  if (/termodyn|lämpö|kaasulai|adiabaat|thermal|heat|temperature|cooling|jäähdyt|vaporiz|höyrysty|latent/i.test(normalized)) return 'thermodynamics';
+  if (
+    /termodyn|lämpö|kaasulai|adiabaat|thermal|heat|temperature|cooling|jäähdyt|vaporiz|höyrysty|latent/i.test(
+      normalized
+    )
+  )
+    return 'thermodynamics';
   if (/optiik|optic|linssi|lens|heijast|reflect|taittum|refract|mirror|peili/i.test(normalized)) return 'optics';
   if (/aalto|wave|värähtel|oscillat|doppler|interfer|sound|ääni/i.test(normalized)) return 'waves';
-  if (/kvantti|quantum|foton|photon|ydin|nuclear|modern|radioakt|decay|puoliintum|half_life|hiiliajoitus|carbon_dating/i.test(normalized)) return 'modern_physics';
+  if (
+    /kvantti|quantum|foton|photon|ydin|nuclear|modern|radioakt|decay|puoliintum|half_life|hiiliajoitus|carbon_dating/i.test(
+      normalized
+    )
+  )
+    return 'modern_physics';
   if (/liikemäärä|momentum|impulssi|impulse|törmä|collision/i.test(normalized)) return 'momentum';
   if (/energia|energy|työ|work|hyötysuh|efficienc|teho|power/i.test(normalized)) return 'energy';
   if (/ympyräliik|circular|keskihaku|centripet|pyörim|rotat/i.test(normalized)) return 'circular_motion';
   if (/gravitaat|gravitat|painovoima|gravity|satelliit|satellite|kepler/i.test(normalized)) return 'gravitation';
-  if (/mittausvirhe|virhearvio|epävarmuus|mittaus|uncertainty|experimental|error_analysis/i.test(normalized)) return 'experimental_methods';
+  if (/mittausvirhe|virhearvio|epävarmuus|mittaus|uncertainty|experimental|error_analysis/i.test(normalized))
+    return 'experimental_methods';
   if (/sovitus|regressio|graafinen|regression|curve_fit|data_analysis/i.test(normalized)) return 'data_analysis';
-  if (/mekaniik|mechanic|kinemat|dynamiik|newton|kiihtyv|accelerat|nopeus|velocit/i.test(normalized)) return 'mechanics';
+  if (/mekaniik|mechanic|kinemat|dynamiik|newton|kiihtyv|accelerat|nopeus|velocit/i.test(normalized))
+    return 'mechanics';
 
   return null;
 }
@@ -627,23 +677,59 @@ export function inferTaskSkill(
  * Deterministic LOPS pattern matching to infer canonical skill from task text
  * when task.skills is empty or has no recognizable skills.
  */
-export function inferSkillFromText(
-  text: string,
-  subject: Subject
-): string {
+export function inferSkillFromText(text: string, subject: Subject): string {
   const clean = (text || '').toLowerCase();
 
   if (subject === 'math') {
-    if (/\b(?:induktio|induktioväite|induktiotodistus|induktio-oletus|induction|base case|inductive step)\b/i.test(clean)) return 'induction';
-    if (/\b(?:todista|epäsuora todistus|ristiriitatodistus|vastaoletus|matemaattinen päättely|proof|prove|contradiction)\b/i.test(clean)) return 'proof_and_reasoning';
-    if (/\b(?:derivaat|integraal|differen|ääriarvo|jatkuvuus|raja-arvo|väliarvolause|derivative|integral|differentiat|calculus)\b/i.test(clean)) return 'calculus';
-    if (/\b(?:vektori|skalaaritulo|pisteytulo|pistetulo|ristitulo|normaalivektori|vector|dot product|cross product)\b/i.test(clean)) return 'vectors';
+    if (
+      /\b(?:induktio|induktioväite|induktiotodistus|induktio-oletus|induction|base case|inductive step)\b/i.test(clean)
+    )
+      return 'induction';
+    if (
+      /\b(?:todista|epäsuora todistus|ristiriitatodistus|vastaoletus|matemaattinen päättely|proof|prove|contradiction)\b/i.test(
+        clean
+      )
+    )
+      return 'proof_and_reasoning';
+    if (
+      /\b(?:derivaat|integraal|differen|ääriarvo|jatkuvuus|raja-arvo|väliarvolause|derivative|integral|differentiat|calculus)\b/i.test(
+        clean
+      )
+    )
+      return 'calculus';
+    if (
+      /\b(?:vektori|skalaaritulo|pisteytulo|pistetulo|ristitulo|normaalivektori|vector|dot product|cross product)\b/i.test(
+        clean
+      )
+    )
+      return 'vectors';
     if (/\b(?:trigonometr|sini|kosini|tangentti|trigonometric|sine|cosine)\b/i.test(clean)) return 'trigonometry';
-    if (/\b(?:todennäköis|kombinatoriik|satunnaismuuttuj|binomijakauma|normaalijakauma|probability|combinatorics|binomial)\b/i.test(clean)) return 'probability';
-    if (/\b(?:tilasto|keskihajonta|varianssi|korrelaatio|regressio|statistics|standard deviation|variance)\b/i.test(clean)) return 'statistics';
-    if (/\b(?:kolmio|ympyrä|pallo|kartio|särmiö|lieriö|pyramidi|geometria|geometry|triangle|circle|sphere)\b/i.test(clean)) return 'geometry';
-    if (/\b(?:numeerinen|newtonin menetelmä|puolitusmenetelmä|iteraatio|numerical|bisection|newton-raphson)\b/i.test(clean)) return 'numerical_methods';
-    if (/\b(?:määrittelyjoukko|arvojoukko|käänteisfunktio|yhdistetty funktio|function|domain|range|composite function)\b/i.test(clean)) return 'functions';
+    if (
+      /\b(?:todennäköis|kombinatoriik|satunnaismuuttuj|binomijakauma|normaalijakauma|probability|combinatorics|binomial)\b/i.test(
+        clean
+      )
+    )
+      return 'probability';
+    if (
+      /\b(?:tilasto|keskihajonta|varianssi|korrelaatio|regressio|statistics|standard deviation|variance)\b/i.test(clean)
+    )
+      return 'statistics';
+    if (
+      /\b(?:kolmio|ympyrä|pallo|kartio|särmiö|lieriö|pyramidi|geometria|geometry|triangle|circle|sphere)\b/i.test(clean)
+    )
+      return 'geometry';
+    if (
+      /\b(?:numeerinen|newtonin menetelmä|puolitusmenetelmä|iteraatio|numerical|bisection|newton-raphson)\b/i.test(
+        clean
+      )
+    )
+      return 'numerical_methods';
+    if (
+      /\b(?:määrittelyjoukko|arvojoukko|käänteisfunktio|yhdistetty funktio|function|domain|range|composite function)\b/i.test(
+        clean
+      )
+    )
+      return 'functions';
     return 'algebra';
   } else if (subject === 'chemistry') {
     for (const { skill, pattern } of CHEMISTRY_SKILL_PATTERNS) {
@@ -651,18 +737,66 @@ export function inferSkillFromText(
     }
     return 'stoichiometry';
   } else {
-    if (/\b(?:optiik|taittumis|kokonaisheijastus|linssi|peili|hila|optics|refraction|reflection|lens|mirror|diffraction grating)\b/i.test(clean)) return 'optics';
-    if (/\b(?:aaltoliik|värähdys|aallonpituus|interferenssi|diffraktio|seisova aalto|doppler|waves?|oscillation|standing wave)\b/i.test(clean)) return 'waves';
-    if (/\b(?:termodynamiik|lämpöoppi|lämpötila|kaasulait|ideaalikaasu|adiabaattinen|thermodynamics?|heat|latent heat|vaporization|cooling|jäähdyt|lämpö)\b/i.test(clean)) return 'thermodynamics';
-    if (/\b(?:sähköoppi|sähkökenttä|sähkövirta|jännite|kirchhoff|kondensaattori|resistanssi|polttolaite|diodi|electricity|circuit|resistor|diode|voltage|current)\b/i.test(clean)) return 'electricity';
-    if (/\b(?:magnetis|magneet|lorentz|induktio|indusoi|faraday|lenz|muuntaja|magnetism|magnetic|induction|transformer)\b|sähkömagneet/i.test(clean)) return 'magnetism';
-    if (/\b(?:valosähköinen|foton|kvantti|radioaktiiv|puoliintumisaika|ydinfysiikka|fissio|fuusio|hiiliajoitus|modern physics|photon|quantum|nuclear|decay|carbon dating)\b/i.test(clean)) return 'modern_physics';
-    if (/\b(?:liikemäärä|impulssi|törmäys|kimmoton|kimmoisa|momentum|impulse|collision)\b/i.test(clean)) return 'momentum';
-    if (/\b(?:liike-energia|potentiaalienergia|mekaaninen energia|hyötysuhde|kinetic energy|potential energy|efficiency|power|teho)\b/i.test(clean)) return 'energy';
-    if (/\b(?:ympyräliik|keskihaku|ratanopeus|kiertoaika|circular motion|centripetal|angular)\b/i.test(clean)) return 'circular_motion';
-    if (/\b(?:gravitaatio|painovoima|satelliitti|kepler|gravitation|gravity|satellite)\b/i.test(clean)) return 'gravitation';
-    if (/\b(?:mittausepävarmuus|virhearvio|mittausvirhe|kokeellinen|uncertainty|error analysis|experimental setup)\b/i.test(clean)) return 'experimental_methods';
-    if (/\b(?:sovitus|regressio|graafinen integrointi|kuvaajan sovitus|data analysis|curve fitting|linear regression)\b/i.test(clean)) return 'data_analysis';
+    if (
+      /\b(?:optiik|taittumis|kokonaisheijastus|linssi|peili|hila|optics|refraction|reflection|lens|mirror|diffraction grating)\b/i.test(
+        clean
+      )
+    )
+      return 'optics';
+    if (
+      /\b(?:aaltoliik|värähdys|aallonpituus|interferenssi|diffraktio|seisova aalto|doppler|waves?|oscillation|standing wave)\b/i.test(
+        clean
+      )
+    )
+      return 'waves';
+    if (
+      /\b(?:termodynamiik|lämpöoppi|lämpötila|kaasulait|ideaalikaasu|adiabaattinen|thermodynamics?|heat|latent heat|vaporization|cooling|jäähdyt|lämpö)\b/i.test(
+        clean
+      )
+    )
+      return 'thermodynamics';
+    if (
+      /\b(?:sähköoppi|sähkökenttä|sähkövirta|jännite|kirchhoff|kondensaattori|resistanssi|polttolaite|diodi|electricity|circuit|resistor|diode|voltage|current)\b/i.test(
+        clean
+      )
+    )
+      return 'electricity';
+    if (
+      /\b(?:magnetis|magneet|lorentz|induktio|indusoi|faraday|lenz|muuntaja|magnetism|magnetic|induction|transformer)\b|sähkömagneet/i.test(
+        clean
+      )
+    )
+      return 'magnetism';
+    if (
+      /\b(?:valosähköinen|foton|kvantti|radioaktiiv|puoliintumisaika|ydinfysiikka|fissio|fuusio|hiiliajoitus|modern physics|photon|quantum|nuclear|decay|carbon dating)\b/i.test(
+        clean
+      )
+    )
+      return 'modern_physics';
+    if (/\b(?:liikemäärä|impulssi|törmäys|kimmoton|kimmoisa|momentum|impulse|collision)\b/i.test(clean))
+      return 'momentum';
+    if (
+      /\b(?:liike-energia|potentiaalienergia|mekaaninen energia|hyötysuhde|kinetic energy|potential energy|efficiency|power|teho)\b/i.test(
+        clean
+      )
+    )
+      return 'energy';
+    if (/\b(?:ympyräliik|keskihaku|ratanopeus|kiertoaika|circular motion|centripetal|angular)\b/i.test(clean))
+      return 'circular_motion';
+    if (/\b(?:gravitaatio|painovoima|satelliitti|kepler|gravitation|gravity|satellite)\b/i.test(clean))
+      return 'gravitation';
+    if (
+      /\b(?:mittausepävarmuus|virhearvio|mittausvirhe|kokeellinen|uncertainty|error analysis|experimental setup)\b/i.test(
+        clean
+      )
+    )
+      return 'experimental_methods';
+    if (
+      /\b(?:sovitus|regressio|graafinen integrointi|kuvaajan sovitus|data analysis|curve fitting|linear regression)\b/i.test(
+        clean
+      )
+    )
+      return 'data_analysis';
     return 'mechanics';
   }
 }

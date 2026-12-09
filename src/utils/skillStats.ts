@@ -12,7 +12,10 @@ export function calculateConfidence(observations: number): ConfidenceLevel {
  * the skill, how many tasks that is, and those tasks newest first. The server sends every task with
  * canonical skill tags (an untagged older task gets an inferred one), so tags are matched exactly.
  */
-export function computeSkillStatistics(grades: RevisionGradingResult[], subjectFilter: Subject | 'all' = 'all'): SkillStat[] {
+export function computeSkillStatistics(
+  grades: RevisionGradingResult[],
+  subjectFilter: Subject | 'all' = 'all'
+): SkillStat[] {
   const subjects: readonly Subject[] = subjectFilter === 'all' ? SUBJECTS : [subjectFilter];
   const bySkill = new Map<string, { total: number; evidences: SkillEvidenceItem[] }>();
 
@@ -27,7 +30,9 @@ export function computeSkillStatistics(grades: RevisionGradingResult[], subjectF
       const percentage = Math.min(100, Math.max(0, (task.score / maxScore) * 100));
       const evidence: SkillEvidenceItem = {
         id: `${grade.id}_task_${task.taskId}`,
-        sourceTitle: grade.examTitle ? `${grade.examTitle} · Task ${task.taskId}` : grade.taskLabel || `Task ${task.taskId}`,
+        sourceTitle: grade.examTitle
+          ? `${grade.examTitle} · Task ${task.taskId}`
+          : grade.taskLabel || `Task ${task.taskId}`,
         score: task.score,
         maxScore,
         percentage: Math.round(percentage),
@@ -58,7 +63,11 @@ export function computeSkillStatistics(grades: RevisionGradingResult[], subjectF
         observations,
         confidence: calculateConfidence(observations),
         statusType:
-          observations <= 2 ? 'insufficient_evidence' : averagePerformance < 65 ? 'weak_performance' : 'solid_performance',
+          observations <= 2
+            ? 'insufficient_evidence'
+            : averagePerformance < 65
+              ? 'weak_performance'
+              : 'solid_performance',
         recentEvidences: evidences,
       };
     })

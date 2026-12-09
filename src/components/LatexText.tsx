@@ -47,11 +47,7 @@ export function LatexText({ content, className = '', as: Component = 'span' }: L
         if (segment.type === 'inline-math') {
           const html = renderKatex(segment.content, false);
           return (
-            <span
-              key={idx}
-              className="inline-block align-baseline mx-0.5"
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
+            <span key={idx} className="inline-block align-baseline mx-0.5" dangerouslySetInnerHTML={{ __html: html }} />
           );
         }
 

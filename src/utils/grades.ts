@@ -35,7 +35,11 @@ export function criterionStatus(item: RevisionCriterionItem): RevisionCriterionI
   return item.status === 'passed' || item.status === 'partial' ? item.status : 'missed';
 }
 
-export const CRITERION_SYMBOL: Record<RevisionCriterionItem['status'], string> = { passed: '✔', partial: '½', missed: '✘' };
+export const CRITERION_SYMBOL: Record<RevisionCriterionItem['status'], string> = {
+  passed: '✔',
+  partial: '½',
+  missed: '✘',
+};
 
 export interface ExamGroup {
   key: string;

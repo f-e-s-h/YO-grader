@@ -41,11 +41,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-zinc-100/60 text-zinc-900 flex flex-col font-sans">
-      <Navigation
-        currentPage={currentPage}
-        onNavigate={setCurrentPage}
-        answerCount={grades.length}
-      />
+      <Navigation currentPage={currentPage} onNavigate={setCurrentPage} answerCount={grades.length} />
 
       <main className="flex-1 pb-16 pt-8 px-4 sm:px-6">
         <div className="max-w-5xl mx-auto">

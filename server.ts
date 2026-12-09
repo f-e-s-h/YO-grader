@@ -50,12 +50,15 @@ interface TypedAnswerJob {
 const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 const typedAnswerJobs = new Map<string, TypedAnswerJob>();
 
-setInterval(() => {
-  const now = Date.now();
-  for (const [id, job] of typedAnswerJobs.entries()) {
-    if (now - job.createdAt > JOB_TTL_MS) typedAnswerJobs.delete(id);
-  }
-}, 10 * 60 * 1000);
+setInterval(
+  () => {
+    const now = Date.now();
+    for (const [id, job] of typedAnswerJobs.entries()) {
+      if (now - job.createdAt > JOB_TTL_MS) typedAnswerJobs.delete(id);
+    }
+  },
+  10 * 60 * 1000
+);
 
 // Typed-answer grader: ONE answer typed in a browser exam (the Valkolakki.com extension) graded
 // against that task's HVP text. Replies 202 with a job id; the extension polls the status route.
@@ -132,7 +135,9 @@ app.post('/api/grade-answer', (req, res) => {
         job.status = 'completed';
         job.revision = revision;
       }
-      console.log(`[TypedAnswerJob ${jobId}] ${params.subject} ${params.questionId}: ${revision.totalScore}/${revision.maxScore}`);
+      console.log(
+        `[TypedAnswerJob ${jobId}] ${params.subject} ${params.questionId}: ${revision.totalScore}/${revision.maxScore}`
+      );
     } catch (error: any) {
       console.error(`[TypedAnswerJob ${jobId}] Failed:`, error);
       if (job) {

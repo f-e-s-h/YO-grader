@@ -67,7 +67,9 @@ export async function callDeepSeek(model: string, request: ModelRequest): Promis
   const body: any = await response.json().catch(() => null);
   if (!response.ok) {
     // The status goes in the message too: callWithRetry and the friendly error messages match on it.
-    const error: any = new Error(`DeepSeek API error ${response.status}: ${body?.error?.message || response.statusText}`);
+    const error: any = new Error(
+      `DeepSeek API error ${response.status}: ${body?.error?.message || response.statusText}`
+    );
     error.status = response.status;
     throw error;
   }

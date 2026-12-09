@@ -20,11 +20,13 @@ function EmptyState() {
       <p className="mt-2 text-sm text-zinc-600">Grades from the YO Grader extension on Valkolakki.com show up here:</p>
       <ol className="mt-3 space-y-1.5 text-sm text-zinc-700 list-decimal list-inside">
         <li>
-          Build the extension (<code className="text-xs bg-zinc-100 px-1 py-0.5 rounded">npm run build:extension</code>) and load{' '}
-          <code className="text-xs bg-zinc-100 px-1 py-0.5 rounded">extension/dist</code> in{' '}
+          Build the extension (<code className="text-xs bg-zinc-100 px-1 py-0.5 rounded">npm run build:extension</code>)
+          and load <code className="text-xs bg-zinc-100 px-1 py-0.5 rounded">extension/dist</code> in{' '}
           <code className="text-xs bg-zinc-100 px-1 py-0.5 rounded">chrome://extensions</code>.
         </li>
-        <li>Open an exam on Valkolakki, write your answer and open the task's <em>Hyvän vastauksen piirteet</em>.</li>
+        <li>
+          Open an exam on Valkolakki, write your answer and open the task's <em>Hyvän vastauksen piirteet</em>.
+        </li>
         <li>
           Click <strong>Arvioi YO Graderilla</strong>. Keep this app running: the grade is saved here.
         </li>
@@ -45,7 +47,9 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
   };
 
   if (selected) {
-    return <GradeDetail grade={selected} onBack={() => setSelectedId(null)} onDelete={() => deleteGrade(selected.id)} />;
+    return (
+      <GradeDetail grade={selected} onBack={() => setSelectedId(null)} onDelete={() => deleteGrade(selected.id)} />
+    );
   }
 
   const groups = groupByExam(grades);
@@ -55,8 +59,8 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
       <div>
         <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">Answers</h2>
         <p className="text-sm text-zinc-600 mt-1 max-w-3xl">
-          Your answers graded on Valkolakki against each task's <em>hyvän vastauksen piirteet</em> (HVP), grouped by exam.
-          Grading a task again replaces its earlier grade.
+          Your answers graded on Valkolakki against each task's <em>hyvän vastauksen piirteet</em> (HVP), grouped by
+          exam. Grading a task again replaces its earlier grade.
         </p>
       </div>
 
@@ -116,7 +120,9 @@ export function AnswersView({ grades, isLoading, onDelete }: AnswersViewProps) {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-md ${scoreToneClass(grade.totalScore, grade.maxScore)}`}>
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-md ${scoreToneClass(grade.totalScore, grade.maxScore)}`}
+                      >
                         {formatPoints(grade.totalScore)} / {formatPoints(grade.maxScore)} p
                       </span>
                       <ChevronRight className="w-4 h-4 text-zinc-400" />

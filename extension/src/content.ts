@@ -6,14 +6,7 @@
  * It only reads the page: it never calls Valkolakki's API or changes answers.
  * Requests to the YO Grader server go through the background worker (see background.ts).
  */
-import {
-  SELECTORS,
-  ExamInfo,
-  ExtractedTask,
-  detectExam,
-  extractTask,
-  isGradingInstructionOpen,
-} from './extract';
+import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
 import { createPanel, PanelHandle } from './panel';
 import type { RevisionGradingResult } from '../../src/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
@@ -138,7 +131,10 @@ async function grade(gradingInstruction: Element, panel: PanelHandle) {
   const startedAt = Date.now();
   while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
     await sleep(POLL_INTERVAL_MS);
-    const status = await api({ method: 'GET', path: `/api/grade-answer/status/${encodeURIComponent(start.json.jobId)}` });
+    const status = await api({
+      method: 'GET',
+      path: `/api/grade-answer/status/${encodeURIComponent(start.json.jobId)}`,
+    });
     if (status.networkError) return panel.showError(text.serverDown(status.serverUrl));
     const job = status.json || {};
     if (job.status === 'completed' && job.revision) {
