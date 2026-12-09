@@ -4,3 +4,4 @@ dist/
 extension/dist/
 data/
 package-lock.json
+__fixtures__/
