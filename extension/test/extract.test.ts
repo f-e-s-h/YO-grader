@@ -3,8 +3,8 @@
  * fragments (extension/test/fixtures), so a Valkolakki markup change shows up as a
  * failing selector here instead of a silently missing button.
  *
- * Needs Playwright with Chromium: `npm i -D playwright && npx playwright install chromium`
- * if `require('playwright')` does not resolve on your machine.
+ * Needs Playwright's Chromium: run `npx playwright install chromium` once (Playwright itself is a
+ * devDependency).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ let chromium: any;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  throw new Error('These tests need Playwright: npm i -D playwright && npx playwright install chromium');
+  throw new Error('These tests need Playwright: npm install && npx playwright install chromium');
 }
 
 let browser: any;

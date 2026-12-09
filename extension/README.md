@@ -45,10 +45,24 @@ The extension only reads the page. It never calls Valkolakki's own API or change
 ## When Valkolakki changes its page
 
 Run `npm run test:extension`. The tests run `extract.ts` in Chromium on saved exam fragments
-(`test/fixtures/*.html`), so a failing test points at the selector that broke. The tests need Playwright with
-Chromium: `npm i -D playwright && npx playwright install chromium`.
+(`test/fixtures/*.html`), so a failing test points at the selector that broke. Playwright is a devDependency; install
+its Chromium once with `npx playwright install chromium`.
 
 To refresh a fixture:
 1. Open the exam.
 2. Type an answer and open the HVP.
 3. Save the task's `.e-exam-question` element together with the exam heading.
+
+## Development
+
+| Path                   | What                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `manifest.json`        | Manifest V3. Its `version` is bumped by infra between rounds, not by this lane.           |
+| `options.html`, `src/options.ts` | Options page: server address and feedback language                              |
+| `src/extract.ts`       | Reads the exam page; every page selector is in `SELECTORS`                                |
+| `src/content.ts`       | Button and panel lifecycle, sending the answer and polling for the grade                  |
+| `src/panel.ts`         | The result panel (uses `@domain/latexSegments`, `@domain/grades`, `@contract/types`)      |
+| `src/background.ts`    | Service worker: forwards API calls to the server (only paths matching `ALLOWED_API_PATH`) |
+| `src/messages.ts`      | Message and settings types shared by the scripts                                          |
+| `build.mjs`            | esbuild bundle into `dist/` (`npm run build:extension`); resolves the `@domain` / `@contract` aliases from the root `tsconfig.json` |
+| `test/`                | Playwright tests of `extract.ts` against saved pages (`npm run test:extension`)            |

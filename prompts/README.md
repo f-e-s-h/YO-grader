@@ -1,0 +1,29 @@
+# prompts: grading instructions
+
+The text the grading model receives, one file per block, assembled by `loader.ts`.
+
+## How the system prompt is built
+
+`getTypedAnswerSystemPrompt(subject, mathLevel?, language = 'fi')` fills `system-template.md`:
+
+| Placeholder         | Source                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `{{roleLine}}`      | `roles/math-pitka.md`, `roles/math-lyhyt.md`, `roles/physics.md`, `roles/chemistry.md` (math without a level uses pitkä) |
+| `{{commonInput}}`   | `common-input.md`                                                         |
+| `{{subjectRules}}`  | `subjects/math-long.md` (every math level today), `subjects/physics.md`, `subjects/chemistry.md` |
+| `{{commonScoring}}` | `common-scoring.md`                                                       |
+| `{{languageLine}}`  | `languages/fi.md` or `languages/en.md`                                    |
+| `{{skillKeys}}`     | the subject's skill keys from `@domain/skills`, quoted                    |
+| `{{outputSchema}}`  | `output-schema.md`, with `{{subject}}` filled in                          |
+
+`buildTypedAnswerUserPrompt(input)` builds the user message (exam, task, maximum score, HVP version, task text, HVP,
+answer, image count) in code.
+
+The files are read at runtime from `path.join(process.cwd(), 'prompts')` and cached, so the server must run from the
+repo root (as `npm run dev` and `npm start` do). Each file's final newline is not part of the text. An unknown
+placeholder throws.
+
+## Tests
+
+`npm test` runs `prompts.test.ts`, which compares the full prompts with `__snapshots__/*.txt`. After an intended
+change, run `UPDATE_SNAPSHOTS=1 npm test` and review the snapshot diff: it is exactly what the model will see.

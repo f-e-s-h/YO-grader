@@ -1,0 +1,26 @@
+# Lane `prompts`: the grading prompt text
+
+Read the root `CLAUDE.md` first (lanes, rules, PR format).
+
+**Owns:** everything under `prompts/`: the `.md` prompt files, `loader.ts`, the snapshot tests and (from PT3) `eval/`.
+
+**Key files**
+
+- `system-template.md`: the system prompt with `{{placeholders}}`.
+- `common-input.md`, `common-scoring.md`, `output-schema.md`: text shared by every subject.
+- `subjects/math-long.md`, `subjects/physics.md`, `subjects/chemistry.md`: each subject's YTL grading rules.
+- `roles/*.md`, `languages/*.md`: the role line per subject/level and the feedback-language line.
+- `loader.ts`: reads the files from `<cwd>/prompts` and exports `getTypedAnswerSystemPrompt`,
+  `buildTypedAnswerUserPrompt`, `MathLevel`, `FeedbackLanguage`, `TypedAnswerPromptInput`.
+- `prompts.test.ts` + `__snapshots__/`: the exact prompt for every subject × math level × language.
+
+**Conventions**
+
+- The snapshot tests guard the prompt text. Update a snapshot only on purpose (`UPDATE_SNAPSHOTS=1 npm test`) and
+  list every text change in the PR.
+- Each `.md` file ends with one newline, which the loader strips. Placeholders are `{{name}}`, filled in one pass.
+  `.md` files are not formatted by Prettier, so whitespace in them is kept exactly.
+- Keep the exported functions' signatures; the server calls them.
+- The skill keys in the prompt come from `@domain/skills`; don't hard-code them.
+
+**Must not touch:** `server/` (it only calls the loader), `shared/`, `app/`, `extension/`, root files.
