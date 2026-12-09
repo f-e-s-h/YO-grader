@@ -13,7 +13,7 @@ Each grade is also saved to YO Grader, where it shows up on the Answers page (gr
 
 ## Set up (once)
 
-1. In the YO Grader folder, put your Gemini key in `.env` (`GEMINI_API_KEY=...`).
+1. In the YO Grader folder, put your DeepSeek or Gemini key in `.env` (`DEEPSEEK_API_KEY=...` or `GEMINI_API_KEY=...`).
 2. Build the extension: `npm run build:extension`. This writes `extension/dist/`.
 3. In Chrome (or Edge), go to `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick
    the `extension/dist` folder.
