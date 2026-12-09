@@ -8,7 +8,7 @@ For practising the Finnish matriculation exam (ylioppilaskoe): long and short ma
 
 ![React 19](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
 ![Vite 6](https://img.shields.io/badge/Vite-6-646cff?logo=vite&logoColor=white)
-![Google Gemini](https://img.shields.io/badge/AI-Google_Gemini-4285f4?logo=googlegemini&logoColor=white)
+![DeepSeek or Google Gemini](https://img.shields.io/badge/AI-DeepSeek_or_Gemini-4d6bfe)
 ![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
 
 <img src="docs/images/answers.webp" alt="The Answers page: graded Valkolakki tasks grouped by exam, with points per task and per exam" width="820">
@@ -44,7 +44,7 @@ your own computer, grouped by exam, and adds up to a picture of which skills kee
 ```mermaid
 flowchart LR
     V["Valkolakki exam page<br/>your answer + the HVP"] -->|"Arvioi YO Graderilla"| E["Browser extension<br/>reads the task, answer and HVP"]
-    E -->|"localhost:3000"| S["YO Grader app<br/>grades with Gemini, saves the grade"]
+    E -->|"localhost:3000"| S["YO Grader app<br/>grades with DeepSeek or Gemini, saves the grade"]
     S --> E
     S --> A["Answers page<br/>grades by exam"]
     S --> K["Skills page<br/>strengths and weaknesses"]
@@ -53,7 +53,7 @@ flowchart LR
 | Part | What it does |
 |---|---|
 | **Browser extension** (Chrome or Edge) | Puts the grade button and result panel under each HVP on Valkolakki. It only reads the page. |
-| **YO Grader app** (runs on your computer) | Grades each answer with Google Gemini, saves it, and shows the **Answers** and **Skills** pages at <http://localhost:3000>. |
+| **YO Grader app** (runs on your computer) | Grades each answer with DeepSeek or Google Gemini, saves it, and shows the **Answers** and **Skills** pages at <http://localhost:3000>. |
 
 Both are needed: the extension sends each answer to the app, and the app does the grading.
 
@@ -84,13 +84,17 @@ npm install
 The repository is private. If you are a friend trying it out, ask for access first. Without `git`, use the green
 **Code → Download ZIP** button on GitHub, unzip the folder and run `npm install` inside it.
 
-### 3. Add your Gemini API key
+### 3. Add your AI API key
 
-YO Grader uses Google's Gemini AI to grade answers, so it needs an API key.
+YO Grader grades answers with DeepSeek or Google's Gemini, so it needs an API key for at least one of them. With
+both, DeepSeek grades and Gemini steps in when DeepSeek fails.
 
-1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.
-2. Click **Create API key** and copy the key.
-3. In the `YO-grader` folder, make your own settings file from the example:
+1. Get a key:
+   - **DeepSeek:** go to the [DeepSeek platform](https://platform.deepseek.com/api_keys), sign in, click
+     **Create new API key** and copy it. DeepSeek is prepaid, so add some balance under **Top up**.
+   - **Gemini:** go to [Google AI Studio](https://aistudio.google.com/apikey), sign in with a Google account, click
+     **Create API key** and copy it.
+2. In the `YO-grader` folder, make your own settings file from the example:
 
    ```bash
    # macOS / Linux
@@ -101,11 +105,14 @@ YO Grader uses Google's Gemini AI to grade answers, so it needs an API key.
    Copy-Item .env.example .env
    ```
 
-4. Open `.env` in any text editor and paste your key:
+3. Open `.env` in any text editor and paste your key (or both) between the quotes:
 
    ```ini
-   GEMINI_API_KEY="paste-your-key-here"
+   DEEPSEEK_API_KEY="paste-your-deepseek-key-here"
+   GEMINI_API_KEY="paste-your-gemini-key-here"
    ```
+
+   When the app starts, its terminal says which one grades, for example `Grading with DeepSeek, Gemini as backup.`
 
    `.env` is never committed to git, so your key stays on your computer.
 
@@ -196,10 +203,12 @@ Open **Answers** at <http://localhost:3000>. New grades appear when you switch b
 - **Subject rules.** Each subject has its own grading instructions, for example justified steps and exact answers
   in math, units and significant figures in physics, and balanced reaction equations with states of matter in
   chemistry.
-- **Careful, repeatable output.** Gemini answers at a low temperature and must return structured data, so every
+- **Which model grades.** With a DeepSeek key, text answers go to DeepSeek V4 Pro. Answers with pasted screenshots
+  go to DeepSeek V4.1 Flash, because Pro can't see images. With only a Gemini key, Gemini Flash grades everything.
+- **Careful, repeatable output.** The model answers at a low temperature and must return structured data, so every
   grade has points, criteria, feedback and skills in the same form.
-- **Retries.** If Gemini is busy, the app retries automatically and falls back to other Gemini models before it
-  gives up.
+- **Retries.** If the AI service is busy, the app retries automatically, then falls back to the next model: DeepSeek
+  Pro → DeepSeek Flash → the Gemini models (when you have a Gemini key) before it gives up.
 - **Confidence.** Every grade says how sure the grader is. Treat low-confidence grades as a second opinion and check
   them against the HVP yourself.
 
@@ -210,8 +219,9 @@ wrong.
 
 - **Stored on your computer.** Grades are saved in `data/revisions.json`, the latest grade for each task. There is
   no account and no database.
-- **Sent to Google.** Each answer, its task text and the HVP go to the Gemini API for grading. On Gemini's free
-  tier, Google may use what you send to improve its products.
+- **Sent to DeepSeek or Google.** Each answer, its task text and the HVP go to whichever API grades it. DeepSeek
+  stores what you send on servers in China. On Gemini's free tier, Google may use what you send to improve its
+  products.
 - **Reachable only from your computer.** The app listens on `127.0.0.1` only, and its API only answers its own page
   and the extension. Other devices on your network, and other websites open in your browser, can't use it or your
   key.
@@ -225,25 +235,33 @@ wrong.
 
 ## Sharing with friends
 
-There are no accounts or logins, on purpose: each person runs their own copy with their own Gemini key, and their
+There are no accounts or logins, on purpose: each person runs their own copy with their own API key, and their
 grades stay on their own computer. To share, give a friend access to the repository and point them to the
 [Quick start](#quick-start).
 
 ## Troubleshooting
 
 <details>
-<summary><b>"Gemini API key is missing or invalid"</b></summary>
+<summary><b>"No AI API key is set", or a key "is missing or invalid"</b></summary>
 
 - Check that the file is called exactly `.env` (not `.env.txt`) and sits in the `YO-grader` folder next to
   `package.json`.
-- Check that the line reads `GEMINI_API_KEY="your-key"` with your real key between the quotes.
+- Check that the line reads `DEEPSEEK_API_KEY="your-key"` (or `GEMINI_API_KEY="your-key"`) with your real key
+  between the quotes.
 - Restart the app (`Ctrl + C`, then `npm run dev`). The key is only read at startup.
+</details>
+
+<details>
+<summary><b>"Your DeepSeek balance has run out (402)"</b></summary>
+
+DeepSeek is prepaid. Top up on the [DeepSeek platform](https://platform.deepseek.com/top_up), then click
+**Arvioi uudelleen**. With a Gemini key in `.env` as well, Gemini grades in the meantime.
 </details>
 
 <details>
 <summary><b>"High demand (503)" or "rate limit was reached"</b></summary>
 
-Gemini is busy, or you've used your free quota for now. The app has already retried. Wait a minute or two and click
+The AI service is busy, or you've used your quota for now. The app has already retried. Wait a minute or two and click
 **Arvioi uudelleen**.
 </details>
 
@@ -286,7 +304,9 @@ grader couldn't read, or the preliminary (*Alustavat*) HVP being open instead of
 YO-grader/
 ├── server.ts                 Express server: grading API and the app (127.0.0.1:3000)
 ├── server/
-│   ├── geminiService.ts      Grades one answer with Gemini (model fallback, retries, JSON clean-up)
+│   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, cleans up the JSON
+│   ├── deepseekService.ts    Calls DeepSeek (Pro for text, Flash for screenshots)
+│   ├── geminiService.ts      Calls Gemini
 │   ├── gradingPrompts.ts     Grading instructions per subject (math, physics, chemistry)
 │   └── storage.ts            Reads and writes data/revisions.json (one grade per task)
 ├── src/                      React app

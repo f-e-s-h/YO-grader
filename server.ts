@@ -7,7 +7,8 @@ import {
   GradeTypedAnswerParams,
   TypedAnswerImage,
   formatFriendlyErrorMessage,
-} from './server/geminiService';
+  describeGradingSetup,
+} from './server/gradingService';
 import { getRevisions, saveRevision, deleteRevision } from './server/storage';
 import { SUBJECTS } from './src/constants/skills';
 import { RevisionGradingResult } from './src/types';
@@ -20,7 +21,7 @@ const PORT = 3000;
 /**
  * Only this computer's YO Grader page and the browser extension may use the API. Browsers send
  * an Origin header with cross-site requests, so another website gets a 403 instead of grading on
- * your Gemini key. Requests without an Origin (page loads, curl) are allowed; the server also
+ * your API key. Requests without an Origin (page loads, curl) are allowed; the server also
  * listens on 127.0.0.1 only, so other devices on the network can't reach it at all.
  */
 const ALLOWED_PAGE_ORIGINS = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
@@ -215,6 +216,7 @@ async function startServer() {
 
   app.listen(PORT, '127.0.0.1', () => {
     console.log(`YO Grader server running on http://localhost:${PORT}`);
+    console.log(describeGradingSetup());
   });
 }
 
