@@ -1,19 +1,17 @@
 import { useMemo, useState, Fragment } from 'react';
-import { RevisionGradingResult, Subject } from '@contract/types';
+import { ConfidenceLevel, RevisionGradingResult, SkillStat, Subject } from '@contract/types';
 import { computeSkillStatistics } from '@domain/skillStats';
 import { SKILL_LABELS, SUBJECTS } from '@domain/skills';
-import { formatPoints, subjectLabel } from '@domain/grades';
+import { formatPoints } from '@domain/grades';
 import { LatexText } from './LatexText';
-import { Info, HelpCircle, ChevronDown, ChevronUp, CheckCircle2, Flame, ListChecks } from 'lucide-react';
+import { InlineText } from './InlineText';
+import { useI18n } from '../i18n/I18nProvider';
+import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillStatus';
+import { Info, HelpCircle, ChevronDown, CheckCircle2, Flame, ListChecks } from 'lucide-react';
 
 interface SkillsViewProps {
   revisions: RevisionGradingResult[];
 }
-
-const SUBJECT_FILTERS: { id: Subject | 'all'; label: string }[] = [
-  { id: 'all', label: 'All Subjects' },
-  ...SUBJECTS.map((id) => ({ id, label: subjectLabel(id) })),
-];
 
 /** Colours for a percentage: green from 70 %, amber from 50 %, red below. */
 function percentTone(percent: number): { badge: string; bar: string } {
@@ -22,91 +20,70 @@ function percentTone(percent: number): { badge: string; bar: string } {
   return { badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'bg-rose-500' };
 }
 
+const STATUS_CLASS: Record<Exclude<SkillStatus, 'no_data'>, string> = {
+  insufficient: 'bg-amber-50 text-amber-800 border-amber-200',
+  weak: 'bg-rose-50 text-rose-800 border-rose-200',
+  fair: 'bg-zinc-50 text-zinc-700 border-zinc-200',
+  mastered: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+};
+
+const CONFIDENCE_CLASS: Record<ConfidenceLevel, string> = {
+  High: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  Medium: 'bg-blue-100 text-blue-800 border-blue-200',
+  Low: 'bg-zinc-100 text-zinc-600 border-zinc-200',
+};
+
+const rowKeyOf = (row: SkillStat) => `${row.subject}-${row.skill}`;
+
 export function SkillsView({ revisions }: SkillsViewProps) {
+  const { t } = useI18n();
   const [subjectFilter, setSubjectFilter] = useState<Subject | 'all'>('all');
   const [filterFocus, setFilterFocus] = useState<'all' | 'needs_work'>('all');
+  const [showWithoutData, setShowWithoutData] = useState(false);
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
 
   const stats = useMemo(() => computeSkillStatistics(revisions, subjectFilter), [revisions, subjectFilter]);
-  const displayedStats =
-    filterFocus === 'needs_work' ? stats.filter((row) => row.observations > 0 && row.averagePerformance < 65) : stats;
 
-  const masteredCount = stats.filter((s) => s.observations >= 3 && s.averagePerformance >= 70).length;
-  const needsWorkCount = stats.filter((s) => s.observations >= 2 && s.averagePerformance < 65).length;
+  // Every count and filter goes through skillStatus (row.statusType), so they can't disagree with the row badges.
+  const masteredCount = stats.filter(isMastered).length;
+  const needsWorkCount = stats.filter(needsWork).length;
+  const focused = filterFocus === 'needs_work' ? stats.filter(needsWork) : stats;
+  const withData = focused.filter((row) => row.observations > 0);
+  const withoutData = focused.filter((row) => row.observations === 0);
+  const displayedStats = showWithoutData ? [...withData, ...withoutData] : withData;
 
-  const toggleExpand = (key: string) => {
-    setExpandedSkill((prev) => (prev === key ? null : key));
-  };
+  const subjectFilters: { id: Subject | 'all'; label: string }[] = [
+    { id: 'all', label: t.skills.allSubjects },
+    ...SUBJECTS.map((id) => ({ id, label: t.subjects[id] })),
+  ];
 
-  const getConfidenceBadge = (confidence: 'Low' | 'Medium' | 'High') => {
-    switch (confidence) {
-      case 'High':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-            High (6+ obs)
-          </span>
-        );
-      case 'Medium':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-            Medium (3-5 obs)
-          </span>
-        );
-      case 'Low':
-      default:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-600 border border-zinc-200">
-            Low (0-2 obs)
-          </span>
-        );
-    }
-  };
+  const toggleExpand = (key: string) => setExpandedSkill((prev) => (prev === key ? null : key));
 
-  const getPerformanceBadge = (perf: number, observations: number) => {
-    if (observations === 0) {
-      return <span className="text-zinc-400 font-mono text-xs">— (No data)</span>;
-    }
-
+  const performanceBadge = (row: SkillStat) => {
+    if (row.observations === 0) return <span className="text-zinc-400 text-xs">—</span>;
+    const perf = row.averagePerformance;
     const tone = percentTone(perf);
     return (
       <div className="flex items-center gap-2">
         <span className={`px-2.5 py-0.5 rounded font-mono font-bold text-xs border ${tone.badge}`}>{perf}%</span>
-        <div className="w-16 bg-zinc-100 rounded-full h-1.5 hidden sm:block overflow-hidden">
+        <div className="w-16 bg-zinc-100 rounded-full h-1.5 hidden sm:block overflow-hidden" aria-hidden="true">
           <div className={`h-1.5 rounded-full ${tone.bar}`} style={{ width: `${perf}%` }} />
         </div>
       </div>
     );
   };
 
-  const getEvidenceDescription = (obs: number, statusType: string) => {
-    if (obs === 0) {
-      return <span className="text-xs text-zinc-400">0 observations</span>;
-    }
-
+  const evidenceDescription = (row: SkillStat) => {
+    const status = skillStatus(row);
+    if (status === 'no_data') return <span className="text-xs text-zinc-400">{t.skills.tasks(0)}</span>;
     return (
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="font-semibold text-zinc-800 text-xs">
-            {obs} {obs === 1 ? 'observation' : 'observations'}
-          </span>
-        </div>
-        <div>
-          {statusType === 'insufficient_evidence' && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-medium">
-              Insufficient evidence
-            </span>
-          )}
-          {statusType === 'weak_performance' && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-medium">
-              Solid evidence of weakness
-            </span>
-          )}
-          {statusType === 'solid_performance' && obs >= 3 && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
-              Demonstrated mastery
-            </span>
-          )}
-        </div>
+      <div className="flex flex-col items-start gap-1">
+        <span className="font-semibold text-zinc-800 text-xs">{t.skills.tasks(row.observations)}</span>
+        <span
+          className={`text-[10px] px-1.5 py-0.5 rounded border font-medium whitespace-nowrap ${STATUS_CLASS[status]}`}
+        >
+          {t.skills.status[status]}
+        </span>
       </div>
     );
   };
@@ -116,16 +93,22 @@ export function SkillsView({ revisions }: SkillsViewProps) {
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">Skills</h2>
+          <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">{t.skills.heading}</h2>
           <p className="text-sm text-zinc-600 mt-1">
-            Computed from <strong className="text-zinc-800 font-semibold">{revisions.length} graded answers</strong>.
+            <InlineText text={t.skills.computedFrom(revisions.length)} />
           </p>
         </div>
 
-        <div className="flex items-center bg-zinc-100 p-1 rounded-lg self-start">
-          {SUBJECT_FILTERS.map((f) => (
+        <div
+          role="group"
+          aria-label={t.skills.subjectFilterLabel}
+          className="flex flex-wrap items-center bg-zinc-100 p-1 rounded-lg self-start"
+        >
+          {subjectFilters.map((f) => (
             <button
               key={f.id}
+              type="button"
+              aria-pressed={subjectFilter === f.id}
               onClick={() => setSubjectFilter(f.id)}
               className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
                 subjectFilter === f.id ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
@@ -141,34 +124,38 @@ export function SkillsView({ revisions }: SkillsViewProps) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Graded Answers</span>
+            <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">{t.skills.kpiGraded}</span>
             <ListChecks className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-indigo-900">{revisions.length}</span>
-            <span className="text-xs text-indigo-600">from the extension</span>
+            <span className="text-xs text-indigo-600">{t.skills.kpiGradedCaption}</span>
           </div>
         </div>
 
         <div className="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Mastered Skills</span>
+            <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
+              {t.skills.kpiMastered}
+            </span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-emerald-700">{masteredCount}</span>
-            <span className="text-xs text-zinc-500">≥70% with high/med obs</span>
+            <span className="text-xs text-zinc-500">{t.skills.kpiMasteredCaption}</span>
           </div>
         </div>
 
         <div className="bg-white border border-zinc-200 rounded-xl p-3.5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">Priority Focus</span>
+            <span className="text-xs font-semibold text-rose-600 uppercase tracking-wider">
+              {t.skills.kpiNeedsWork}
+            </span>
             <Flame className="w-4 h-4 text-rose-500" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-rose-700">{needsWorkCount}</span>
-            <span className="text-xs text-zinc-500">&lt;65% with solid evidence</span>
+            <span className="text-xs text-zinc-500">{t.skills.kpiNeedsWorkCaption}</span>
           </div>
         </div>
       </div>
@@ -176,17 +163,17 @@ export function SkillsView({ revisions }: SkillsViewProps) {
       <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-4 text-xs text-zinc-700 flex items-start gap-3">
         <Info className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
         <p className="text-zinc-600 leading-relaxed">
-          Each graded answer adds evidence to the skills its task exercised. A low percentage based on only 1–2 tasks is
-          <em> insufficient evidence</em>, not yet a real weakness. Click a skill to see the tasks behind it.
+          <InlineText text={t.skills.info} />
         </p>
       </div>
 
       {/* Focus Filters Sub-bar */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-zinc-500">Show:</span>
+          <span className="text-xs font-semibold text-zinc-500">{t.skills.show}</span>
           <button
             type="button"
+            aria-pressed={filterFocus === 'all'}
             onClick={() => setFilterFocus('all')}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
               filterFocus === 'all'
@@ -194,10 +181,11 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                 : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
             }`}
           >
-            All Skills ({stats.length})
+            {t.skills.allSkills(stats.length)}
           </button>
           <button
             type="button"
+            aria-pressed={filterFocus === 'needs_work'}
             onClick={() => setFilterFocus('needs_work')}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
               filterFocus === 'needs_work'
@@ -205,11 +193,11 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                 : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50'
             }`}
           >
-            Needs Work ({needsWorkCount})
+            {t.skills.needsWork(needsWorkCount)}
           </button>
         </div>
 
-        <span className="text-xs text-zinc-500">Click any row to see its tasks</span>
+        <span className="text-xs text-zinc-500">{t.skills.rowHint}</span>
       </div>
 
       {/* Skills Table */}
@@ -218,78 +206,85 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 uppercase text-[11px] font-semibold tracking-wider">
-                <th className="py-3 px-4">Skill</th>
-                <th className="py-3 px-4">Subject</th>
-                <th className="py-3 px-4">Performance</th>
-                <th className="py-3 px-4">Evidence</th>
-                <th className="py-3 px-4">Confidence</th>
-                <th className="py-3 px-4 text-right">Details</th>
+                <th className="py-3 px-4">{t.skills.columns.skill}</th>
+                <th className="py-3 px-4">{t.skills.columns.subject}</th>
+                <th className="py-3 px-4">{t.skills.columns.performance}</th>
+                <th className="py-3 px-4">{t.skills.columns.evidence}</th>
+                <th className="py-3 px-4">{t.skills.columns.confidence}</th>
+                <th className="py-3 px-4 text-right">{t.skills.columns.details}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 text-sm">
               {displayedStats.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-zinc-500 text-xs">
-                    No skills matched the current filter criteria.
+                    {withoutData.length > 0 ? t.skills.noData : t.skills.noMatches}
                   </td>
                 </tr>
               ) : (
                 displayedStats.map((row) => {
-                  const rowKey = `${row.subject}-${row.skill}`;
+                  const rowKey = rowKeyOf(row);
                   const isExpanded = expandedSkill === rowKey;
+                  const label = SKILL_LABELS[row.skill] || row.skill;
+                  const detailsId = `skill-details-${rowKey}`;
 
                   return (
                     <Fragment key={rowKey}>
                       <tr
                         onClick={() => toggleExpand(rowKey)}
+                        aria-expanded={isExpanded}
                         className={`cursor-pointer transition-colors ${isExpanded ? 'bg-zinc-50/90' : 'hover:bg-zinc-50/70'}`}
                       >
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <div>
-                              <div className="font-semibold text-zinc-900">{SKILL_LABELS[row.skill] || row.skill}</div>
-                              <div className="text-[11px] text-zinc-400 font-mono mt-0.5">{row.skill}</div>
-                            </div>
-                          </div>
+                          <div className="font-semibold text-zinc-900">{label}</div>
                         </td>
 
                         <td className="py-3 px-4">
-                          <span className="text-xs px-2 py-0.5 rounded font-medium bg-zinc-100 text-zinc-700">
-                            {subjectLabel(row.subject)}
+                          <span className="text-xs px-2 py-0.5 rounded font-medium bg-zinc-100 text-zinc-700 whitespace-nowrap">
+                            {t.subjects[row.subject]}
                           </span>
                         </td>
 
-                        <td className="py-3 px-4">{getPerformanceBadge(row.averagePerformance, row.observations)}</td>
+                        <td className="py-3 px-4">{performanceBadge(row)}</td>
 
-                        <td className="py-3 px-4">{getEvidenceDescription(row.observations, row.statusType)}</td>
+                        <td className="py-3 px-4">{evidenceDescription(row)}</td>
 
-                        <td className="py-3 px-4">{getConfidenceBadge(row.confidence)}</td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${CONFIDENCE_CLASS[row.confidence]}`}
+                          >
+                            {t.skills.confidence[row.confidence]}
+                          </span>
+                        </td>
 
                         <td className="py-3 px-4 text-right">
                           <button
                             type="button"
-                            className="text-zinc-400 hover:text-zinc-700 p-1 rounded-md transition-colors"
-                            aria-label="Toggle details"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleExpand(rowKey);
+                            }}
+                            aria-expanded={isExpanded}
+                            aria-controls={isExpanded ? detailsId : undefined}
+                            aria-label={t.skills.toggle(label)}
+                            className="text-zinc-400 hover:text-zinc-700 p-1 rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500"
                           >
-                            {isExpanded ? (
-                              <ChevronUp className="w-4 h-4 text-zinc-700" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4" />
-                            )}
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180 text-zinc-700' : ''}`}
+                            />
                           </button>
                         </td>
                       </tr>
 
                       {/* Expanded Evidence Detail Row */}
                       {isExpanded && (
-                        <tr className="bg-zinc-50/80">
+                        <tr id={detailsId} className="bg-zinc-50/80">
                           <td colSpan={6} className="p-4 sm:px-6">
                             <div className="space-y-3">
                               <div className="text-xs font-semibold text-zinc-700 pb-2 border-b border-zinc-200">
-                                Graded tasks for this skill, newest first
+                                {t.skills.evidenceHeading}
                               </div>
 
-                              {/* Evidence Items List */}
                               {row.recentEvidences.length > 0 ? (
                                 <div className="space-y-2">
                                   {row.recentEvidences.map((ev) => (
@@ -323,9 +318,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                                   ))}
                                 </div>
                               ) : (
-                                <div className="text-zinc-400 text-xs italic py-2">
-                                  No graded tasks for this skill yet.
-                                </div>
+                                <div className="text-zinc-400 text-xs italic py-2">{t.skills.noEvidence}</div>
                               )}
                             </div>
                           </td>
@@ -338,15 +331,29 @@ export function SkillsView({ revisions }: SkillsViewProps) {
             </tbody>
           </table>
         </div>
+
+        {withoutData.length > 0 && (
+          <div className="border-t border-zinc-200 px-4 py-2.5 bg-zinc-50/60">
+            <button
+              type="button"
+              aria-expanded={showWithoutData}
+              onClick={() => setShowWithoutData((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+            >
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showWithoutData ? 'rotate-180' : ''}`} />
+              {showWithoutData ? t.skills.hideWithoutData : t.skills.showWithoutData(withoutData.length)}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Footer Info */}
       <div className="flex items-center justify-between text-xs text-zinc-500 pt-2 flex-wrap gap-2">
         <span className="flex items-center gap-1">
           <HelpCircle className="w-3.5 h-3.5" />
-          Sorted by lowest performance first to highlight study priorities
+          {t.skills.footerSort}
         </span>
-        <span>Confidence thresholds: 0-2 obs (Low), 3-5 obs (Medium), 6+ obs (High)</span>
+        <span>{t.skills.footerConfidence}</span>
       </div>
     </div>
   );

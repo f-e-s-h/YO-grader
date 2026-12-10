@@ -1,58 +1,86 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Navigation, NavigationPage } from './components/Navigation';
+import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Navigation, PAGE_WIDTH } from './components/Navigation';
 import { AnswersView } from './components/AnswersView';
+import { GradeDetail } from './components/GradeDetail';
 import { SkillsView } from './components/SkillsView';
+import { LoadError } from './components/LoadError';
+import { PageSkeleton } from './components/Skeleton';
+import { NotFound } from './components/NotFound';
+import { Toasts } from './components/Toasts';
+import { useGrades } from './hooks/useGrades';
+import { usePendingDeletes } from './hooks/usePendingDeletes';
+import { useI18n } from './i18n/I18nProvider';
+import { AnswersFilter, EMPTY_FILTER, gradeDisplayTitle } from './lib/grades';
+import { navigate, Route, useHashRoute } from './router';
 import { RevisionGradingResult } from '@contract/types';
 
+/** Keeps the Answers list's scroll position across a visit to a grade, and starts other pages at the top. */
+function useScrollRestore(route: Route) {
+  const answersScroll = useRef(0);
+  const previous = useRef<Route['page']>(route.page);
+  useLayoutEffect(() => {
+    if (previous.current === route.page) return;
+    if (previous.current === 'answers') answersScroll.current = window.scrollY;
+    window.scrollTo(0, route.page === 'answers' ? answersScroll.current : 0);
+    previous.current = route.page;
+  }, [route]);
+}
+
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<NavigationPage>('answers');
-  const [grades, setGrades] = useState<RevisionGradingResult[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { t } = useI18n();
+  const route = useHashRoute();
+  const { grades, status, refreshFailed, retrying, retry, removeLocal } = useGrades();
+  const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
+  const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
+  useScrollRestore(route);
 
-  const fetchGrades = useCallback(async () => {
-    try {
-      const res = await fetch('/api/revisions');
-      const data = await res.json();
-      if (data.success && Array.isArray(data.revisions)) setGrades(data.revisions);
-    } catch (err) {
-      console.error('Failed to load grades:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  // A grade waiting for its DELETE is already gone as far as every page is concerned.
+  const visibleGrades = useMemo(() => {
+    const hidden = new Set(pending.map((p) => p.id));
+    return hidden.size ? grades.filter((g) => !hidden.has(g.id)) : grades;
+  }, [grades, pending]);
 
-  // Grades arrive from the extension while this tab is in the background, so refresh when it gets
-  // focus again (switching back to the tab or the window both fire 'focus').
-  useEffect(() => {
-    fetchGrades();
-    window.addEventListener('focus', fetchGrades);
-    return () => window.removeEventListener('focus', fetchGrades);
-  }, [fetchGrades]);
+  const deleteGrade = useCallback(
+    (grade: RevisionGradingResult) => {
+      remove({ id: grade.id, title: gradeDisplayTitle(grade, t) });
+      if (route.page === 'grade' && route.id === grade.id) navigate({ page: 'answers' }, { replace: true });
+    },
+    [remove, route, t]
+  );
 
-  const handleDelete = async (id: string) => {
-    try {
-      const res = await fetch(`/api/revisions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (data.success) setGrades((prev) => prev.filter((g) => g.id !== id));
-    } catch (err) {
-      console.error('Failed to delete grade:', err);
-    }
-  };
+  let content: ReactNode;
+  if (status === 'loading') {
+    content = <PageSkeleton />;
+  } else if (status === 'error') {
+    content = <LoadError retrying={retrying} onRetry={retry} />;
+  } else if (route.page === 'grade') {
+    const grade = visibleGrades.find((g) => g.id === route.id);
+    content = grade ? <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} /> : <NotFound />;
+  } else if (route.page === 'skills') {
+    content = <SkillsView revisions={visibleGrades} />;
+  } else {
+    content = <AnswersView grades={visibleGrades} filter={filter} onFilterChange={setFilter} onDelete={deleteGrade} />;
+  }
 
   return (
     <div className="min-h-screen bg-zinc-100/60 text-zinc-900 flex flex-col font-sans">
-      <Navigation currentPage={currentPage} onNavigate={setCurrentPage} answerCount={grades.length} />
+      <Navigation
+        currentPage={route.page === 'skills' ? 'skills' : 'answers'}
+        answerCount={status === 'ready' ? visibleGrades.length : 0}
+      />
 
-      <main className="flex-1 pb-16 pt-8 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto">
-          {currentPage === 'answers' && <AnswersView grades={grades} isLoading={isLoading} onDelete={handleDelete} />}
-          {currentPage === 'skills' && <SkillsView revisions={grades} />}
+      <main className="flex-1 pb-24 pt-8">
+        <div className={`${PAGE_WIDTH} space-y-6`}>
+          {status === 'ready' && refreshFailed && <LoadError stale retrying={retrying} onRetry={retry} />}
+          {content}
         </div>
       </main>
 
-      <footer className="border-t border-zinc-200 bg-white py-4 text-center text-xs text-zinc-500">
-        <p>YO Grader · Practice grading for the Finnish matriculation exam · Estimates, not official grades</p>
+      <footer className="border-t border-zinc-200 bg-white py-4 text-center text-xs text-zinc-500 px-4">
+        <p>{t.app.footer}</p>
       </footer>
+
+      <Toasts pending={pending} failed={failed} onUndo={undo} onDismissFailure={dismissFailure} />
     </div>
   );
 }

@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react';
+
+/** The app's pages, kept in the URL hash so Back, Forward and refresh work: #/answers, #/answers/<id>, #/skills. */
+export type Route = { page: 'answers' } | { page: 'grade'; id: string } | { page: 'skills' };
+
+export const DEFAULT_ROUTE: Route = { page: 'answers' };
+
+/** Parses a location hash. Returns null for an empty or unknown hash (the caller redirects to the default). */
+export function parseHash(hash: string): Route | null {
+  const path = hash.replace(/^#/, '').replace(/\/+$/, '');
+  if (path === '/answers') return { page: 'answers' };
+  if (path === '/skills') return { page: 'skills' };
+  const match = path.match(/^\/answers\/([^/]+)$/);
+  if (match) {
+    try {
+      return { page: 'grade', id: decodeURIComponent(match[1]) };
+    } catch {
+      return null; // Malformed %-escape.
+    }
+  }
+  return null;
+}
+
+export function routeHash(route: Route): string {
+  if (route.page === 'grade') return `#/answers/${encodeURIComponent(route.id)}`;
+  return `#/${route.page}`;
+}
+
+/** Goes to a route, adding a history entry (or replacing the current one). */
+export function navigate(route: Route, { replace = false } = {}): void {
+  const hash = routeHash(route);
+  if (replace) window.location.replace(hash);
+  else window.location.hash = hash;
+}
+
+/** The current route. An unknown or empty hash is replaced (no extra history entry) by #/answers. */
+export function useHashRoute(): Route {
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash) ?? DEFAULT_ROUTE);
+
+  useEffect(() => {
+    const sync = () => {
+      const parsed = parseHash(window.location.hash);
+      if (!parsed) {
+        navigate(DEFAULT_ROUTE, { replace: true });
+        return;
+      }
+      setRoute(parsed);
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
+  return route;
+}

@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RevisionGradingResult } from '@contract/types';
+
+/**
+ * loading: the first load is running (show a skeleton).
+ * error:   the first load failed; there is nothing to show (show the error banner, not the empty state).
+ * ready:   grades loaded at least once. A later refresh that fails sets `refreshFailed` and keeps the old grades.
+ */
+export type LoadStatus = 'loading' | 'error' | 'ready';
+
+async function fetchRevisions(): Promise<RevisionGradingResult[]> {
+  const res = await fetch('/api/revisions');
+  if (!res.ok) throw new Error(`GET /api/revisions: HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data?.success || !Array.isArray(data.revisions)) throw new Error('GET /api/revisions: unexpected response');
+  return data.revisions;
+}
+
+export function useGrades() {
+  const [grades, setGrades] = useState<RevisionGradingResult[]>([]);
+  const [status, setStatus] = useState<LoadStatus>('loading');
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const loadedOnce = useRef(false);
+  const latestRequest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latestRequest.current;
+    try {
+      const revisions = await fetchRevisions();
+      if (request !== latestRequest.current) return;
+      loadedOnce.current = true;
+      setGrades(revisions);
+      setStatus('ready');
+      setRefreshFailed(false);
+    } catch (err) {
+      if (request !== latestRequest.current) return;
+      console.error('Failed to load grades:', err);
+      if (loadedOnce.current) setRefreshFailed(true);
+      else setStatus('error');
+    }
+  }, []);
+
+  const retry = useCallback(async () => {
+    setRetrying(true);
+    await load();
+    setRetrying(false);
+  }, [load]);
+
+  // Grades arrive from the extension while this tab is in the background, so refresh when it gets focus again
+  // (switching back to the tab or the window both fire 'focus').
+  useEffect(() => {
+    load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [load]);
+
+  /** Drops a grade locally after the server deleted it. */
+  const removeLocal = useCallback((id: string) => setGrades((prev) => prev.filter((g) => g.id !== id)), []);
+
+  return { grades, status, refreshFailed, retrying, retry, removeLocal };
+}

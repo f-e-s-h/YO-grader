@@ -12,3 +12,26 @@
   font-size: 1.05em;
   text-rendering: auto;
 }
+
+/* Undo toast: a bar that shrinks over the undo window (its duration is set inline). */
+@keyframes toast-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+
+.toast-countdown {
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-countdown {
+    animation: none;
+    width: 0;
+  }
+}
