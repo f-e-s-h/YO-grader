@@ -14,19 +14,14 @@ import {
 import { LatexText } from './LatexText';
 import { RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 import { SKILL_LABELS } from '@domain/skills';
-import {
-  CRITERION_SYMBOL,
-  criterionStatus,
-  formatPoints,
-  gradeTitle,
-  subjectLabel,
-  valkolakkiExamUrl,
-} from '@domain/grades';
+import { CRITERION_SYMBOL, criterionStatus, formatPoints, valkolakkiExamUrl } from '@domain/grades';
 import { scoreToneClass } from '../utils/scoreTone';
+import { useI18n } from '../i18n/I18nProvider';
+import { gradeDisplayTitle, gradeSubject } from '../lib/grades';
+import { routeHash } from '../router';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;
-  onBack: () => void;
   onDelete: () => void;
 }
 
@@ -44,19 +39,21 @@ const CRITERION_CLASS: Record<RevisionCriterionItem['status'], string> = {
 
 /** The HVP criteria with points earned, as the extension's panel shows them. */
 function CriteriaChecklist({ items }: { items: RevisionCriterionItem[] }) {
+  const { t } = useI18n();
   return (
     <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/30 space-y-2">
       <div className="flex items-center gap-2 text-xs font-bold text-indigo-900 uppercase tracking-wider">
         <ListChecks className="w-4 h-4 text-indigo-600" />
-        <span>Scoring by the HVP</span>
+        <span>{t.detail.criteria}</span>
       </div>
       <ul className="divide-y divide-indigo-100">
         {items.map((item, i) => {
           const status = criterionStatus(item);
           return (
             <li key={i} className="py-2 grid grid-cols-[1.5rem_1fr_auto] gap-x-2 text-sm">
-              <span className={`font-bold text-center ${CRITERION_CLASS[status]}`} aria-label={status}>
-                {CRITERION_SYMBOL[status]}
+              <span className={`font-bold text-center ${CRITERION_CLASS[status]}`}>
+                <span aria-hidden="true">{CRITERION_SYMBOL[status]}</span>
+                <span className="sr-only">{t.detail.criterionStatus[status]}</span>
               </span>
               <LatexText content={item.criterion} className="text-zinc-900" as="div" />
               <span className="tabular-nums whitespace-nowrap text-zinc-700">
@@ -77,7 +74,8 @@ function CriteriaChecklist({ items }: { items: RevisionCriterionItem[] }) {
   );
 }
 
-export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
+export function GradeDetail({ grade, onDelete }: GradeDetailProps) {
+  const { t } = useI18n();
   const [showRawReport, setShowRawReport] = useState(false);
   const examUrl = valkolakkiExamUrl(grade.examKey);
 
@@ -86,16 +84,17 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
       {/* Action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-zinc-50 border border-zinc-200 rounded-xl">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
+          <a
+            href={routeHash({ page: 'answers' })}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-lg hover:bg-zinc-100 transition-colors shadow-sm"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            All answers
-          </button>
+            {t.detail.back}
+          </a>
           <span className="text-xs text-zinc-600">
-            Graded {new Date(grade.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+            {t.detail.graded(
+              new Date(grade.createdAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' })
+            )}
           </span>
         </div>
 
@@ -107,7 +106,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
               rel="noreferrer"
               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:text-indigo-900 bg-white border border-zinc-200 rounded-lg"
             >
-              Open on Valkolakki
+              {t.answers.openOnValkolakki}
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
@@ -115,20 +114,22 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
             <button
               type="button"
               onClick={() => setShowRawReport(!showRawReport)}
+              aria-expanded={showRawReport}
+              aria-controls="grader-output"
               className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-zinc-900 bg-white border border-zinc-200 rounded-lg"
             >
-              {showRawReport ? 'Hide grader output' : 'Show grader output'}
+              {showRawReport ? t.detail.hideRaw : t.detail.showRaw}
               {showRawReport ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
           <button
             type="button"
             onClick={onDelete}
-            title="Delete this grade"
+            title={t.answers.deleteTitle}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:text-rose-700 bg-white border border-zinc-200 rounded-lg"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Delete
+            {t.detail.delete}
           </button>
         </div>
       </div>
@@ -139,7 +140,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-900 text-white uppercase tracking-wider">
-                {subjectLabel(grade.subject)}
+                {t.subjects[gradeSubject(grade)]}
               </span>
               {grade.hvpVersion && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -149,18 +150,23 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${CONFIDENCE_CLASS[grade.confidence]}`}
               >
-                {grade.confidence} confidence
+                {t.grade.confidence[grade.confidence]}
               </span>
             </div>
             {grade.examTitle && (
               <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">{grade.examTitle}</p>
             )}
-            <h3 className="text-xl font-bold text-zinc-900">{gradeTitle(grade)}</h3>
+            <h2 className="text-xl font-bold text-zinc-900">
+              {gradeDisplayTitle(grade, t)}
+              {grade.tasks.length === 1 && grade.tasks[0].taskTitle && (
+                <span className="font-normal text-zinc-500"> · {grade.tasks[0].taskTitle}</span>
+              )}
+            </h2>
           </div>
 
           <div className="flex items-baseline gap-2 bg-white px-5 py-3 rounded-xl border border-zinc-200 shadow-sm">
             <div className="text-right">
-              <div className="text-xs font-medium text-zinc-500 uppercase tracking-wider">Score</div>
+              <div className="text-xs font-medium text-zinc-500 uppercase tracking-wider">{t.detail.score}</div>
               <div className="text-2xl font-bold text-zinc-900">
                 {formatPoints(grade.totalScore)}
                 <span className="text-zinc-400 text-lg font-normal"> / {formatPoints(grade.maxScore)} p</span>
@@ -180,9 +186,9 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
           {grade.tasks.map((task, tIdx) => (
             <div key={tIdx} className="space-y-6">
               {grade.tasks.length > 1 && (
-                <h4 className="text-sm font-bold text-zinc-900">
-                  Task {task.taskId} · {formatPoints(task.score)} / {formatPoints(task.maxScore)} p
-                </h4>
+                <h3 className="text-sm font-bold text-zinc-900">
+                  {t.detail.taskHeading(task.taskId, `${formatPoints(task.score)} / ${formatPoints(task.maxScore)} p`)}
+                </h3>
               )}
 
               {task.criteriaChecklist && task.criteriaChecklist.length > 0 && (
@@ -193,7 +199,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                 <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 uppercase tracking-wider">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>What is correct</span>
+                    <span>{t.detail.whatIsCorrect}</span>
                   </div>
                   <div className="text-sm text-zinc-800 leading-relaxed">
                     <LatexText content={task.whatIsCorrect} />
@@ -211,19 +217,19 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                     ) : (
                       <AlertTriangle className="w-4 h-4 text-rose-600" />
                     )}
-                    <span>{task.score === task.maxScore ? 'Deductions' : 'Points lost and why'}</span>
+                    <span>{task.score === task.maxScore ? t.detail.deductions : t.detail.pointsLost}</span>
                   </div>
                   <div className="text-sm text-zinc-800 leading-relaxed">
                     <LatexText
                       content={
                         task.pointsLostExplanation ||
-                        (task.score === task.maxScore ? 'None.' : 'Points deducted per the HVP.')
+                        (task.score === task.maxScore ? t.detail.noDeductions : t.detail.defaultDeduction)
                       }
                     />
                   </div>
                   {task.errorClassification && task.errorClassification !== 'None' && (
                     <div className="pt-2 border-t border-rose-100 flex items-center gap-2 text-xs">
-                      <span className="text-zinc-500">Error type:</span>
+                      <span className="text-zinc-500">{t.detail.errorType}</span>
                       <span className="font-semibold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">
                         {task.errorClassification}
                       </span>
@@ -236,7 +242,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                 <div className="p-5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-zinc-800 uppercase tracking-wider">
                     <Sparkles className="w-4 h-4 text-indigo-600" />
-                    <span>Model approach (from the HVP)</span>
+                    <span>{t.detail.modelApproach}</span>
                   </div>
                   <div className="text-sm text-zinc-800 leading-relaxed overflow-x-auto">
                     <LatexText content={task.correctApproach} />
@@ -244,7 +250,7 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
                   {task.alternativePaths && (
                     <div className="pt-2 border-t border-zinc-200 text-sm text-zinc-700">
                       <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                        Other accepted methods:{' '}
+                        {t.detail.otherMethods}{' '}
                       </span>
                       <LatexText content={task.alternativePaths} />
                     </div>
@@ -254,13 +260,13 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
 
               {task.skills && task.skills.length > 0 && (
                 <div className="pt-2 border-t border-zinc-100 flex items-center flex-wrap gap-1.5">
-                  <span className="text-[11px] font-medium text-zinc-500 mr-1">Skills:</span>
+                  <span className="text-[11px] font-medium text-zinc-500 mr-1">{t.detail.skills}</span>
                   {task.skills.map((s, i) => (
                     <span
                       key={i}
                       className="text-[11px] font-medium px-2 py-0.5 rounded-md border bg-zinc-50 text-zinc-700 border-zinc-200"
                     >
-                      {SKILL_LABELS[s.skill] || s.skill} · <span className="capitalize">{s.performance}</span>
+                      {SKILL_LABELS[s.skill] || s.skill} · {t.detail.performance[s.performance] ?? s.performance}
                     </span>
                   ))}
                 </div>
@@ -277,8 +283,8 @@ export function GradeDetail({ grade, onBack, onDelete }: GradeDetailProps) {
         </div>
 
         {showRawReport && grade.rawReport && (
-          <div className="p-6 border-t border-zinc-200 bg-zinc-50/70">
-            <h5 className="text-xs font-semibold text-zinc-700 uppercase tracking-wider mb-2">Grader output</h5>
+          <div id="grader-output" className="p-6 border-t border-zinc-200 bg-zinc-50/70">
+            <h3 className="text-xs font-semibold text-zinc-700 uppercase tracking-wider mb-2">{t.detail.rawHeading}</h3>
             <pre className="text-xs font-mono text-zinc-800 bg-white p-4 rounded-lg border border-zinc-200 overflow-x-auto max-h-96 whitespace-pre-wrap">
               {grade.rawReport}
             </pre>

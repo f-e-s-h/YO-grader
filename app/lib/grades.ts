@@ -1,0 +1,72 @@
+import { ConfidenceLevel, RevisionGradingResult, Subject } from '@contract/types';
+import type { Messages } from '../i18n/fi';
+
+/** A grade's subject; grades saved without one are math, as in @domain/skillStats. */
+export function gradeSubject(grade: RevisionGradingResult): Subject {
+  return grade.subject || 'math';
+}
+
+/**
+ * A grade's title in the UI language: "Tehtävä 2.1" / "Task 2.1" for a single-task grade, else its stored label.
+ * Same rule as gradeTitle in @domain/grades, which is English only.
+ */
+export function gradeDisplayTitle(grade: RevisionGradingResult, t: Messages): string {
+  const taskId = grade.tasks.length === 1 ? grade.tasks[0].taskId : undefined;
+  return taskId ? t.grade.task(taskId) : grade.taskLabel || t.grade.untitled;
+}
+
+export interface AnswersFilter {
+  subject: Subject | 'all';
+  lowConfidenceOnly: boolean;
+  query: string;
+}
+
+export const EMPTY_FILTER: AnswersFilter = { subject: 'all', lowConfidenceOnly: false, query: '' };
+
+export function isFilterActive(filter: AnswersFilter): boolean {
+  return filter.subject !== 'all' || filter.lowConfidenceOnly || filter.query.trim() !== '';
+}
+
+const LOW: ConfidenceLevel = 'Low';
+
+/** All the text a search looks at: the title, the exam and the model's feedback. */
+function searchText(grade: RevisionGradingResult, title: string): string {
+  const parts: (string | undefined)[] = [title, grade.taskLabel, grade.examTitle, grade.examKey, grade.confidenceNotes];
+  for (const task of grade.tasks || []) {
+    parts.push(
+      task.taskId,
+      task.taskTitle,
+      task.whatIsCorrect,
+      task.pointsLostExplanation,
+      task.correctApproach,
+      task.alternativePaths
+    );
+    for (const item of task.criteriaChecklist || []) parts.push(item.criterion, item.feedback);
+  }
+  return parts
+    .filter(Boolean)
+    .map((part) => normalize(part as string))
+    .join('\n');
+}
+
+function normalize(text: string): string {
+  return text.toLocaleLowerCase('fi').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Grades that pass the filter. The query is a phrase, matched case-insensitively and with runs of whitespace
+ * collapsed, against the grade's title, exam and feedback, so "tehtävä 3" finds task 3 and not every grade
+ * that contains a 3.
+ */
+export function filterGrades(
+  grades: RevisionGradingResult[],
+  filter: AnswersFilter,
+  titleOf: (grade: RevisionGradingResult) => string
+): RevisionGradingResult[] {
+  const phrase = normalize(filter.query);
+  return grades.filter((grade) => {
+    if (filter.subject !== 'all' && gradeSubject(grade) !== filter.subject) return false;
+    if (filter.lowConfidenceOnly && grade.confidence !== LOW) return false;
+    return phrase === '' || searchText(grade, titleOf(grade)).includes(phrase);
+  });
+}
