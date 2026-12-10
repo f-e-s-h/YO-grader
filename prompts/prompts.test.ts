@@ -3,6 +3,7 @@
  * update a snapshot only on purpose (UPDATE_SNAPSHOTS=1) and list the text change in your PR.
  */
 import { test } from 'node:test';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchSnapshot } from '../tools/snapshot';
@@ -50,4 +51,48 @@ test('buildTypedAnswerUserPrompt: minimal input with one image', () => {
     path.join(snapshots, 'user-minimal-one-image.txt'),
     buildTypedAnswerUserPrompt({ questionId: '5', questionText: '', answerText: '  ', hvpText: 'HVP', imageCount: 1 })
   );
+});
+
+// PT1: short math must not get the long-math exam structure.
+const LONG_MATH_STRUCTURE = [
+  'EXAMINATION STRUCTURE & TASK ALLOCATION (LONG MATHEMATICS)',
+  '13 tasks',
+  'Every task is normally worth 12 points',
+  'ALWAYS follows this exact structure',
+];
+
+for (const language of ['fi', 'en'] as const) {
+  test(`math lyhyt (${language}): no long-math exam structure`, () => {
+    const prompt = getTypedAnswerSystemPrompt('math', 'lyhyt', language);
+    for (const text of LONG_MATH_STRUCTURE) assert.ok(!prompt.includes(text), `lyhyt prompt contains "${text}"`);
+    assert.ok(prompt.includes('(SHORT MATHEMATICS)'));
+    assert.ok(prompt.includes('CURRENT YTL MATHEMATICS PRINCIPLES'));
+  });
+}
+
+test('math pitka and math without a level: long-math structure, maximum score from the request', () => {
+  for (const level of ['pitka', undefined] as const) {
+    const prompt = getTypedAnswerSystemPrompt('math', level);
+    assert.ok(prompt.includes('13 tasks'));
+    assert.ok(prompt.includes('the request wins'));
+    assert.ok(!prompt.includes('(SHORT MATHEMATICS)'));
+  }
+});
+
+// PT2: no instructions that the JSON-only, tool-less grader can't follow.
+const LEFTOVERS = ['Score: 13 / 15', 'Score: 18 / 20', 'code execution', 'web source', 'ALWAYS 15', 'ALWAYS 20'];
+
+for (const { subject, mathLevel } of cases) {
+  test(`${subject}${mathLevel ? ` ${mathLevel}` : ''}: no text score format, tool or web instructions`, () => {
+    const prompt = getTypedAnswerSystemPrompt(subject, mathLevel);
+    for (const text of LEFTOVERS) assert.ok(!prompt.includes(text), `prompt contains "${text}"`);
+    assert.ok(!/ALWAYS (follows|\d)/.test(prompt), 'prompt states an exam structure as ALWAYS');
+  });
+}
+
+test("physics: the request's maximum score wins over the 15 / 20 point structure", () => {
+  const prompt = getTypedAnswerSystemPrompt('physics');
+  assert.ok(prompt.includes('normally worth 15 points'));
+  assert.ok(prompt.includes('normally worth 20 points'));
+  assert.ok(prompt.includes('the request wins'));
 });

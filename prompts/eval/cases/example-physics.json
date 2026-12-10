@@ -1,0 +1,10 @@
+{
+  "subject": "physics",
+  "questionId": "2",
+  "questionText": "Auto kiihdyttää tasaisesti levosta nopeuteen 20 m/s ajassa 8,0 s.\na) Laske auton kiihtyvyys.\nb) Laske matka, jonka auto kulkee kiihdytyksen aikana.",
+  "answerText": "a) $a = \\frac{\\Delta v}{\\Delta t} = \\frac{20\\,\\text{m/s}}{8{,}0\\,\\text{s}} = 2{,}5\\,\\text{m/s}^2$\nb) $s = vt = 20\\,\\text{m/s} \\cdot 8{,}0\\,\\text{s} = 160\\,\\text{m}$",
+  "hvpText": "a) Kiihtyvyyden määritelmä $a = \\Delta v / \\Delta t$ (3 p.), $a = 2{,}5\\,\\text{m/s}^2$ (3 p.)\nb) Tasaisesti kiihtyvän liikkeen malli, esim. $s = \\tfrac{1}{2} a t^2$ tai keskinopeus $\\tfrac{1}{2} v$ (6 p.), $s = 80\\,\\text{m}$ (3 p.). Jos matka on laskettu loppunopeudella tasaisena liikkeenä, b-kohdasta enintään 1 p.",
+  "maxScore": 15,
+  "trueScore": 7,
+  "source": "Made-up example for the eval format. Not a real exam task, HVP or student answer; the score was set by hand to illustrate the format."
+}

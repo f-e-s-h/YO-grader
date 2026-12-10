@@ -8,11 +8,17 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 
 - `system-template.md`: the system prompt with `{{placeholders}}`.
 - `common-input.md`, `common-scoring.md`, `output-schema.md`: text shared by every subject.
-- `subjects/math-long.md`, `subjects/physics.md`, `subjects/chemistry.md`: each subject's YTL grading rules.
+- `subjects/math-common.md` (with `{{mathStructure}}`), `subjects/math-structure-pitka.md`,
+  `subjects/math-structure-lyhyt.md`, `subjects/physics.md`, `subjects/chemistry.md`: each subject's YTL grading
+  rules. Exam-structure blocks say "normally" and defer to the request's maximum score; don't write an exam
+  structure from memory.
 - `roles/*.md`, `languages/*.md`: the role line per subject/level and the feedback-language line.
 - `loader.ts`: reads the files from `<cwd>/prompts` and exports `getTypedAnswerSystemPrompt`,
   `buildTypedAnswerUserPrompt`, `MathLevel`, `FeedbackLanguage`, `TypedAnswerPromptInput`.
-- `prompts.test.ts` + `__snapshots__/`: the exact prompt for every subject × math level × language.
+- `prompts.test.ts` + `__snapshots__/`: the exact prompt for every subject × math level × language, plus checks
+  for the PT1/PT2 leftovers.
+- `eval/`: the grading regression set (`eval/README.md`). Real answers go in the gitignored `eval/cases.local/`.
+  Run it before and after a prompt change; it costs API credits.
 
 **Conventions**
 
