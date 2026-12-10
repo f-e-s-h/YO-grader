@@ -25,7 +25,11 @@ await build({
   logLevel: 'info',
 });
 
-for (const file of ['manifest.json', 'options.html']) {
+// Icons are rendered from icons/icon.svg by scripts/render-icons.mjs and committed as PNGs.
+const ICON_SIZES = [16, 32, 48, 128];
+const files = ['manifest.json', 'options.html', ...ICON_SIZES.map((size) => `icons/icon-${size}.png`)];
+await mkdir(path.join(out, 'icons'), { recursive: true });
+for (const file of files) {
   await copyFile(path.join(src, file), path.join(out, file));
 }
 console.log(`Extension built: ${path.relative(root, out)} (load it unpacked in chrome://extensions)`);

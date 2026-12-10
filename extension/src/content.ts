@@ -7,15 +7,14 @@
  * Requests to the YO Grader server go through the background worker (see background.ts).
  */
 import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
-import { createPanel, PanelHandle } from './panel';
+import { createPanel, Localized, PanelHandle, UiLanguage } from './panel';
+import { loadImages } from './images';
 import type { RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
 
 const POLL_INTERVAL_MS = 2500; // same cadence as the app's own job polling
 const POLL_TIMEOUT_MS = 4 * 60 * 1000;
-const MAX_IMAGES = 8;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const MESSAGES = {
   fi: {
@@ -24,6 +23,9 @@ const MESSAGES = {
     noHvp: 'Avaa ensin tehtävän hyvän vastauksen piirteet.',
     empty: 'Vastaus on tyhjä: ei arvioitavaa.',
     timeout: 'Arviointi kesti liian kauan. Yritä uudelleen.',
+    cancelled: 'Arviointi peruttu.',
+    cancelledAfterSend:
+      'Arviointi peruttu. Palvelin voi silti saada arvion valmiiksi ja tallentaa sen YO Graderiin (Vastaukset-sivulle).',
     serverDown: (url: string) =>
       `YO Grader -palvelin ei vastaa osoitteessa ${url}.\nKäynnistä se YO Grader -kansiossa komennolla: npm run dev\n(Osoitteen voi vaihtaa laajennuksen asetuksista.)`,
   },
@@ -33,12 +35,23 @@ const MESSAGES = {
     noHvp: "Open the task's HVP (hyvän vastauksen piirteet) first.",
     empty: 'The answer is empty: nothing to grade.',
     timeout: 'Grading took too long. Try again.',
+    cancelled: 'Grading cancelled.',
+    cancelledAfterSend:
+      'Grading cancelled. The server may still finish this grade and save it in YO Grader (on the Answers page).',
     serverDown: (url: string) =>
       `The YO Grader server is not responding at ${url}.\nStart it in the YO Grader folder with: npm run dev\n(The address can be changed in the extension options.)`,
   },
 } as const;
 
+type MessageKey = Exclude<keyof (typeof MESSAGES)['fi'], 'serverDown'>;
+
+/** A message in both languages, so an open panel can switch language while it shows it. */
+const msg = (key: MessageKey): Localized => ({ fi: MESSAGES.fi[key], en: MESSAGES.en[key] });
+const serverDown = (url: string): Localized => ({ fi: MESSAGES.fi.serverDown(url), en: MESSAGES.en.serverDown(url) });
+
 const panels = new Map<Element, PanelHandle>();
+/** The running grade of each panel, so Cancel (or a new grade) can stop its polling. */
+const running = new WeakMap<PanelHandle, AbortController>();
 let settings: Settings = { ...DEFAULT_SETTINGS };
 
 function send<T>(message: ExtensionMessage): Promise<T> {
@@ -65,47 +78,33 @@ function cacheKeys(exam: ExamInfo, task: ExtractedTask) {
   return { latest: `latest|${base}`, exact: `${base}|${input}` };
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
-  const dataUrl: string = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  return dataUrl.slice(dataUrl.indexOf(',') + 1);
-}
-
-/** Pasted screenshots are same-origin (/ktp/authorized/screenshot/...), so the session cookie applies. */
-async function loadImages(srcs: string[]) {
-  const images: { mimeType: string; dataBase64: string }[] = [];
-  for (const src of srcs.slice(0, MAX_IMAGES)) {
-    try {
-      const response = await fetch(new URL(src, location.href), { credentials: 'include' });
-      if (!response.ok) continue;
-      const blob = await response.blob();
-      const mimeType = blob.type.split(';')[0];
-      if (!/^image\/(png|jpeg|webp|gif)$/.test(mimeType) || blob.size > MAX_IMAGE_BYTES) continue;
-      images.push({ mimeType, dataBase64: await blobToBase64(blob) });
-    } catch {
-      // A screenshot that can't be read is left out; the text says "[kuva N]" where it was.
+/** Waits `ms`, or less if `signal` aborts first. */
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
     }
-  }
-  return images;
+    signal.addEventListener('abort', done, { once: true });
+  });
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function grade(gradingInstruction: Element, panel: PanelHandle) {
-  const text = MESSAGES[settings.language];
+async function grade(gradingInstruction: Element, panel: PanelHandle, signal: AbortSignal, onSent: () => void) {
+  const language = settings.language;
   const exam = detectExam(document, location.href);
   const task = extractTask(gradingInstruction);
   if (!exam.subject || !task) return;
-  if (!task.hvpText) return panel.showError(text.noHvp);
-  if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(text.empty);
+  if (!task.hvpText) return panel.showError(msg('noHvp'));
+  if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
 
-  panel.showLoading(text.collecting);
-  const answerImages = await loadImages(task.imageSrcs);
+  panel.showLoading(msg('collecting'));
+  const answerImages = await loadImages(task.imageSrcs, signal);
+  if (signal.aborted) return;
 
+  onSent();
+  // The request body is the frozen contract: don't change its shape.
   const start = await api({
     method: 'POST',
     path: '/api/grade-answer',
@@ -113,7 +112,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle) {
       source: 'valkolakki',
       subject: exam.subject,
       mathLevel: exam.mathLevel,
-      language: settings.language,
+      language,
       examKey: exam.examKey,
       examTitle: exam.examTitle,
       questionId: task.questionId,
@@ -125,29 +124,33 @@ async function grade(gradingInstruction: Element, panel: PanelHandle) {
       hvpVersion: task.hvpVersion,
     },
   });
-  if (start.networkError) return panel.showError(text.serverDown(start.serverUrl));
+  if (signal.aborted) return;
+  if (start.networkError) return panel.showError(serverDown(start.serverUrl));
   if (!start.ok || !start.json?.jobId) return panel.showError(start.json?.error || `HTTP ${start.status}`);
 
   const startedAt = Date.now();
   while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
-    await sleep(POLL_INTERVAL_MS);
+    await sleep(POLL_INTERVAL_MS, signal);
+    if (signal.aborted) return;
     const status = await api({
       method: 'GET',
       path: `/api/grade-answer/status/${encodeURIComponent(start.json.jobId)}`,
     });
-    if (status.networkError) return panel.showError(text.serverDown(status.serverUrl));
+    if (signal.aborted) return;
+    if (status.networkError) return panel.showError(serverDown(status.serverUrl));
     const job = status.json || {};
     if (job.status === 'completed' && job.revision) {
       const revision = job.revision as RevisionGradingResult;
       const keys = cacheKeys(exam, task);
       await send({ type: 'cache-set', key: keys.exact, value: revision });
       await send({ type: 'cache-set', key: keys.latest, value: revision });
+      if (signal.aborted) return;
       return panel.showResult(revision);
     }
     if (job.status === 'failed' || !status.ok) return panel.showError(job.error || `HTTP ${status.status}`);
-    panel.showLoading(text.grading, job.elapsedSeconds);
+    panel.showLoading(msg('grading'), job.elapsedSeconds);
   }
-  panel.showError(text.timeout);
+  panel.showError(msg('timeout'));
 }
 
 /** Shows the last grade for this task again when its HVP is reopened (marked if the answer changed). */
@@ -157,17 +160,37 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   if (!task) return;
   const keys = cacheKeys(exam, task);
   const exact = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.exact });
-  if (exact) return panel.showResult(exact);
+  // A grade started meanwhile wins over the cached one.
+  if (exact) return running.has(panel) || panel.showResult(exact);
   const latest = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.latest });
-  if (latest) panel.showResult(latest, { stale: true });
+  if (latest && !running.has(panel)) panel.showResult(latest, { stale: true });
 }
 
 function attach(gradingInstruction: Element) {
   let panel: PanelHandle;
+  // Set once the answer has been sent: from then on the server may finish the grade even if we stop waiting.
+  let sent = false;
   const onGrade = () => {
-    grade(gradingInstruction, panel).catch((err) => panel.showError(String(err?.message || err)));
+    running.get(panel)?.abort();
+    const controller = new AbortController();
+    running.set(panel, controller);
+    sent = false;
+    grade(gradingInstruction, panel, controller.signal, () => (sent = true))
+      .catch((err) => {
+        if (!controller.signal.aborted) panel.showError(String(err?.message || err));
+      })
+      .finally(() => {
+        if (running.get(panel) === controller) running.delete(panel);
+      });
   };
-  panel = createPanel(onGrade, settings.language);
+  const onCancel = () => {
+    const controller = running.get(panel);
+    if (!controller) return;
+    controller.abort();
+    running.delete(panel);
+    panel.showNote(msg(sent ? 'cancelledAfterSend' : 'cancelled'));
+  };
+  panel = createPanel(onGrade, settings.language, onCancel);
   gradingInstruction.after(panel.host);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});
@@ -208,7 +231,19 @@ function scheduleScan() {
   }, 150);
 }
 
+/** E1: a language change in Options switches every open panel at once, without a reload. */
+function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string) {
+  if (areaName !== 'sync') return;
+  if (changes.serverUrl && typeof changes.serverUrl.newValue === 'string')
+    settings.serverUrl = changes.serverUrl.newValue;
+  const language = changes.language?.newValue;
+  if (language !== 'fi' && language !== 'en') return;
+  settings.language = language as UiLanguage;
+  for (const panel of panels.values()) panel.setLanguage(settings.language);
+}
+
 async function main() {
+  chrome.storage.onChanged.addListener(onSettingsChanged);
   settings = { ...DEFAULT_SETTINGS, ...(await chrome.storage.sync.get(DEFAULT_SETTINGS)) } as Settings;
   new MutationObserver(scheduleScan).observe(document.documentElement, {
     childList: true,

@@ -25,5 +25,15 @@ declare namespace chrome {
     }
     const sync: StorageArea;
     const session: StorageArea;
+
+    interface StorageChange {
+      oldValue?: any;
+      newValue?: any;
+    }
+    /** Fires in every extension context (content scripts included) when any storage area changes. */
+    const onChanged: {
+      addListener(callback: (changes: Record<string, StorageChange>, areaName: string) => void): void;
+      removeListener(callback: (changes: Record<string, StorageChange>, areaName: string) => void): void;
+    };
   }
 }
