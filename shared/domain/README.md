@@ -7,25 +7,62 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 
 | Module             | Exports                                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `SKILL_LABELS`, `normalizeSkillKey`, `canonicalizeSkill`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
-| `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`                                           |
+| `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `SKILL_LABELS`, `normalizeSkillKey`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
+| `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, `skillScoreForTask`, `recencyWeight`, `SKILL_RECENCY_HALF_LIFE_DAYS` |
 | `grades.ts`        | `groupByExam`, `formatPoints`, `gradeTitle`, `subjectLabel`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
 | `latexSegments.ts` | `parseLatexSegments(text)` → text / inline-math / display-math segments                                   |
+| `richText.ts`      | `parseRichText(text)` → `RichBlock[]` (markdown + math), types `RichBlock`, `RichInline`, `RichListItem`    |
 
 ### Skills
 
 Each subject has its own file in `skills/`: its keys, labels, synonym table and matching patterns. `skills/index.ts`
-combines them. `canonicalizeSkill(phrase, subject?)` maps a model's free-text tag to a key: chemistry only looks at
-chemistry patterns; math and physics check exact keys, then the subject's synonyms, then both synonym tables, then
-math and physics partial patterns, in that order. `inferSkillFromText(text, subject)` picks one skill for an untagged
-task from its text.
+combines them.
+
+`canonicalizeSkill(phrase, subject?)` maps a model's free-text tag to a key. With a subject it only ever returns one of
+`SKILLS_BY_SUBJECT[subject]`, or `null`: a physics "differential equations" is `null`, not the math `calculus`.
+Chemistry only looks at chemistry patterns. Math and physics check the subject's exact keys, its synonyms, the other
+subject's synonyms, then the subject's partial patterns before the other subject's, and take the first candidate that
+belongs to the subject. Without a subject any known key is accepted. `resolveTaskSkills(tags, task, subject,
+fallbackPerformance)` canonicalizes a task's tags, drops nulls and duplicates, and infers one skill when none is left.
+
+`inferSkillFromText(text, subject)` picks one skill for an untagged task from its text. The math and physics patterns
+(`MATH_INFERENCE_PATTERNS`, `PHYSICS_INFERENCE_PATTERNS`) are built with `wordStart()` in `skills/wordPatterns.ts`:
+every stem must start a word (after the start of the text or any non-letter, such as a space, `_`, `-` or `**`) and
+matches as a prefix, so inflected Finnish words match ("integraalin" → calculus). `\b` is not used because JavaScript
+does not count ä/ö as word characters. Stems are chosen so common words don't match ("todennäköisyy", not
+"todennäköisesti"; "sini" but not "sininen"); `$w` marks an alternative that must also end the word ("current", not
+"currently").
 
 `experimental_methods` and `data_analysis` are shared by physics and chemistry; their labels live in `physics.ts`.
 Statistics are always keyed by (subject, skill).
 
+### Skill statistics
+
+`computeSkillStatistics(grades, subject)` gives one row per skill of the subject. For every task tagged with the skill:
+
+```
+score_i  = skillScoreForTask(task percentage, the skill's tag)
+           strong: max(p, 80) · adequate: p clamped to 40–80 · weak: min(p, 40) · no tag: p
+weight_i = 0.5 ^ ((newest task date − date_i) / 60 days)        (recencyWeight)
+averagePerformance = round(Σ weight_i · score_i / Σ weight_i)
+```
+
+`observations` is the raw number of tasks. `statusType = classifySkill(averagePerformance, observations)` with
+`SKILL_THRESHOLDS = { minEvidence: 3, weakBelow: 65, masteredFrom: 70 }`: fewer than 3 tasks is
+`insufficient_evidence`, else below 65 % is `weak_performance`, else `solid_performance`. `isSkillMastered` adds the
+70 % bar for the "mastered" count. Each evidence item keeps the task's own percentage; its `notes` is the
+`pointsLostExplanation` when the task lost points, else `whatIsCorrect`.
+
+### Rich text
+
+`parseRichText(text)` turns model feedback into blocks: `paragraph` (inlines `text`, `bold`, `italic`, `inline-math`,
+`break`), `list` (`ordered`, `start`, `items`, each item holding blocks, so lists nest and display math can sit under an
+item) and `display-math`. Math is found first with `parseLatexSegments`, so markdown characters inside math stay math.
+`# Heading` lines become bold paragraphs. `parseLatexSegments` is unchanged.
+
 ## Tests
 
 - `skills.test.ts` snapshots a table of phrases → `canonicalizeSkill` / `inferSkillFromText` in
-  `__snapshots__/skills.txt`. Some rows are known to be wrong (items S1 and S2 in `docs/plan/IMPROVEMENTS.md`); a fix
-  shows up as a diff there.
+  `__snapshots__/skills.txt` (updated in Round 1 for S1 and S2), and asserts the S1/S2 cases and negative cases.
+- `skillStats.test.ts`, `grades.test.ts`, `latexSegments.test.ts`, `richText.test.ts`: one file per module.
 - `__fixtures__/sample-revisions.json` is a saved grade in the format of `data/revisions.json`.

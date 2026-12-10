@@ -1,36 +1,36 @@
 phrase | subject | canonicalizeSkill | inferSkillFromText
-"Derivaatta ja ääriarvo" | math | calculus | algebra
-"integraalin laskeminen" | math | calculus | algebra
-"trigonometriset yhtälöt" | math | trigonometry | algebra
+"Derivaatta ja ääriarvo" | math | calculus | calculus
+"integraalin laskeminen" | math | calculus | calculus
+"trigonometriset yhtälöt" | math | trigonometry | trigonometry
 "calculus" | math | calculus | calculus
 "Mathematical induction" | math | induction | induction
 "induktiotodistus" | math | induction | induction
 "epäsuora todistus" | math | proof_and_reasoning | proof_and_reasoning
-"vektorit" | math | vectors | algebra
+"vektorit" | math | vectors | vectors
 "Dot product" | math | vectors | vectors
-"todennäköisyys" | math | probability | algebra
+"todennäköisyys" | math | probability | probability
 "binomijakauma" | math | probability | probability
 "keskihajonta" | math | statistics | statistics
 "ympyrän geometria" | math | geometry | geometry
-"Newtonin menetelmä" | math | numerical_methods | algebra
+"Newtonin menetelmä" | math | numerical_methods | numerical_methods
 "käänteisfunktio" | math | functions | functions
 "logaritmiyhtälö" | math | algebra | algebra
 "raja-arvo" | math | calculus | calculus
-"differential equations" | math | calculus | algebra
-"ympyräliikkeen keskihakukiihtyvyys" | physics | geometry | mechanics
-"electromagnetic induction" | physics | induction | magnetism
-"differential equations" | physics | calculus | mechanics
-"algebraic manipulation" | physics | algebra | mechanics
-"Kirchhoffin lait" | physics | electricity | mechanics
-"sähkömagneettinen induktio" | physics | induction | magnetism
-"valosähköinen ilmiö" | physics | electricity | modern_physics
+"differential equations" | math | calculus | calculus
+"ympyräliikkeen keskihakukiihtyvyys" | physics | circular_motion | circular_motion
+"electromagnetic induction" | physics | magnetism | magnetism
+"differential equations" | physics | null | mechanics
+"algebraic manipulation" | physics | null | mechanics
+"Kirchhoffin lait" | physics | electricity | electricity
+"sähkömagneettinen induktio" | physics | magnetism | magnetism
+"valosähköinen ilmiö" | physics | modern_physics | modern_physics
 "puoliintumisaika" | physics | modern_physics | modern_physics
 "liikemäärän säilyminen" | physics | momentum | momentum
 "kimmoton törmäys" | physics | momentum | momentum
 "lämpöoppi" | physics | thermodynamics | thermodynamics
-"linssin polttoväli" | physics | optics | mechanics
+"linssin polttoväli" | physics | optics | optics
 "seisova aalto" | physics | waves | waves
-"satelliitin rata" | physics | gravitation | mechanics
+"satelliitin rata" | physics | gravitation | gravitation
 "mittausepävarmuus" | physics | experimental_methods | experimental_methods
 "kuvaajan sovitus" | physics | data_analysis | data_analysis
 "Newtonin lait" | physics | mechanics | mechanics

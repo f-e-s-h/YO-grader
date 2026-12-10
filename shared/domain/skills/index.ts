@@ -44,7 +44,15 @@ export function normalizeSkillKey(raw: string): string {
 }
 
 /**
- * Resolves any raw skill phrase, tag, or synonym into a canonical YTL skill key.
+ * Resolves a raw skill phrase, tag or synonym into a canonical skill key.
+ *
+ * With a subject, the result is always one of SKILLS_BY_SUBJECT[subject], or null when nothing in
+ * that subject matches (S2): a physics "differential equations" is null, not the math `calculus`,
+ * which the physics Skills page would silently drop. Callers fall back to inference when every tag
+ * of a task is null (see resolveTaskSkills). Lookup order for math and physics: the subject's own
+ * keys, its synonyms, the other subject's synonyms, then the subject's partial patterns before the
+ * other subject's; the first candidate in the subject's list wins. Chemistry only uses chemistry
+ * patterns. Without a subject, any known key is accepted (math first, as before).
  */
 export function canonicalizeSkill(rawSkill: string, subject?: Subject): string | null {
   if (!rawSkill || typeof rawSkill !== 'string') return null;
@@ -55,24 +63,69 @@ export function canonicalizeSkill(rawSkill: string, subject?: Subject): string |
   // Chemistry has its own skill set; never fall through to math/physics synonyms.
   if (subject === 'chemistry') return canonicalizeChemistrySkill(normalized);
 
-  // Direct check if it's already one of the canonical skills
-  if (MATH_SKILLS.includes(normalized as any)) return normalized;
-  if (PHYSICS_SKILLS.includes(normalized as any)) return normalized;
-  if (!subject && CHEMISTRY_SKILLS.includes(normalized as any)) return normalized;
-
-  // Check subject-specific synonyms first if subject known
-  if (subject === 'math') {
-    if (MATH_SKILL_SYNONYMS[normalized]) return MATH_SKILL_SYNONYMS[normalized];
-  } else if (subject === 'physics') {
-    if (PHYSICS_SKILL_SYNONYMS[normalized]) return PHYSICS_SKILL_SYNONYMS[normalized];
+  if (subject === 'math' || subject === 'physics') {
+    const allowed: readonly string[] = SKILLS_BY_SUBJECT[subject];
+    const ownSynonyms = subject === 'math' ? MATH_SKILL_SYNONYMS : PHYSICS_SKILL_SYNONYMS;
+    const otherSynonyms = subject === 'math' ? PHYSICS_SKILL_SYNONYMS : MATH_SKILL_SYNONYMS;
+    const partials =
+      subject === 'math' ? [mathPartialMatch, physicsPartialMatch] : [physicsPartialMatch, mathPartialMatch];
+    const candidates = [
+      () => normalized,
+      () => ownSynonyms[normalized],
+      () => otherSynonyms[normalized],
+      ...partials.map((match) => () => match(normalized)),
+    ];
+    for (const candidate of candidates) {
+      const skill = candidate();
+      if (skill && allowed.includes(skill)) return skill;
+    }
+    return null;
   }
 
-  // Cross-check in both synonym dictionaries
+  // No subject: any known key, math first.
+  if (MATH_SKILLS.includes(normalized as any)) return normalized;
+  if (PHYSICS_SKILLS.includes(normalized as any)) return normalized;
+  if (CHEMISTRY_SKILLS.includes(normalized as any)) return normalized;
   if (MATH_SKILL_SYNONYMS[normalized]) return MATH_SKILL_SYNONYMS[normalized];
   if (PHYSICS_SKILL_SYNONYMS[normalized]) return PHYSICS_SKILL_SYNONYMS[normalized];
 
-  // Partial substring matches: math patterns first, then physics, whatever the subject.
+  // Partial substring matches: math patterns first, then physics.
   return mathPartialMatch(normalized) ?? physicsPartialMatch(normalized);
+}
+
+const TASK_PERFORMANCES: readonly TaskSkill['performance'][] = ['strong', 'adequate', 'weak'];
+
+/**
+ * The canonical skill tags of one task: each raw tag (a string or { skill, performance }) is
+ * canonicalized for the subject, nulls and duplicates are dropped, and an unknown performance
+ * becomes `fallbackPerformance`. When no tag maps, the task gets one inferred skill instead
+ * (inferTaskSkill), so a task never ends up without a skill or with a key of another subject.
+ * For the server's storage normalization and grading (they do this inline today).
+ */
+export function resolveTaskSkills(
+  rawTags: unknown,
+  task: Pick<GradedRevisionTask, 'taskTitle' | 'whatIsCorrect' | 'correctApproach' | 'pointsLostExplanation'>,
+  subject: Subject,
+  fallbackPerformance: TaskSkill['performance'],
+  label?: string
+): TaskSkill[] {
+  const skills: TaskSkill[] = [];
+  for (const tag of Array.isArray(rawTags) ? rawTags : []) {
+    const raw = typeof tag === 'string' ? tag : (tag as { skill?: unknown } | null)?.skill;
+    const skill = typeof raw === 'string' ? canonicalizeSkill(raw, subject) : null;
+    if (!skill || skills.some((s) => s.skill === skill)) continue;
+    const performance = (tag as { performance?: unknown } | null)?.performance;
+    skills.push({
+      skill,
+      performance: TASK_PERFORMANCES.includes(performance as any)
+        ? (performance as TaskSkill['performance'])
+        : fallbackPerformance,
+    });
+  }
+  if (skills.length === 0) {
+    skills.push({ skill: inferTaskSkill(task, subject, label), performance: fallbackPerformance });
+  }
+  return skills;
 }
 
 /** How a skill tag rates one task's result: full points strong, at least half adequate. */
