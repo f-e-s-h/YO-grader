@@ -229,9 +229,12 @@ wrong.
 - **Valkolakki is only read.** The extension never changes your answers or calls Valkolakki's own API. Valkolakki
   deletes practice answers after a while, so the grades in YO Grader are the copy you keep.
 
-> [!TIP]
-> `data/revisions.json` is tracked in git, so if you commit after grading, your grades go into the repository too.
-> Leave `data/` out of your commits if you don't want that.
+> [!IMPORTANT]
+> `data/` is no longer tracked by git, so your grades never end up in a commit. If you cloned YO Grader before this
+> change, copy `data/revisions.json` somewhere safe before you pull it: pulling the change deletes the tracked copy.
+> If you forgot but had committed your grades, find the last commit that has them with
+> `git log -- data/revisions.json` and restore it with `git show <commit>:data/revisions.json > data/revisions.json`.
+> To keep a backup from now on, copy `data/revisions.json` now and then.
 
 ## Sharing with friends
 
@@ -302,21 +305,24 @@ grader couldn't read, or the preliminary (*Alustavat*) HVP being open instead of
 
 ```text
 YO-grader/
-├── server.ts                 Express server: grading API and the app (127.0.0.1:3000)
+├── app/                      React app (Vite root, with its index.html)
+│   ├── components/           AnswersView, GradeDetail, SkillsView, Navigation, LatexText
+│   └── utils/                App-only helpers (score badge colours)
 ├── server/
+│   ├── index.ts              Express server: grading API and the app (127.0.0.1:3000)
 │   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, cleans up the JSON
 │   ├── deepseekService.ts    Calls DeepSeek (Pro for text, Flash for screenshots)
 │   ├── geminiService.ts      Calls Gemini
-│   ├── gradingPrompts.ts     Grading instructions per subject (math, physics, chemistry)
 │   └── storage.ts            Reads and writes data/revisions.json (one grade per task)
-├── src/                      React app
-│   ├── components/           AnswersView, GradeDetail, SkillsView, Navigation, LatexText
-│   ├── constants/skills.ts   The skill lists for math, physics and chemistry
-│   └── utils/                Grouping by exam, skill mapping and statistics, LaTeX parsing
-├── extension/                Valkolakki browser extension (see extension/README.md)
-├── scripts/                  Build script for the extension
-├── data/                     Your grades (JSON)
-└── docs/images/              Screenshots for this README
+├── prompts/                  Grading instructions: one .md file per text block, read by loader.ts
+├── shared/
+│   ├── contract/             Types shared by the app, the server and the extension
+│   └── domain/               Pure logic: skill lists and matching per subject, skill statistics,
+│                             grouping by exam, LaTeX parsing
+├── extension/                Valkolakki browser extension and its build script (see extension/README.md)
+├── tools/                    Repository tooling (lane check, test helpers)
+├── data/                     Your grades (JSON, created on first start, not tracked by git)
+└── docs/                     Screenshots for this README, and the improvement plan
 ```
 
 | Command | What it does |
@@ -324,9 +330,13 @@ YO-grader/
 | `npm run dev` | Starts the app at <http://localhost:3000>. |
 | `npm run build` | Builds the app for production into `dist/`. |
 | `npm start` | Runs the production build (after `npm run build`). |
+| `npm run clean` | Deletes the build output (`dist/` and `extension/dist/`). |
 | `npm run lint` | Type-checks the whole project. |
 | `npm run build:extension` | Builds the browser extension into `extension/dist/`. |
-| `npm run test:extension` | Tests the extension's page reading on saved Valkolakki pages (needs Playwright). |
+| `npm run test:extension` | Tests the extension's page reading on saved Valkolakki pages (needs Playwright's Chromium: `npx playwright install chromium`). |
+| `npm test` | Runs the unit tests (`**/*.test.ts` in `app/`, `server/`, `shared/` and `prompts/`). |
+| `npm run format` | Formats the code with Prettier (`npm run format:check` only checks). |
+| `npm run verify` | Runs every check in order: format, types, unit tests, both builds and the extension tests. |
 
 ## Disclaimer
 

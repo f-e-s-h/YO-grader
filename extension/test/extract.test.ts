@@ -3,8 +3,8 @@
  * fragments (extension/test/fixtures), so a Valkolakki markup change shows up as a
  * failing selector here instead of a silently missing button.
  *
- * Needs Playwright with Chromium: `npm i -D playwright && npx playwright install chromium`
- * if `require('playwright')` does not resolve on your machine.
+ * Needs Playwright's Chromium: run `npx playwright install chromium` once (Playwright itself is a
+ * devDependency).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ let chromium: any;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  throw new Error('These tests need Playwright: npm i -D playwright && npx playwright install chromium');
+  throw new Error('These tests need Playwright: npm install && npx playwright install chromium');
 }
 
 let browser: any;
@@ -144,14 +144,17 @@ test('closed HVP blocks are not treated as open', async () => {
 
 test('subject detection falls back to the exam heading', async () => {
   const page = await browser.newPage();
-  await page.setContent('<div class="e-exam"><div class="main-exam"><div class="e-exam-heading"><h1>SV – Matematik, kort lärokurs</h1></div><p><strong>1.4.2026</strong></p></div></div>');
+  await page.setContent(
+    '<div class="e-exam"><div class="main-exam"><div class="e-exam-heading"><h1>SV – Matematik, kort lärokurs</h1></div><p><strong>1.4.2026</strong></p></div></div>'
+  );
   await page.addScriptTag({ content: extractBundle });
   const exams = await page.evaluate(() => {
     const X = (window as any).YOExtract;
     return {
       heading: X.detectExam(document, 'https://valkolakki.com/exam'),
       history: X.subjectFromTitle('FI – Historia'),
-      slugUnsupported: X.detectExam(document, 'https://valkolakki.com/exam?share=%2Fyo-kokeet%2Fhistoria%2Fkevat-2025').subject,
+      slugUnsupported: X.detectExam(document, 'https://valkolakki.com/exam?share=%2Fyo-kokeet%2Fhistoria%2Fkevat-2025')
+        .subject,
     };
   });
   assert.equal(exams.heading.subject, 'math');

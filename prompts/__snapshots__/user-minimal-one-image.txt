@@ -1,0 +1,15 @@
+TASK: 5
+MAXIMUM SCORE: take it from the HVP.
+
+=== TASK TEXT ===
+
+
+=== HYVÄN VASTAUKSEN PIIRTEET (HVP) ===
+HVP
+
+=== STUDENT'S ANSWER ===
+(no text)
+
+(The answer also contains 1 pasted image, attached after this text in answer order.)
+
+Grade this answer against the HVP and return the JSON.

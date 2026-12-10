@@ -4,11 +4,7 @@
   "version": "0.1.0",
   "description": "Grades your typed answers in Valkolakki.com exams (math, physics, chemistry) against the HVP, using your own YO Grader server.",
   "permissions": ["storage"],
-  "host_permissions": [
-    "https://valkolakki.com/*",
-    "http://localhost/*",
-    "http://127.0.0.1/*"
-  ],
+  "host_permissions": ["https://valkolakki.com/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": {
     "service_worker": "background.js"
   },

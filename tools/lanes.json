@@ -1,0 +1,18 @@
+{
+  "$comment": "Which paths each lane may change. A path ending in / is a folder prefix, any other path is one file, and \"\" matches everything. rootFiles: true also allows any file directly at the repo root. Checked by tools/check-lane.mjs (npm run lane:check -- <lane>[,<lane>]).",
+  "lanes": {
+    "app": { "paths": ["app/"] },
+    "server": { "paths": ["server/"] },
+    "prompts": { "paths": ["prompts/"] },
+    "extension": { "paths": ["extension/"] },
+    "domain": { "paths": ["shared/domain/"] },
+    "contract": { "paths": ["shared/contract/"] },
+    "backend": { "paths": ["server/", "prompts/", "shared/domain/"] },
+    "infra": {
+      "paths": ["tools/", ".github/", "docs/", "public/", "extension/manifest.json"],
+      "rootFiles": true,
+      "$comment": "extension/manifest.json only for version bumps between rounds; infra never runs alongside the lane agents."
+    },
+    "all": { "paths": [""] }
+  }
+}

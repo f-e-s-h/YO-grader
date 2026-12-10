@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+
+  lane:
+    name: lane
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that the PR only changes its lane's paths
+        env:
+          # Read through env vars, never inlined into the script: the title is user input.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ "$PR_TITLE" =~ ^\[([a-z]+(,[a-z]+)*)\] ]]; then
+            lanes="${BASH_REMATCH[1]}"
+          else
+            echo "::error title=Missing lane prefix::The PR title must start with the lane in brackets, e.g. \"[server] Round 1: summary\" or \"[server,prompts] Round 1: summary\". Lanes are listed in tools/lanes.json."
+            exit 1
+          fi
+          echo "Lanes from the PR title: $lanes"
+          node tools/check-lane.mjs "$lanes" --base "origin/$BASE_REF"

@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Runtime data (your graded answers). Not tracked: see README "Your data and privacy".
+data/

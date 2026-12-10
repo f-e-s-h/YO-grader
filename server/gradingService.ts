@@ -1,6 +1,6 @@
-import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt, MathLevel, FeedbackLanguage } from './gradingPrompts';
-import { TaskSkill, RevisionGradingResult, Subject } from '../src/types';
-import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '../src/utils/skillMapping';
+import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt, MathLevel, FeedbackLanguage } from '../prompts/loader';
+import { TaskSkill, RevisionGradingResult, Subject } from '@contract/types';
+import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 import { GEMINI_MODELS, callGemini } from './geminiService';
 import { deepSeekModelsFor, callDeepSeek } from './deepseekService';
 
@@ -64,14 +64,8 @@ export async function callWithRetry<T>(
       const errMsg = String(err?.message || err || '');
       const errStatus = err?.status || err?.code;
       const is503 =
-        errStatus === 503 ||
-        errMsg.includes('503') ||
-        errMsg.includes('UNAVAILABLE') ||
-        errMsg.includes('high demand');
-      const is429 =
-        errStatus === 429 ||
-        errMsg.includes('429') ||
-        errMsg.includes('RESOURCE_EXHAUSTED');
+        errStatus === 503 || errMsg.includes('503') || errMsg.includes('UNAVAILABLE') || errMsg.includes('high demand');
+      const is429 = errStatus === 429 || errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED');
 
       if ((is503 || is429) && attempt < maxRetries) {
         const delay = baseDelayMs * Math.pow(2, attempt - 1) + Math.random() * 800;
@@ -274,7 +268,8 @@ function toGradingResult(parsed: any, params: GradeTypedAnswerParams, responseTe
         criteriaChecklist: Array.isArray(t.criteriaChecklist) ? t.criteriaChecklist : undefined,
         whatIsCorrect: String(t.whatIsCorrect || 'Steps and calculations verified against HVP.'),
         pointsLostExplanation: String(
-          t.pointsLostExplanation || (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.')
+          t.pointsLostExplanation ||
+            (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.')
         ),
         errorClassification: t.errorClassification || (fullPoints ? 'None' : 'reasoning_error'),
         correctApproach: String(t.correctApproach || ''),

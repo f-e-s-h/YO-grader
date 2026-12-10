@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { RevisionGradingResult } from '../src/types';
-import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '../src/utils/skillMapping';
+import { RevisionGradingResult } from '@contract/types';
+import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const REVISIONS_FILE = path.join(DATA_DIR, 'revisions.json');
@@ -31,7 +31,12 @@ function normalizeRevisionSkills(revisions: RevisionGradingResult[]): RevisionGr
               const raw = typeof s === 'string' ? s : s?.skill;
               return { skill: canonicalizeSkill(raw, subject) || raw, performance: s?.performance || 'strong' };
             })
-          : [{ skill: inferTaskSkill(t, subject, rev.taskLabel), performance: performanceFromScore(t.score, t.maxScore) }];
+          : [
+              {
+                skill: inferTaskSkill(t, subject, rev.taskLabel),
+                performance: performanceFromScore(t.score, t.maxScore),
+              },
+            ];
       return { ...t, skills };
     });
     return { ...rev, tasks };
@@ -70,9 +75,7 @@ function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult
  */
 export async function saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult> {
   try {
-    const revisions = (await getRevisions()).filter(
-      (r) => r.id !== revision.id && !isSameValkolakkiTask(r, revision)
-    );
+    const revisions = (await getRevisions()).filter((r) => r.id !== revision.id && !isSameValkolakkiTask(r, revision));
     revisions.unshift(revision);
     fs.writeFileSync(REVISIONS_FILE, JSON.stringify(revisions, null, 2), 'utf8');
     return revision;
@@ -96,4 +99,3 @@ export async function deleteRevision(id: string): Promise<boolean> {
     return false;
   }
 }
-

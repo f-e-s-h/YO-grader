@@ -4,9 +4,9 @@
  * Formulas are rendered with KaTeX as MathML, which needs no web fonts.
  */
 import katex from 'katex';
-import { parseLatexSegments } from '../../src/utils/latexSegments';
-import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '../../src/utils/grades';
-import type { RevisionGradingResult, RevisionCriterionItem } from '../../src/types';
+import { parseLatexSegments } from '@domain/latexSegments';
+import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
+import type { RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 
 export type UiLanguage = 'fi' | 'en';
 
@@ -158,7 +158,10 @@ export function createPanel(onGrade: () => void, initialLanguage: UiLanguage = '
       status.replaceChildren();
       const spinner = document.createElement('span');
       spinner.className = 'spinner';
-      status.append(spinner, document.createTextNode(elapsedSeconds ? `${stage} (${t().elapsed(elapsedSeconds)})` : stage));
+      status.append(
+        spinner,
+        document.createTextNode(elapsedSeconds ? `${stage} (${t().elapsed(elapsedSeconds)})` : stage)
+      );
       setButton(true);
     },
     showError(message) {
@@ -229,9 +232,11 @@ function renderResult(revision: RevisionGradingResult, t: (typeof TEXT)[UiLangua
   wrap.append(header);
 
   if (!task) return wrap;
-  if (task.criteriaChecklist?.length) wrap.append(section(t.criteria, renderCriteria(task.criteriaChecklist, t.points)));
+  if (task.criteriaChecklist?.length)
+    wrap.append(section(t.criteria, renderCriteria(task.criteriaChecklist, t.points)));
   if (task.whatIsCorrect) wrap.append(section(t.correct, richText(task.whatIsCorrect)));
-  if (task.score < task.maxScore && task.pointsLostExplanation) wrap.append(section(t.lost, richText(task.pointsLostExplanation)));
+  if (task.score < task.maxScore && task.pointsLostExplanation)
+    wrap.append(section(t.lost, richText(task.pointsLostExplanation)));
   if (task.correctApproach) wrap.append(section(t.approach, richText(task.correctApproach)));
   if (task.alternativePaths) wrap.append(section(t.alternatives, richText(task.alternativePaths)));
   if (revision.confidenceNotes) wrap.append(section(t.notes, richText(revision.confidenceNotes)));

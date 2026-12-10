@@ -1,0 +1,123 @@
+/**
+ * Grading instructions for one typed answer (from the Valkolakki extension), graded against the
+ * task's HVP. The prompt text lives in the .md files next to this one and is read at runtime from
+ * <repo root>/prompts, the same way server/storage.ts finds data/. {{name}} placeholders are filled
+ * in one pass, so text inserted into a placeholder is never scanned again.
+ *
+ * Files (each ends with one newline, which is not part of the text):
+ * - system-template.md   the system prompt, with {{roleLine}}, {{commonInput}}, {{subjectRules}},
+ *                        {{commonScoring}}, {{languageLine}}, {{skillKeys}} and {{outputSchema}}
+ * - common-input.md      what the model receives and how to read it
+ * - common-scoring.md    how to score this one answer
+ * - output-schema.md     the JSON shape, with {{subject}}
+ * - roles/*.md           the subject (and math level) the grader is for
+ * - subjects/*.md        each subject's YTL grading rules
+ * - languages/*.md       which language to write the feedback in
+ */
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Subject } from '@contract/types';
+import { SKILLS_BY_SUBJECT } from '@domain/skills';
+
+export type MathLevel = 'pitka' | 'lyhyt';
+export type FeedbackLanguage = 'fi' | 'en';
+
+const PROMPTS_DIR = path.join(process.cwd(), 'prompts');
+const cache = new Map<string, string>();
+
+/** Reads one prompt file (path relative to prompts/), without its final newline. */
+function readPrompt(file: string): string {
+  let text = cache.get(file);
+  if (text === undefined) {
+    text = readFileSync(path.join(PROMPTS_DIR, file), 'utf8').replace(/\n$/, '');
+    cache.set(file, text);
+  }
+  return text;
+}
+
+/** Replaces every {{name}} in the template; an unknown name is an error, not an empty string. */
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => {
+    if (!(name in values)) throw new Error(`Prompt placeholder {{${name}}} has no value.`);
+    return values[name];
+  });
+}
+
+function subjectRoleLine(subject: Subject, mathLevel?: MathLevel): string {
+  if (subject === 'math') return readPrompt(mathLevel === 'lyhyt' ? 'roles/math-lyhyt.md' : 'roles/math-pitka.md');
+  if (subject === 'physics') return readPrompt('roles/physics.md');
+  return readPrompt('roles/chemistry.md');
+}
+
+/** The subject's grading rules. Math uses the long-math rules for every level. */
+function subjectRules(subject: Subject): string {
+  if (subject === 'math') return readPrompt('subjects/math-long.md');
+  if (subject === 'physics') return readPrompt('subjects/physics.md');
+  return readPrompt('subjects/chemistry.md');
+}
+
+/** The canonical skill keys the model may tag, quoted for the prompt. */
+function skillKeyList(subject: Subject): string {
+  return SKILLS_BY_SUBJECT[subject].map((skill) => `"${skill}"`).join(', ');
+}
+
+/**
+ * System prompt for grading ONE typed exam answer against its HVP.
+ * Output is strict JSON shaped like a single-task RevisionGradingResult.
+ */
+export function getTypedAnswerSystemPrompt(
+  subject: Subject,
+  mathLevel?: MathLevel,
+  language: FeedbackLanguage = 'fi'
+): string {
+  return fill(readPrompt('system-template.md'), {
+    roleLine: subjectRoleLine(subject, mathLevel),
+    commonInput: readPrompt('common-input.md'),
+    subjectRules: subjectRules(subject),
+    commonScoring: readPrompt('common-scoring.md'),
+    languageLine: readPrompt(language === 'fi' ? 'languages/fi.md' : 'languages/en.md'),
+    skillKeys: skillKeyList(subject),
+    outputSchema: fill(readPrompt('output-schema.md'), { subject }),
+  });
+}
+
+export interface TypedAnswerPromptInput {
+  questionId: string;
+  questionText: string;
+  maxScore?: number;
+  answerText: string;
+  imageCount: number;
+  hvpText: string;
+  hvpVersion?: string;
+  examTitle?: string;
+}
+
+/**
+ * User message for typed-answer grading: labelled blocks for the task, the HVP and the answer.
+ */
+export function buildTypedAnswerUserPrompt(input: TypedAnswerPromptInput): string {
+  const answer = input.answerText.trim() || '(no text)';
+  return [
+    input.examTitle ? `EXAM: ${input.examTitle}` : null,
+    `TASK: ${input.questionId}`,
+    input.maxScore ? `MAXIMUM SCORE: ${input.maxScore} p.` : 'MAXIMUM SCORE: take it from the HVP.',
+    input.hvpVersion ? `HVP VERSION: ${input.hvpVersion}` : null,
+    '',
+    '=== TASK TEXT ===',
+    input.questionText.trim(),
+    '',
+    '=== HYVÄN VASTAUKSEN PIIRTEET (HVP) ===',
+    input.hvpText.trim(),
+    '',
+    "=== STUDENT'S ANSWER ===",
+    answer,
+    input.imageCount > 0
+      ? `\n(The answer also contains ${input.imageCount} pasted image${input.imageCount === 1 ? '' : 's'}, attached after this text in answer order.)`
+      : null,
+    '',
+    'Grade this answer against the HVP and return the JSON.',
+  ]
+    .filter((l) => l !== null)
+    .join('\n');
+}

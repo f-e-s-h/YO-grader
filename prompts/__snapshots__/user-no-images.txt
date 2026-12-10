@@ -1,0 +1,16 @@
+EXAM: FI – Matematiikka, pitkä oppimäärä, 19.3.2025
+TASK: 2.1
+MAXIMUM SCORE: 12 p.
+HVP VERSION: Lopulliset
+
+=== TASK TEXT ===
+Ratkaise yhtälö $x^2 - 5x + 6 = 0$.
+
+=== HYVÄN VASTAUKSEN PIIRTEET (HVP) ===
+Tekijöihin jako (6 p.)
+Ratkaisut $x=2$ ja $x=3$ (6 p.)
+
+=== STUDENT'S ANSWER ===
+$x^2-5x+6=(x-2)(x-3)=0$, joten $x=2$ tai $x=3$.
+
+Grade this answer against the HVP and return the JSON.
