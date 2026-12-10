@@ -2,6 +2,7 @@
  * Math (pitkä and lyhyt): the skill keys, their labels, and how phrases map onto them.
  * shared/domain/skills/index.ts combines the three subjects.
  */
+import { wordStart } from './wordPatterns';
 
 export const MATH_SKILLS = [
   'algebra',
@@ -270,52 +271,139 @@ export function mathPartialMatch(normalized: string): string | null {
   return null;
 }
 
+/**
+ * Inference patterns for math, checked in order (S1). Every alternative must start a word and may
+ * continue (prefix match, see wordPatterns.ts); `$w` marks one that must also end the word. Stems
+ * are chosen so that common words don't match: "todennäköisyy" (not "todennäköisesti", "probably"),
+ * "jatkuvuu" (not "jatkuvasti"), "differentia" (not "difference"), "sini" but not "sininen".
+ */
+export const MATH_INFERENCE_PATTERNS: { skill: string; pattern: RegExp }[] = [
+  {
+    skill: 'induction',
+    pattern: wordStart('induktio', 'induction', 'inductive', 'base case'),
+  },
+  {
+    skill: 'proof_and_reasoning',
+    pattern: wordStart(
+      'todist',
+      'ristiriitatodistu',
+      'vastaoletu',
+      'matemaattinen päättely',
+      'proof',
+      'prov(?:e|es|ed|en|ing)$w',
+      'contradiction'
+    ),
+  },
+  {
+    skill: 'calculus',
+    pattern: wordStart(
+      'derivaat',
+      'derivoi',
+      'integraal',
+      'integroi',
+      'differentia',
+      'ääriarvo',
+      'jatkuvuu',
+      'raja-arvo',
+      'väliarvolause',
+      'käännepist',
+      'derivative',
+      'integral',
+      'calculus'
+    ),
+  },
+  {
+    skill: 'vectors',
+    pattern: wordStart(
+      'vektori',
+      'skalaaritulo',
+      'pisteytulo',
+      'pistetulo',
+      'ristitulo',
+      'normaalivektori',
+      'vector',
+      'dot product',
+      'cross product'
+    ),
+  },
+  {
+    skill: 'trigonometry',
+    pattern: wordStart('trigonometr', 'sini(?!nen|s|kk)', 'kosini', 'tangentti', 'sines?$w', 'cosines?$w'),
+  },
+  {
+    skill: 'probability',
+    pattern: wordStart(
+      'todennäköisyy',
+      'kombinatoriik',
+      'satunnaismuuttuj',
+      'binomijakaum',
+      'normaalijakaum',
+      'probabilit',
+      'combinatoric',
+      'binomial'
+    ),
+  },
+  {
+    skill: 'statistics',
+    pattern: wordStart(
+      'tilasto',
+      'keskihajon',
+      'varianssi',
+      'korrelaatio',
+      'regressio',
+      'statistic',
+      'standard deviation',
+      'variance'
+    ),
+  },
+  {
+    skill: 'geometry',
+    pattern: wordStart(
+      'kolmio',
+      'ympyr',
+      'pallo',
+      'kartio',
+      'särmiö',
+      'lieriö',
+      'pyramid',
+      'geometr',
+      'triangle',
+      'circle',
+      'sphere'
+    ),
+  },
+  {
+    skill: 'numerical_methods',
+    pattern: wordStart(
+      'numeeri',
+      'newtonin menetelm',
+      'puolitusmenetelm',
+      'iteraati',
+      'numerical',
+      'bisection',
+      'newton-raphson'
+    ),
+  },
+  {
+    skill: 'functions',
+    pattern: wordStart(
+      'määrittelyjouk',
+      'arvojouk',
+      'käänteisfunktio',
+      'yhdistet\\S* funktio',
+      'functions?$w',
+      'domains?$w',
+      'ranges?$w',
+      'composite function',
+      'inverse function'
+    ),
+  },
+];
+
 /** Infers a math skill from lowercased task text; algebra when nothing matches. */
 export function inferMathSkill(clean: string): string {
-  if (/\b(?:induktio|induktioväite|induktiotodistus|induktio-oletus|induction|base case|inductive step)\b/i.test(clean))
-    return 'induction';
-  if (
-    /\b(?:todista|epäsuora todistus|ristiriitatodistus|vastaoletus|matemaattinen päättely|proof|prove|contradiction)\b/i.test(
-      clean
-    )
-  )
-    return 'proof_and_reasoning';
-  if (
-    /\b(?:derivaat|integraal|differen|ääriarvo|jatkuvuus|raja-arvo|väliarvolause|derivative|integral|differentiat|calculus)\b/i.test(
-      clean
-    )
-  )
-    return 'calculus';
-  if (
-    /\b(?:vektori|skalaaritulo|pisteytulo|pistetulo|ristitulo|normaalivektori|vector|dot product|cross product)\b/i.test(
-      clean
-    )
-  )
-    return 'vectors';
-  if (/\b(?:trigonometr|sini|kosini|tangentti|trigonometric|sine|cosine)\b/i.test(clean)) return 'trigonometry';
-  if (
-    /\b(?:todennäköis|kombinatoriik|satunnaismuuttuj|binomijakauma|normaalijakauma|probability|combinatorics|binomial)\b/i.test(
-      clean
-    )
-  )
-    return 'probability';
-  if (
-    /\b(?:tilasto|keskihajonta|varianssi|korrelaatio|regressio|statistics|standard deviation|variance)\b/i.test(clean)
-  )
-    return 'statistics';
-  if (
-    /\b(?:kolmio|ympyrä|pallo|kartio|särmiö|lieriö|pyramidi|geometria|geometry|triangle|circle|sphere)\b/i.test(clean)
-  )
-    return 'geometry';
-  if (
-    /\b(?:numeerinen|newtonin menetelmä|puolitusmenetelmä|iteraatio|numerical|bisection|newton-raphson)\b/i.test(clean)
-  )
-    return 'numerical_methods';
-  if (
-    /\b(?:määrittelyjoukko|arvojoukko|käänteisfunktio|yhdistetty funktio|function|domain|range|composite function)\b/i.test(
-      clean
-    )
-  )
-    return 'functions';
+  for (const { skill, pattern } of MATH_INFERENCE_PATTERNS) {
+    if (pattern.test(clean)) return skill;
+  }
   return 'algebra';
 }

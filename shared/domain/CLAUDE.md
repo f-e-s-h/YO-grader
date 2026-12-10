@@ -7,12 +7,13 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 
 **Key files**
 
-- `skills/index.ts`: `SUBJECTS`, `SKILLS_BY_SUBJECT`, `SKILL_LABELS`, `canonicalizeSkill`, `inferSkillFromText`,
-  `inferTaskSkill`, `performanceFromScore`, `normalizeSkillKey`.
+- `skills/index.ts`: `SUBJECTS`, `SKILLS_BY_SUBJECT`, `SKILL_LABELS`, `canonicalizeSkill`, `resolveTaskSkills`,
+  `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore`, `normalizeSkillKey`.
 - `skills/math.ts`, `skills/physics.ts`, `skills/chemistry.ts`: each subject's skill keys, labels, synonyms and
-  patterns.
-- `skillStats.ts`: `computeSkillStatistics`. `grades.ts`: `groupByExam`, `formatPoints`, `gradeTitle`, labels.
-- `latexSegments.ts`: `parseLatexSegments`.
+  patterns. `skills/wordPatterns.ts`: `wordStart()`, the word-start prefix matcher for inference patterns.
+- `skillStats.ts`: `computeSkillStatistics`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, the per-skill
+  score and recency weight. `grades.ts`: `groupByExam`, `formatPoints`, `gradeTitle`, labels.
+- `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.
 
@@ -23,7 +24,10 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - During a round, add new exports instead of changing existing ones (other lanes compile against today's
   signatures). Note new exports under "Notes for other lanes".
 - Types come from `@contract/types`; inside the lane use relative imports.
+- Inference patterns: never `\b` around Finnish stems (ä/ö are not word characters to it); use `wordStart()`, and add
+  a negative test when a stem is short or common.
+- `canonicalizeSkill(raw, subject)` must only return keys of `SKILLS_BY_SUBJECT[subject]` (or null); a test checks it.
 - The skills snapshot changes only on purpose (`UPDATE_SNAPSHOTS=1 npm test`); list every changed row in the PR.
-- Tests: `shared/domain/**/*.test.ts`, run by `npm test`. Use `__fixtures__/`, never `data/`.
+- Tests: `shared/domain/**/*.test.ts`, one file per module, run by `npm test`. Use `__fixtures__/`, never `data/`.
 
 **Must not touch:** `shared/contract/`, `app/`, `server/`, `prompts/`, `extension/`, root files.

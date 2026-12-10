@@ -1,13 +1,15 @@
 /**
  * Snapshot of skill matching (A2): phrase → canonicalizeSkill(phrase, subject) and
- * inferSkillFromText(phrase, subject). Some rows are known to be wrong today (see S1 and S2 in
- * docs/plan/IMPROVEMENTS.md); a fix shows up as a diff in __snapshots__/skills.txt.
+ * inferSkillFromText(phrase, subject). A change in matching shows up as a diff in
+ * __snapshots__/skills.txt (the S1 and S2 fixes changed it in Round 1). Below the snapshot, the
+ * S1/S2 cases are asserted one by one, with negative cases for stems inside other words.
  */
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchSnapshot } from '../../tools/snapshot';
-import { canonicalizeSkill, inferSkillFromText } from './skills';
+import { SKILLS_BY_SUBJECT, SUBJECTS, canonicalizeSkill, inferSkillFromText, resolveTaskSkills } from './skills';
 
 type Subject = 'math' | 'physics' | 'chemistry';
 
@@ -77,4 +79,91 @@ test('skill matching table', () => {
     lines.push(`${JSON.stringify(phrase)} | ${subject ?? '-'} | ${canonical ?? 'null'} | ${inferred}`);
   }
   matchSnapshot(path.join(snapshots, 'skills.txt'), lines.join('\n') + '\n');
+});
+
+// S1: Finnish stems match inflected words; common words don't match too eagerly.
+const INFERENCE_CASES: [string, Subject, string][] = [
+  ['Derivaatta ja ääriarvo', 'math', 'calculus'],
+  ['integraalin laskeminen', 'math', 'calculus'],
+  ['trigonometriset yhtälöt', 'math', 'trigonometry'],
+  ['ympyräliikkeen keskihakukiihtyvyys', 'physics', 'circular_motion'],
+  ['**Derivaatta:** lasketaan f:n derivaatta', 'math', 'calculus'],
+  ['kosinin arvo', 'math', 'trigonometry'],
+  ['sinin kuvaaja', 'math', 'trigonometry'],
+  ['seisovan aallon solmukohdat', 'physics', 'waves'],
+  ['muuntajan jännite', 'physics', 'magnetism'],
+  ['sähkövirran suuruus', 'physics', 'electricity'],
+  ['moottorin teho', 'physics', 'energy'],
+];
+
+// Words that contain a skill stem but are not about that skill: inference falls to the default.
+const NEGATIVE_CASES: [string, Subject, string][] = [
+  ['sininen pallo', 'math', 'geometry'], // "sini" (sine) vs "sininen" (blue)
+  ['vastaus on todennäköisesti oikein', 'math', 'algebra'], // "probably", not probability
+  ['jatkuvasti kasvava lukujono', 'math', 'algebra'], // "continuously", not continuity
+  ['the difference of two squares', 'math', 'algebra'], // "difference", not differentiation
+  ['funktiosi arvot', 'math', 'algebra'], // "sini" inside a word
+  ['laskettu tehokkaasti', 'physics', 'mechanics'], // "efficiently", not power
+  ['currently correct', 'physics', 'mechanics'], // "currently", not current
+];
+
+test('inferSkillFromText matches inflected Finnish words (S1)', () => {
+  for (const [text, subject, expected] of INFERENCE_CASES) {
+    assert.equal(inferSkillFromText(text, subject), expected, `${subject}: ${text}`);
+  }
+});
+
+test('inferSkillFromText does not match stems inside other words (S1)', () => {
+  for (const [text, subject, expected] of NEGATIVE_CASES) {
+    assert.equal(inferSkillFromText(text, subject), expected, `${subject}: ${text}`);
+  }
+});
+
+test('canonicalizeSkill returns only the subject’s own skills (S2)', () => {
+  assert.equal(canonicalizeSkill('electromagnetic induction', 'physics'), 'magnetism');
+  assert.equal(canonicalizeSkill('sähkömagneettinen induktio', 'physics'), 'magnetism');
+  assert.equal(canonicalizeSkill('valosähköinen ilmiö', 'physics'), 'modern_physics');
+  assert.equal(canonicalizeSkill('ympyräliikkeen keskihakukiihtyvyys', 'physics'), 'circular_motion');
+  assert.equal(canonicalizeSkill('differential equations', 'physics'), null);
+  assert.equal(canonicalizeSkill('algebraic manipulation', 'physics'), null);
+  assert.equal(canonicalizeSkill('induction', 'math'), 'induction');
+  assert.equal(canonicalizeSkill('induction', 'physics'), 'magnetism');
+  assert.equal(canonicalizeSkill('power', 'math'), 'algebra');
+  assert.equal(canonicalizeSkill('power', 'physics'), 'energy');
+  assert.equal(canonicalizeSkill('optiikka', 'math'), null);
+
+  const phrases = ROWS.map(([phrase]) => phrase).concat(['electric field', 'thermal expansion', 'vektori']);
+  for (const subject of SUBJECTS) {
+    for (const phrase of phrases) {
+      const skill = canonicalizeSkill(phrase, subject);
+      assert.ok(skill === null || SKILLS_BY_SUBJECT[subject].includes(skill), `${subject}: ${phrase} → ${skill}`);
+    }
+  }
+});
+
+test('resolveTaskSkills falls back to inference when no tag maps (S2)', () => {
+  const task = { taskTitle: 'Induktiolaki', whatIsCorrect: '', correctApproach: '' };
+  assert.deepEqual(
+    resolveTaskSkills([{ skill: 'differential equations', performance: 'weak' }], task, 'physics', 'adequate'),
+    [{ skill: 'magnetism', performance: 'adequate' }]
+  );
+  assert.deepEqual(resolveTaskSkills([], { ...task, taskTitle: 'Derivaatan nollakohdat' }, 'math', 'strong'), [
+    { skill: 'calculus', performance: 'strong' },
+  ]);
+  assert.deepEqual(
+    resolveTaskSkills(
+      [
+        'electromagnetic induction',
+        { skill: 'magnetism', performance: 'strong' },
+        { skill: 'kirchhoff', performance: 'x' },
+      ],
+      task,
+      'physics',
+      'weak'
+    ),
+    [
+      { skill: 'magnetism', performance: 'weak' },
+      { skill: 'electricity', performance: 'weak' },
+    ]
+  );
 });

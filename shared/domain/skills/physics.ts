@@ -2,6 +2,7 @@
  * Physics: the skill keys, their labels, and how phrases map onto them.
  * shared/domain/skills/index.ts combines the three subjects.
  */
+import { wordStart } from './wordPatterns';
 
 export const PHYSICS_SKILLS = [
   'mechanics',
@@ -318,11 +319,15 @@ export const PHYSICS_SKILL_SYNONYMS: Record<string, string> = {
   line_of_best_fit: 'data_analysis',
 };
 
-/** Partial matches on a normalized phrase, checked in order. */
+/**
+ * Partial matches on a normalized phrase, checked in order. Photoelectric and magnetism come before
+ * electricity: "photoelectric" and "electromagnetic" both contain "elec" (S2).
+ */
 export function physicsPartialMatch(normalized: string): string | null {
+  if (/valosähk|photoelectr/i.test(normalized)) return 'modern_physics';
+  if (/magneet|magnet|induktio|induction|lorentz|faraday|muuntaja|transformer/i.test(normalized)) return 'magnetism';
   if (/sähkö|kirchhoff|elec|piiri|circuit|kondensaat|resistan|diod|semiconduct|cautery|polttolaite/i.test(normalized))
     return 'electricity';
-  if (/magneet|magnet|induktio|induction|lorentz|faraday|muuntaja|transformer/i.test(normalized)) return 'magnetism';
   if (
     /termodyn|lämpö|kaasulai|adiabaat|thermal|heat|temperature|cooling|jäähdyt|vaporiz|höyrysty|latent/i.test(
       normalized
@@ -350,67 +355,196 @@ export function physicsPartialMatch(normalized: string): string | null {
   return null;
 }
 
+/**
+ * Inference patterns for physics, checked in order (S1). Every alternative must start a word and
+ * may continue (prefix match, see wordPatterns.ts); `$w` marks one that must also end the word.
+ * Magnetism comes before electricity because induction tasks also talk about voltage and current.
+ * Common words are kept out: "teho" only as a whole word or case form (not "tehokkaasti"),
+ * "current" only as a word (not "currently").
+ */
+export const PHYSICS_INFERENCE_PATTERNS: { skill: string; pattern: RegExp }[] = [
+  {
+    skill: 'optics',
+    pattern: wordStart(
+      'optiik',
+      'taittu',
+      'kokonaisheijastu',
+      'linssi',
+      'peili',
+      'hila',
+      'optics',
+      'refraction',
+      'reflection',
+      'lens(?:es)?$w',
+      'mirror',
+      'diffraction grating'
+    ),
+  },
+  {
+    skill: 'waves',
+    pattern: wordStart(
+      'aalto',
+      'aallo',
+      'värähte',
+      'värähdy',
+      'interferen',
+      'diffrakti',
+      'seisov\\S* aal',
+      'doppler',
+      'resonans',
+      'waves?$w',
+      'oscillat',
+      'standing wave'
+    ),
+  },
+  {
+    skill: 'thermodynamics',
+    pattern: wordStart(
+      'termodynamiik',
+      'lämpö',
+      'kaasula',
+      'ideaalikaasu',
+      'adiabaat',
+      'olomuodonmuuto',
+      'höyrysty',
+      'jäähty',
+      'jäähdy',
+      'thermodynamic',
+      'heat',
+      'vaporiz',
+      'cooling'
+    ),
+  },
+  {
+    skill: 'modern_physics',
+    pattern: wordStart(
+      'valosähk',
+      'foton',
+      'kvantti',
+      'radioaktiiv',
+      'puoliintumisai',
+      'ydinfysiik',
+      'ydinreakti',
+      'fissio',
+      'fuusio',
+      'hiiliajoitu',
+      'modern physics',
+      'photoelectric',
+      'photon',
+      'quantum',
+      'nuclear',
+      'decay',
+      'half-life',
+      'carbon dating'
+    ),
+  },
+  {
+    skill: 'magnetism',
+    pattern: wordStart(
+      'magnetis',
+      'magneet',
+      'sähkömagneet',
+      'lorentz',
+      'induktio',
+      'indusoi',
+      'faraday',
+      'lenz',
+      'muuntaja',
+      'magnetic',
+      'electromagnet',
+      'induction',
+      'induced',
+      'transformer'
+    ),
+  },
+  {
+    skill: 'electricity',
+    pattern: wordStart(
+      'sähköopp',
+      'sähkökent',
+      'sähkövir',
+      'sähköpiir',
+      'jännit',
+      'kirchhoff',
+      'kondensaattor',
+      'resistan',
+      'polttolaite',
+      'diodi',
+      'electricity',
+      'electric field',
+      'electric current',
+      'circuit',
+      'resistor',
+      'diode',
+      'voltage',
+      'currents?$w'
+    ),
+  },
+  {
+    skill: 'momentum',
+    pattern: wordStart('liikemäär', 'impulssi', 'törmäy', 'törmää', 'kimmo', 'momentum', 'impulse', 'collision'),
+  },
+  {
+    skill: 'energy',
+    pattern: wordStart(
+      'liike-energi',
+      'potentiaalienergi',
+      'mekaanin\\S* energi',
+      'hyötysuh',
+      'teho(?:n|a|lla|lle|ssa|sta|ksi)?$w',
+      'kinetic energy',
+      'potential energy',
+      'efficiency',
+      'power$w'
+    ),
+  },
+  {
+    skill: 'circular_motion',
+    pattern: wordStart(
+      'ympyräliik',
+      'keskihaku',
+      'ratanopeu',
+      'kiertoai',
+      'pyörim',
+      'circular motion',
+      'centripetal',
+      'angular'
+    ),
+  },
+  {
+    skill: 'gravitation',
+    pattern: wordStart('gravitaati', 'painovoim', 'satelliit', 'kepler', 'gravitation', 'gravity', 'satellite'),
+  },
+  {
+    skill: 'experimental_methods',
+    pattern: wordStart(
+      'mittausepävarmuu',
+      'virhearvi',
+      'mittausvirhe',
+      'kokeelli',
+      'uncertaint',
+      'error analysis',
+      'experimental setup'
+    ),
+  },
+  {
+    skill: 'data_analysis',
+    pattern: wordStart(
+      'sovitu(?:s|ks)',
+      'regressi',
+      'graafinen integroin',
+      'kuvaajan sovitu',
+      'data analysis',
+      'curve fitting',
+      'linear regression'
+    ),
+  },
+];
+
 /** Infers a physics skill from lowercased task text; mechanics when nothing matches. */
 export function inferPhysicsSkill(clean: string): string {
-  if (
-    /\b(?:optiik|taittumis|kokonaisheijastus|linssi|peili|hila|optics|refraction|reflection|lens|mirror|diffraction grating)\b/i.test(
-      clean
-    )
-  )
-    return 'optics';
-  if (
-    /\b(?:aaltoliik|värähdys|aallonpituus|interferenssi|diffraktio|seisova aalto|doppler|waves?|oscillation|standing wave)\b/i.test(
-      clean
-    )
-  )
-    return 'waves';
-  if (
-    /\b(?:termodynamiik|lämpöoppi|lämpötila|kaasulait|ideaalikaasu|adiabaattinen|thermodynamics?|heat|latent heat|vaporization|cooling|jäähdyt|lämpö)\b/i.test(
-      clean
-    )
-  )
-    return 'thermodynamics';
-  if (
-    /\b(?:sähköoppi|sähkökenttä|sähkövirta|jännite|kirchhoff|kondensaattori|resistanssi|polttolaite|diodi|electricity|circuit|resistor|diode|voltage|current)\b/i.test(
-      clean
-    )
-  )
-    return 'electricity';
-  if (
-    /\b(?:magnetis|magneet|lorentz|induktio|indusoi|faraday|lenz|muuntaja|magnetism|magnetic|induction|transformer)\b|sähkömagneet/i.test(
-      clean
-    )
-  )
-    return 'magnetism';
-  if (
-    /\b(?:valosähköinen|foton|kvantti|radioaktiiv|puoliintumisaika|ydinfysiikka|fissio|fuusio|hiiliajoitus|modern physics|photon|quantum|nuclear|decay|carbon dating)\b/i.test(
-      clean
-    )
-  )
-    return 'modern_physics';
-  if (/\b(?:liikemäärä|impulssi|törmäys|kimmoton|kimmoisa|momentum|impulse|collision)\b/i.test(clean))
-    return 'momentum';
-  if (
-    /\b(?:liike-energia|potentiaalienergia|mekaaninen energia|hyötysuhde|kinetic energy|potential energy|efficiency|power|teho)\b/i.test(
-      clean
-    )
-  )
-    return 'energy';
-  if (/\b(?:ympyräliik|keskihaku|ratanopeus|kiertoaika|circular motion|centripetal|angular)\b/i.test(clean))
-    return 'circular_motion';
-  if (/\b(?:gravitaatio|painovoima|satelliitti|kepler|gravitation|gravity|satellite)\b/i.test(clean))
-    return 'gravitation';
-  if (
-    /\b(?:mittausepävarmuus|virhearvio|mittausvirhe|kokeellinen|uncertainty|error analysis|experimental setup)\b/i.test(
-      clean
-    )
-  )
-    return 'experimental_methods';
-  if (
-    /\b(?:sovitus|regressio|graafinen integrointi|kuvaajan sovitus|data analysis|curve fitting|linear regression)\b/i.test(
-      clean
-    )
-  )
-    return 'data_analysis';
+  for (const { skill, pattern } of PHYSICS_INFERENCE_PATTERNS) {
+    if (pattern.test(clean)) return skill;
+  }
   return 'mechanics';
 }
