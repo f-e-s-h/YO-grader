@@ -1,0 +1,71 @@
+import express from 'express';
+import type { RevisionGradingResult } from '@contract/types';
+import type { GradeTypedAnswerParams } from './grading/types';
+import { gradeTypedAnswer } from './gradingService';
+import { createRevisionStore, REVISIONS_FILE, type RevisionStore } from './storage';
+import { hostAllowlist, originCheck } from './security';
+import { healthRouter } from './routes/health';
+import { gradeAnswerRouter } from './routes/gradeAnswer';
+import { revisionsRouter } from './routes/revisions';
+
+export const DEFAULT_PORT = 3000;
+
+/** JSON only: answers with pasted screenshots can be several MB. */
+export const JSON_BODY_LIMIT = '20mb';
+
+export interface AppOptions {
+  port?: number;
+  /** Accept only this extension's origin (EXTENSION_ID); any chrome-extension:// origin when unset. */
+  extensionId?: string;
+  store?: RevisionStore;
+  grade?: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
+  jsonLimit?: string | number;
+}
+
+/**
+ * The API: security checks, routes and JSON errors. index.ts adds the app's pages (Vite in dev,
+ * dist/ in production) after it and starts listening.
+ */
+export function createApp(options: AppOptions = {}): express.Express {
+  const port = options.port ?? DEFAULT_PORT;
+  const store = options.store ?? createRevisionStore(REVISIONS_FILE);
+  const app = express();
+
+  app.use(hostAllowlist(port));
+  app.use('/api', originCheck(port, options.extensionId));
+  app.use(express.json({ limit: options.jsonLimit ?? JSON_BODY_LIMIT }));
+
+  app.use(healthRouter());
+  app.use(
+    gradeAnswerRouter({ grade: options.grade ?? ((params) => gradeTypedAnswer(params)), save: store.saveRevision })
+  );
+  app.use(revisionsRouter(store));
+
+  // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (!req.path.startsWith('/api')) return next(err);
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({
+        success: false,
+        error:
+          `The answer's images are too large to send (over ${JSON_BODY_LIMIT.replace('mb', ' MB')} together). ` +
+          'Use fewer or smaller screenshots, then grade again.',
+      });
+    }
+    console.error('API Error:', err);
+    res.status(err.status || 500).json({
+      success: false,
+      error: err.message || 'An unexpected error occurred while processing the request.',
+    });
+  });
+
+  // Unknown /api/* routes get a JSON 404 instead of falling through to the SPA's index.html.
+  app.all('/api/*', (req, res) => {
+    res.status(404).json({
+      success: false,
+      error: `API endpoint not found: ${req.method} ${req.path}`,
+    });
+  });
+
+  return app;
+}

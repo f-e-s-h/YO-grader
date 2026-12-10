@@ -1,9 +1,8 @@
-import type { ModelRequest } from './gradingService';
+import type { ModelRequest } from '../grading/types';
+import { ProviderHttpError, TruncatedOutputError } from '../grading/errors';
+import { parseRetryAfter } from '../grading/retry';
 
 const DEEPSEEK_CHAT_URL = 'https://api.deepseek.com/chat/completions';
-
-/** A graded answer can take minutes of reasoning; past this the request is dropped and the next model tried. */
-const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 
 /**
  * The DeepSeek models for one answer, in order. deepseek-v4-pro reads text only and silently
@@ -30,8 +29,21 @@ function logDeepSeekUsage(model: string, usage: DeepSeekUsage | undefined): void
   );
 }
 
-/** Sends one grading request to a DeepSeek model and returns its reply text (JSON). */
-export async function callDeepSeek(model: string, request: ModelRequest): Promise<string> {
+/**
+ * The reply text of a chat-completions body. A `length` stop means the output-token limit cut the
+ * JSON off, which throws a TruncatedOutputError so the cascade moves on to the next model.
+ */
+export function deepSeekReplyText(model: string, body: any): string {
+  const choice = body?.choices?.[0];
+  if (choice?.finish_reason === 'length') throw new TruncatedOutputError('DeepSeek', model);
+  return choice?.message?.content || '';
+}
+
+/**
+ * Sends one grading request to a DeepSeek model and returns its reply text (JSON). `signal` is the
+ * grading deadline: when it aborts, so does the request.
+ */
+export async function callDeepSeek(model: string, request: ModelRequest, signal?: AbortSignal): Promise<string> {
   const apiKey = process.env.DEEPSEEK_API_KEY;
   if (!apiKey) throw new Error('DEEPSEEK_API_KEY is not configured in the environment.');
 
@@ -61,18 +73,18 @@ export async function callDeepSeek(model: string, request: ModelRequest): Promis
       max_tokens: 32768,
       temperature: 0.1,
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal,
   });
 
   const body: any = await response.json().catch(() => null);
   if (!response.ok) {
-    // The status goes in the message too: callWithRetry and the friendly error messages match on it.
-    const error: any = new Error(
-      `DeepSeek API error ${response.status}: ${body?.error?.message || response.statusText}`
+    throw new ProviderHttpError(
+      'DeepSeek',
+      response.status,
+      `DeepSeek API error ${response.status}: ${body?.error?.message || response.statusText}`,
+      parseRetryAfter(response.headers.get('retry-after'))
     );
-    error.status = response.status;
-    throw error;
   }
   logDeepSeekUsage(model, body?.usage);
-  return body?.choices?.[0]?.message?.content || '';
+  return deepSeekReplyText(model, body);
 }
