@@ -12,5 +12,12 @@ panel. Import it as `@contract/types`.
 | `TaskSkill`             | A skill tag and how the task did on it (strong / adequate / weak)               |
 | `SkillStat`, `SkillEvidenceItem` | Skill statistics as computed by `@domain/skillStats`                   |
 | `Subject`, `TaskStatus`, `ConfidenceLevel` | Small enums                                                  |
+| `RevisionSubmission`, `RevisionAttempt`, `GraderInfo` | What was graded (T1), earlier attempts (T2), which model graded (T3) |
+| `ERROR_CLASSES`, `ErrorClass` | The one list of error types for `errorClassification` (T4)                |
+| `ApiErrorResponse`      | `{ success: false, error }`, the body of every failed API call                  |
+| `RevisionByTaskQuery`, `RevisionByTaskResponse` | `GET /api/revisions/by-task` (T5)                       |
+| `ProgressPoint`, `SkillTrend`, `SubjectProgress`, `TrendDirection` | Progress over time (T7)              |
+| `ExportFile`, `ImportResponse` | Backup file and `POST /api/import` result (T9)                           |
+| `HealthResponse`        | `GET /api/health`: version and which API keys are set (T10)                     |
 
-Changes are additive and happen only between rounds; see `CLAUDE.md`.
+Changes are additive and happen only between rounds; see `CLAUDE.md`. What changed when is in `CHANGELOG.md`.

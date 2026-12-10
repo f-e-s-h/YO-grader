@@ -73,16 +73,21 @@ node -v
 
 It should print something like `v22.x.x`.
 
-### 2. Get the code
+### 2. Get the code and run setup
 
 ```bash
 git clone https://github.com/f-e-s-h/YO-grader.git
 cd YO-grader
 npm install
+npm run setup
 ```
 
 The repository is private. If you are a friend trying it out, ask for access first. Without `git`, use the green
-**Code → Download ZIP** button on GitHub, unzip the folder and run `npm install` inside it.
+**Code → Download ZIP** button on GitHub, unzip the folder and run `npm install` and `npm run setup` inside it.
+
+`npm run setup` checks that your Node.js is new enough, creates your settings file `.env` from `.env.example`, builds
+the browser extension into `extension/dist`, and prints the next steps. It works the same in PowerShell and on macOS,
+and it never overwrites a `.env` you already have, so you can run it again at any time.
 
 ### 3. Add your AI API key
 
@@ -94,16 +99,8 @@ both, DeepSeek grades and Gemini steps in when DeepSeek fails.
      **Create new API key** and copy it. DeepSeek is prepaid, so add some balance under **Top up**.
    - **Gemini:** go to [Google AI Studio](https://aistudio.google.com/apikey), sign in with a Google account, click
      **Create API key** and copy it.
-2. In the `YO-grader` folder, make your own settings file from the example:
-
-   ```bash
-   # macOS / Linux
-   cp .env.example .env
-   ```
-   ```powershell
-   # Windows (PowerShell)
-   Copy-Item .env.example .env
-   ```
+2. `npm run setup` made your settings file `.env` in the `YO-grader` folder. (Without setup, make it from the
+   example yourself: `cp .env.example .env` on macOS or Linux, `Copy-Item .env.example .env` in PowerShell.)
 
 3. Open `.env` in any text editor and paste your key (or both) between the quotes:
 
@@ -122,19 +119,22 @@ both, DeepSeek grades and Gemini steps in when DeepSeek fails.
 npm run dev
 ```
 
-Open **<http://localhost:3000>**. The Answers page is empty until you grade something. Keep this terminal open while
-you practise; to stop the app, press `Ctrl + C`.
+Open **<http://localhost:3000>**. The **Vastaukset** (Answers) page is empty until you grade something. Keep this
+terminal open while you practise; to stop the app, press `Ctrl + C`.
+
+The app is in Finnish. The **FI / EN** switch in the header changes it to English, and the choice is remembered. The
+model's feedback stays in the language it was graded in.
 
 ### 5. Install the extension
 
-In a second terminal, in the same folder:
+`npm run setup` already built the extension. In Chrome (or Edge) go to `chrome://extensions`, turn on
+**Developer mode** (top right), click **Load unpacked** and choose the `extension/dist` folder (setup prints its full
+path). That's it: open an exam on Valkolakki and follow tutorial 1.
 
-```bash
-npm run build:extension
-```
-
-Then in Chrome (or Edge) go to `chrome://extensions`, turn on **Developer mode** (top right), click
-**Load unpacked** and choose the `extension/dist` folder. That's it: open an exam on Valkolakki and follow tutorial 1.
+> [!TIP]
+> Optional: to make the app accept requests only from your own extension, copy the extension's ID from
+> `chrome://extensions` into `.env` as `EXTENSION_ID="..."` and restart the app. Leave it empty to accept any
+> extension. An unpacked extension's ID changes if you move the `YO-grader` folder; then update the ID or empty it.
 
 ## Tutorials
 
@@ -146,7 +146,11 @@ Then in Chrome (or Edge) go to `chrome://extensions`, turn on **Developer mode**
 3. Write your answer. Equations from the equation editor and pasted screenshots (for example GeoGebra or Ketcher)
    are included.
 4. Open the task's **Hyvän vastauksen piirteet**. The **Arvioi YO Graderilla** button appears under it.
-5. Click it. Grading takes about 10–60 seconds.
+5. Click it. Grading takes about 10–60 seconds. While it runs, **Peruuta** (Cancel) stops waiting. If the answer was
+   already sent, the app may still finish the grade and save it on the Answers page.
+
+Pasted screenshots are shrunk before they are sent (at most 1600 px on the long side, under about 1.5 MB each), so
+large pastes go through.
 
 <img src="docs/images/valkolakki-extension.webp" alt="The YO Grader panel under a Valkolakki physics task: 1 / 4 points with an HVP criteria checklist" width="440">
 
@@ -157,10 +161,15 @@ The panel shows:
 - **Oikein**, **Pistemenetykset** and **Mallivastauksen idea**: what was right, where points went, and the model
   approach.
 
+Each section can be opened and closed. The criteria start open and the rest closed: click a heading, or press Enter or
+Space on it, to open it.
+
 Improved your answer? Click **Arvioi uudelleen** to grade it again. The new grade replaces the old one in the app.
 If you close and reopen the HVP, the last grade is shown again, marked if you've changed the answer since.
 
-To change the feedback language (suomi / English), right-click the extension's icon and choose **Options**.
+To change the language (suomi / English), right-click the extension's **YO ✓** icon and choose **Options**. It sets
+the language of the feedback, the panel and the Options page, and open panels switch at once, without a page reload.
+Feedback you already got stays in the language it was graded in.
 
 > [!TIP]
 > After you pull new code, run `npm run build:extension` again and click the reload ↻ icon on the extension in
@@ -168,27 +177,38 @@ To change the feedback language (suomi / English), right-click the extension's i
 
 ### 2. Review your answers
 
-Open **Answers** at <http://localhost:3000>. New grades appear when you switch back to the tab.
+Open **Vastaukset** (Answers) at <http://localhost:3000>. New grades appear when you switch back to the tab.
 
 - Grades are **grouped by exam**. Each exam shows how many tasks you've graded and their points added up, for
   example *6 / 11 p*.
-- **Open on Valkolakki ↗** takes you back to that exam, to try a task again.
+- **Search** by task, exam or feedback text, filter by **subject**, or show only **low-confidence** grades
+  (*Vain epävarmat arviot*). The filters stay while you open a grade and come back.
+- **Avaa Valkolakissa ↗** (Open on Valkolakki) takes you back to that exam, to try a task again.
 - Click a task to see the whole grade: the HVP checklist, what was correct, points lost and why, the model approach,
   other accepted methods, and the skills the task counted towards.
-- **Delete** removes a grade, for example a test click. It then stops counting in Skills.
+- Every page has its own address: `#/answers`, `#/answers/<grade id>` for one grade, and `#/skills`. Back and
+  Forward work, and you can bookmark or refresh a grade.
+- **Poista** (Delete) removes a grade, for example a test click. It disappears at once, and **Kumoa** (Undo) stays
+  for 6 seconds before the delete is final. A deleted grade stops counting in Skills.
+- If the app can't reach its server, it says so and offers **Yritä uudelleen** (Retry), instead of showing an empty
+  list.
 
 <img src="docs/images/grade-detail.webp" alt="One graded task: the HVP criteria checklist with points, what is correct, points lost, and the model approach" width="820">
 
 ### 3. Track your skills
 
-**Skills** turns every graded task into one table of skills, for example *Electricity*, *Stoichiometry* or
+**Taidot** (Skills) turns every graded task into one table of skills, for example *Electricity*, *Stoichiometry* or
 *Algebra*.
 
-- Filter by **All Subjects / Math / Physics / Chemistry**. Short math counts as Math.
-- The cards at the top count **mastered** skills (70 % or more over at least 3 tasks) and **priority focus** skills
-  (under 65 % over at least 2 tasks).
-- **Evidence** and **Confidence** show how many graded tasks a number is based on. A low percentage from one or two
-  tasks isn't a real weakness yet.
+- Filter by subject: **Kaikki aineet / Matematiikka / Fysiikka / Kemia** (all, math, physics, chemistry). Short math
+  counts as math.
+- The cards at the top count **Hallussa** (mastered) skills, 70 % or more over at least 3 tasks, and
+  **Harjoiteltavaa** (needs work) skills, under 65 % over at least 3 tasks.
+- **Näyttö** (evidence) and **Luotettavuus** (confidence) show how many graded tasks a number is based on: 0–2 tasks
+  is low, 3–5 medium, 6 or more high. A low percentage from one or two tasks isn't a real weakness yet.
+- A skill's percentage weighs recent tasks more: a task counts half as much as one graded 60 days later. The skill tag
+  the grader gave (strong, adequate or weak) also moves the task's score for that skill.
+- Skills with no graded tasks yet are hidden behind **Näytä N taitoa ilman dataa** (show N skills without data).
 - Click a row to see the exact tasks behind that skill.
 
 <img src="docs/images/skills.webp" alt="The Skills table with performance, evidence and confidence, one row opened to show its tasks" width="820">
@@ -208,7 +228,13 @@ Open **Answers** at <http://localhost:3000>. New grades appear when you switch b
 - **Careful, repeatable output.** The model answers at a low temperature and must return structured data, so every
   grade has points, criteria, feedback and skills in the same form.
 - **Retries.** If the AI service is busy, the app retries automatically, then falls back to the next model: DeepSeek
-  Pro → DeepSeek Flash → the Gemini models (when you have a Gemini key) before it gives up.
+  Pro → DeepSeek Flash → the Gemini models (when you have a Gemini key) before it gives up. A reply that was cut off
+  also moves on to the next model.
+- **Time limit.** Grading stops after 3.5 minutes with "Grading took too long", so the panel never waits for a grade
+  that won't come.
+- **Score checks.** Each criterion's points are kept between 0 and its maximum. If the criteria don't add up to the
+  score, the score becomes their sum, the confidence drops to at most Medium, and the confidence notes say so
+  ("Pisteet korjattu" / "Score corrected").
 - **Confidence.** Every grade says how sure the grader is. Treat low-confidence grades as a second opinion and check
   them against the HVP yourself.
 
@@ -218,13 +244,14 @@ wrong.
 ## Your data and privacy
 
 - **Stored on your computer.** Grades are saved in `data/revisions.json`, the latest grade for each task. There is
-  no account and no database.
+  no account and no database. Before each save, the previous good file is copied to `data/revisions.json.bak`.
 - **Sent to DeepSeek or Google.** Each answer, its task text and the HVP go to whichever API grades it. DeepSeek
   stores what you send on servers in China. On Gemini's free tier, Google may use what you send to improve its
   products.
-- **Reachable only from your computer.** The app listens on `127.0.0.1` only, and its API only answers its own page
-  and the extension. Other devices on your network, and other websites open in your browser, can't use it or your
-  key.
+- **Reachable only from your computer.** The app listens on `127.0.0.1` only, and only answers to the addresses
+  `http://localhost:3000` and `http://127.0.0.1:3000` (any other host name gets a 403). Its API only answers its own
+  page and the extension, or only your extension when `EXTENSION_ID` is set in `.env`. Other devices on your network,
+  and other websites open in your browser, can't use it or your key.
 - **Your key stays local** in `.env`, which git ignores.
 - **Valkolakki is only read.** The extension never changes your answers or calls Valkolakki's own API. Valkolakki
   deletes practice answers after a while, so the grades in YO Grader are the copy you keep.
@@ -240,7 +267,7 @@ wrong.
 
 There are no accounts or logins, on purpose: each person runs their own copy with their own API key, and their
 grades stay on their own computer. To share, give a friend access to the repository and point them to the
-[Quick start](#quick-start).
+[Quick start](#quick-start): `npm install` and `npm run setup` do most of it.
 
 ## Troubleshooting
 
@@ -294,6 +321,37 @@ terminal, or stop the other program, and start again.
 </details>
 
 <details>
+<summary><b>"Grading took too long"</b></summary>
+
+The AI service didn't answer within 3.5 minutes, even after retries and the backup models. Wait a minute and click
+**Arvioi uudelleen**.
+</details>
+
+<details>
+<summary><b>"The answer's images are too large to send"</b></summary>
+
+The pasted screenshots are over 20 MB together. Use fewer or smaller screenshots and grade again. The extension
+shrinks screenshots before sending, so this mostly happens with an extension built from older code: run
+`npm run build:extension` and reload the extension.
+</details>
+
+<details>
+<summary><b>"data/revisions.json is unreadable"</b></summary>
+
+The grades file was damaged, for example by a merge-conflict marker or a hand edit. The app shows this instead of an
+empty list and doesn't write over the file. Fix the JSON in `data/revisions.json`, or replace it with
+`data/revisions.json.bak` (the previous good copy) if the message says one exists, then reload.
+</details>
+
+<details>
+<summary><b>The app answers "403" or the extension can't connect after setting <code>EXTENSION_ID</code></b></summary>
+
+- Open the app as `http://localhost:3000` or `http://127.0.0.1:3000`. Other host names are refused.
+- If you set `EXTENSION_ID` in `.env`, check that it matches the ID on `chrome://extensions` (it changes if you move
+  the folder), or empty it. Restart the app after changing `.env`.
+</details>
+
+<details>
 <summary><b>A grade looks wrong</b></summary>
 
 Check the grade's confidence and its HVP checklist. Common causes are an answer that relies on a screenshot the
@@ -309,24 +367,28 @@ YO-grader/
 │   ├── components/           AnswersView, GradeDetail, SkillsView, Navigation, LatexText
 │   └── utils/                App-only helpers (score badge colours)
 ├── server/
-│   ├── index.ts              Express server: grading API and the app (127.0.0.1:3000)
-│   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, cleans up the JSON
-│   ├── deepseekService.ts    Calls DeepSeek (Pro for text, Flash for screenshots)
-│   ├── geminiService.ts      Calls Gemini
-│   └── storage.ts            Reads and writes data/revisions.json (one grade per task)
+│   ├── index.ts              Starts the server: grading API and the app (127.0.0.1:3000)
+│   ├── app.ts, routes/       The Express app and its routes (health, grade-answer, revisions)
+│   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, enforces the time limit
+│   ├── grading/              Retries, JSON clean-up and checks that turn the model's reply into a grade
+│   ├── providers/            Calls DeepSeek (Pro for text, Flash for screenshots) and Gemini
+│   ├── security.ts           Host and origin checks
+│   └── storage.ts            Reads and writes data/revisions.json safely (one grade per task)
 ├── prompts/                  Grading instructions: one .md file per text block, read by loader.ts
+│   └── eval/                 A small grading regression set (npm run eval)
 ├── shared/
 │   ├── contract/             Types shared by the app, the server and the extension
 │   └── domain/               Pure logic: skill lists and matching per subject, skill statistics,
 │                             grouping by exam, LaTeX parsing
 ├── extension/                Valkolakki browser extension and its build script (see extension/README.md)
-├── tools/                    Repository tooling (lane check, test helpers)
+├── tools/                    Repository tooling (npm run setup, lane check, test helpers)
 ├── data/                     Your grades (JSON, created on first start, not tracked by git)
 └── docs/                     Screenshots for this README, and the improvement plan
 ```
 
 | Command | What it does |
 |---|---|
+| `npm run setup` | First-time setup: checks Node.js, creates `.env`, builds the extension, prints the next steps. |
 | `npm run dev` | Starts the app at <http://localhost:3000>. |
 | `npm run build` | Builds the app for production into `dist/`. |
 | `npm start` | Runs the production build (after `npm run build`). |
@@ -334,8 +396,9 @@ YO-grader/
 | `npm run lint` | Type-checks the whole project. |
 | `npm run build:extension` | Builds the browser extension into `extension/dist/`. |
 | `npm run test:extension` | Tests the extension's page reading on saved Valkolakki pages (needs Playwright's Chromium: `npx playwright install chromium`). |
-| `npm test` | Runs the unit tests (`**/*.test.ts` in `app/`, `server/`, `shared/` and `prompts/`). |
+| `npm test` | Runs the unit tests (`**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/` and `tools/`). |
 | `npm run format` | Formats the code with Prettier (`npm run format:check` only checks). |
+| `npm run eval` | Grades the regression set in `prompts/eval/` with the running app and compares the scores with the real ones. Each run costs API credits, and the graded answers are saved like any other (see `prompts/eval/README.md`). |
 | `npm run verify` | Runs every check in order: format, types, unit tests, both builds and the extension tests. |
 
 ## Disclaimer

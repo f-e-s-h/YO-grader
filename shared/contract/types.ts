@@ -48,6 +48,7 @@ export interface GradedRevisionTask {
   criteriaChecklist?: RevisionCriterionItem[];
   whatIsCorrect: string;
   pointsLostExplanation?: string;
+  /** One of `ERROR_CLASSES` on grades made from Round 2 on; older grades may hold any string. */
   errorClassification?: string;
   correctApproach: string;
   alternativePaths?: string; // Notes on alternative acceptable YTL solution methods
@@ -74,4 +75,167 @@ export interface RevisionGradingResult {
   examTitle?: string;
   examKey?: string;
   hvpVersion?: string;
+  /** T1 (0.2.0): the answer, task text and HVP that were graded. Missing on grades made before Round 2. */
+  submission?: RevisionSubmission;
+  /** T2 (0.2.0): earlier grades of the same task that this grade replaced, oldest first. Missing when none. */
+  attempts?: RevisionAttempt[];
+  /** T3 (0.2.0): which model graded. Missing on grades made before Round 2. */
+  grader?: GraderInfo;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Added between Round 1 and Round 2 (contract 0.2.0, items T1–T10 of docs/plan/IMPROVEMENTS.md). All additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * T1: what was graded, kept with the grade because Valkolakki deletes practice answers after a while.
+ * Filled by the server (`toGradingResult`) from the `POST /api/grade-answer` body; read by the app's GradeDetail.
+ * Pasted images are never stored, only their count.
+ */
+export interface RevisionSubmission {
+  /** The student's answer as sent by the extension (equations as LaTeX). */
+  answerText: string;
+  /** The task text. */
+  questionText: string;
+  /** The HVP (hyvän vastauksen piirteet) the answer was graded against. */
+  hvpText: string;
+  /** Which HVP was open, e.g. "Alustavat" or "Lopulliset". */
+  hvpVersion?: string;
+  /** How many pasted screenshots were sent with the answer (0 when none). */
+  imageCount: number;
+}
+
+/**
+ * T2: one earlier grade of the same task, kept when a regrade replaces it. Filled by the server's storage on
+ * regrade; read by the app ("Attempt 3: 4 → 7 → 9 p"). Skills counts only the latest grade, never these.
+ */
+export interface RevisionAttempt {
+  /** When that earlier grade was made (ISO 8601). */
+  createdAt: string;
+  totalScore: number;
+  maxScore: number;
+}
+
+/** T3: the AI services that can grade. */
+export type GraderProvider = 'DeepSeek' | 'Gemini';
+
+/** T3: which model made a grade. Filled by the server from the attempt that succeeded; read by the app and panel. */
+export interface GraderInfo {
+  provider: GraderProvider;
+  /** The model id as sent to the provider, e.g. "deepseek-v4-pro" or "gemini-2.5-flash". */
+  model: string;
+  /** How long the successful model call took, in milliseconds. */
+  durationMs: number;
+}
+
+/**
+ * T4: the one list of error types for `GradedRevisionTask.errorClassification`. `None` means no points were lost.
+ * The prompts list these values to the model; the server maps any other value to `other` (new and old grades);
+ * the app and the extension show a human label for each. The field itself stays `string`, because grades saved
+ * before Round 2 may hold anything.
+ */
+export const ERROR_CLASSES = [
+  'None',
+  'calculation_error',
+  'conceptual_error',
+  'notation_error',
+  'missing_justification',
+  'incomplete',
+  'precision_error',
+  'units_error',
+  'reasoning_error',
+  'other',
+] as const;
+
+/** T4: one value of `ERROR_CLASSES`. */
+export type ErrorClass = (typeof ERROR_CLASSES)[number];
+
+/** The body of every failed API response (4xx or 5xx): a readable message, shown as-is. */
+export interface ApiErrorResponse {
+  success: false;
+  error: string;
+}
+
+/**
+ * T5: query of `GET /api/revisions/by-task?examKey=<examKey>&questionId=<questionId>`. Both are required and
+ * match a saved grade's `examKey` and its first task's `taskId` (the `questionId` the extension graded).
+ */
+export interface RevisionByTaskQuery {
+  examKey: string;
+  questionId: string;
+}
+
+/**
+ * T5: response of `GET /api/revisions/by-task`: 200 with the newest matching grade, or 404 (no grade for that
+ * task) / 400 (missing query) with `ApiErrorResponse`. Used by the extension to restore a grade after a browser
+ * restart.
+ */
+export type RevisionByTaskResponse = { success: true; revision: RevisionGradingResult } | ApiErrorResponse;
+
+/**
+ * T7: one point of a progress line, oldest first in any list. Computed by `@domain` from saved grades; drawn by
+ * the app's trend chart.
+ */
+export interface ProgressPoint {
+  /** When the grade was made (the grade's `createdAt`, ISO 8601). */
+  date: string;
+  /** This point's own result, 0–100. */
+  percentage: number;
+  /** Mean of this point and the points before it inside the domain's window, 0–100. */
+  rollingAverage: number;
+  /** The grade this point comes from, to link to `#/answers/<id>`. */
+  revisionId?: string;
+}
+
+/** T7: which way a skill is going. `insufficient_data` when there are too few points to tell. */
+export type TrendDirection = 'up' | 'down' | 'flat' | 'insufficient_data';
+
+/** T7: how one skill has changed over time (the app's per-skill trend arrows). */
+export interface SkillTrend {
+  skill: string;
+  subject: Subject;
+  /** The skill's results over time, oldest first. */
+  points: ProgressPoint[];
+  direction: TrendDirection;
+  /** Last rolling average minus the first, in percentage points; 0 when `insufficient_data`. */
+  change: number;
+}
+
+/** T7: the per-subject progress line (the app's trend chart). */
+export interface SubjectProgress {
+  subject: Subject;
+  /** One point per grade, oldest first. */
+  points: ProgressPoint[];
+}
+
+/** T9: the backup file written by `GET /api/export` and read by `POST /api/import`. */
+export interface ExportFile {
+  /** The file format's version. Bump only with a new, incompatible format. */
+  version: 1;
+  /** When the file was written (ISO 8601). */
+  exportedAt: string;
+  /** The YO Grader version that wrote the file (`package.json` version). */
+  appVersion?: string;
+  /** Every saved grade, as in `data/revisions.json`. */
+  revisions: RevisionGradingResult[];
+}
+
+/**
+ * T9: response of `POST /api/import` (body: an `ExportFile`). Grades are merged by `id`: a new id is `added`; an
+ * existing id is `replaced` when the imported grade is newer (`createdAt`), otherwise `kept`. A file that fails
+ * validation is a 400 `ApiErrorResponse` and nothing is imported.
+ */
+export type ImportResponse = { success: true; added: number; replaced: number; kept: number } | ApiErrorResponse;
+
+/**
+ * T10: response of `GET /api/health`. `providers` says which API keys are set, never their values. Read by the
+ * app's Setup check page and the extension's Options page.
+ */
+export interface HealthResponse {
+  status: 'ok';
+  /** The YO Grader version (`package.json` version). */
+  version: string;
+  providers: { deepseek: boolean; gemini: boolean };
+  /** Server time (ISO 8601). Sent before contract 0.2.0 and may still be. */
+  timestamp?: string;
 }

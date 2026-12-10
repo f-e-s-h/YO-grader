@@ -7,7 +7,11 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 **Key files**
 
 - `types.ts`: `Subject`, `RevisionGradingResult` (a saved grade and the API's revision shape), `GradedRevisionTask`,
-  `RevisionCriterionItem`, `TaskSkill`, `SkillStat`, `SkillEvidenceItem`, `ConfidenceLevel`, `TaskStatus`.
+  `RevisionCriterionItem`, `TaskSkill`, `SkillStat`, `SkillEvidenceItem`, `ConfidenceLevel`, `TaskStatus`. Since
+  0.2.0 also the T1–T10 shapes: `RevisionSubmission`, `RevisionAttempt`, `GraderInfo`, `ERROR_CLASSES` /
+  `ErrorClass`, `ApiErrorResponse`, `RevisionByTaskResponse`, `ProgressPoint`, `SkillTrend`, `ExportFile`,
+  `ImportResponse`, `HealthResponse`.
+- `CHANGELOG.md`: one entry per contract change, saying who fills and who reads each new field.
 
 **Conventions**
 

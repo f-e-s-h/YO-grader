@@ -18,7 +18,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # The apt step of --with-deps sometimes fails on a mirror that is missing font packages. Retry up to 3
+      # times, refreshing the apt index between tries.
+      - name: Install Playwright's Chromium
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "::warning title=Playwright install::Attempt $attempt failed."
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 20))
+              sudo apt-get update || true
+            fi
+          done
+          echo "::error title=Playwright install::Installing Chromium failed 3 times."
+          exit 1
       - run: npm run verify
 
   lane:
