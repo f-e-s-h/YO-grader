@@ -1,8 +1,54 @@
 import { DEFAULT_SETTINGS, Settings } from './messages';
 
+type Language = Settings['language'];
+
+/** Options page text (X3). Static labels carry a data-i18n key; the rest is used by the code below. */
+const TEXT = {
+  fi: {
+    title: 'YO Grader – asetukset',
+    serverLabel: 'YO Grader -palvelimen osoite',
+    serverHint: 'Käynnistä palvelin YO Grader -kansiossa:',
+    languageLabel: 'Kieli (palaute ja paneeli)',
+    save: 'Tallenna',
+    test: 'Testaa yhteys',
+    saved: 'Tallennettu. Avoimet paneelit vaihtavat kielen heti; seuraava arvio tulee valitulla kielellä.',
+    connected: (url: string) => `Yhteys toimii: ${url}`,
+    unexpected: (status: number) => `Palvelin vastasi, mutta ei odotetusti (HTTP ${status}).`,
+    noConnection: (url: string) => `Ei yhteyttä osoitteeseen ${url}.\nOnko YO Grader käynnissä (npm run dev)?`,
+  },
+  en: {
+    title: 'YO Grader – options',
+    serverLabel: 'YO Grader server address',
+    serverHint: 'Start the server in the YO Grader folder:',
+    languageLabel: 'Language (feedback and panel)',
+    save: 'Save',
+    test: 'Test connection',
+    saved: 'Saved. Open panels switch language right away; the next grade comes in the chosen language.',
+    connected: (url: string) => `Connection works: ${url}`,
+    unexpected: (status: number) => `The server answered, but not as expected (HTTP ${status}).`,
+    noConnection: (url: string) => `Can't reach ${url}.\nIs YO Grader running (npm run dev)?`,
+  },
+} as const;
+
+type StaticKey = 'serverLabel' | 'serverHint' | 'languageLabel' | 'save' | 'test';
+
 const serverInput = document.getElementById('serverUrl') as HTMLInputElement;
 const languageSelect = document.getElementById('language') as HTMLSelectElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
+
+const selectedLanguage = (): Language => (languageSelect.value === 'en' ? 'en' : 'fi');
+const t = () => TEXT[selectedLanguage()];
+
+/** Shows the page in the language picked in the form (also before it is saved). */
+function applyLanguage() {
+  const language = selectedLanguage();
+  document.documentElement.lang = language;
+  document.title = TEXT[language].title;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    const key = el.dataset.i18n as StaticKey;
+    if (key in TEXT[language]) el.textContent = TEXT[language][key];
+  }
+}
 
 function showStatus(message: string, kind: 'ok' | 'error') {
   statusEl.textContent = message;
@@ -12,7 +58,7 @@ function showStatus(message: string, kind: 'ok' | 'error') {
 function readForm(): Settings {
   return {
     serverUrl: serverInput.value.trim().replace(/\/+$/, '') || DEFAULT_SETTINGS.serverUrl,
-    language: languageSelect.value === 'en' ? 'en' : 'fi',
+    language: selectedLanguage(),
   };
 }
 
@@ -20,11 +66,17 @@ async function load() {
   const settings = (await chrome.storage.sync.get(DEFAULT_SETTINGS)) as Settings;
   serverInput.value = settings.serverUrl;
   languageSelect.value = settings.language;
+  applyLanguage();
 }
+
+languageSelect.addEventListener('change', () => {
+  statusEl.textContent = '';
+  applyLanguage();
+});
 
 document.getElementById('save')!.addEventListener('click', async () => {
   await chrome.storage.sync.set({ ...readForm() });
-  showStatus('Tallennettu. Lataa Valkolakin sivu uudelleen, jotta kieli vaihtuu.', 'ok');
+  showStatus(t().saved, 'ok');
 });
 
 document.getElementById('test')!.addEventListener('click', async () => {
@@ -32,10 +84,10 @@ document.getElementById('test')!.addEventListener('click', async () => {
   try {
     const response = await fetch(`${serverUrl}/api/health`);
     const json = await response.json();
-    if (response.ok && json.status === 'ok') showStatus(`Yhteys toimii: ${serverUrl}`, 'ok');
-    else showStatus(`Palvelin vastasi, mutta ei odotetusti (HTTP ${response.status}).`, 'error');
+    if (response.ok && json.status === 'ok') showStatus(t().connected(serverUrl), 'ok');
+    else showStatus(t().unexpected(response.status), 'error');
   } catch {
-    showStatus(`Ei yhteyttä osoitteeseen ${serverUrl}.\nOnko YO Grader käynnissä (npm run dev)?`, 'error');
+    showStatus(t().noConnection(serverUrl), 'error');
   }
 });
 

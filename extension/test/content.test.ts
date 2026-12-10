@@ -1,0 +1,383 @@
+/**
+ * Runs the real content script (extension/src/content.ts) in Chromium on a saved Valkolakki fixture,
+ * with a fake `chrome` object standing in for the extension APIs and the YO Grader server.
+ * Covers E1 (live language switch), E2 (Cancel), E3 (screenshot shrinking), X1 (collapsible sections)
+ * and the Options page labels (X3).
+ *
+ * Needs Playwright's Chromium, like extract.test.ts.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const SCREENSHOT_DIR = process.env.YO_SCREENSHOT_DIR; // set to save a screenshot of the panel
+
+let browser: any;
+let contentBundle = '';
+let optionsBundle = '';
+let imagesBundle = '';
+/** A noisy 2400 × 1800 PNG, several MB: has to be both downscaled and recompressed. */
+let bigPng: Buffer;
+
+/**
+ * A new page. tsx compiles this file with esbuild's keepNames, which wraps named functions inside
+ * page.evaluate callbacks in a `__name(...)` helper that only exists in Node; give the page a no-op one.
+ */
+async function newPage(options?: object) {
+  const page = await browser.newPage(options);
+  const shim = 'globalThis.__name = (fn) => fn;';
+  await page.addInitScript(shim); // for documents loaded later
+  await page.evaluate(shim); // for the current about:blank
+  return page;
+}
+
+async function bundle(entry: string, globalName?: string) {
+  const result = await build({
+    entryPoints: [path.join(here, '../src', entry)],
+    bundle: true,
+    format: 'iife',
+    globalName,
+    write: false,
+    target: 'chrome110',
+  });
+  return result.outputFiles[0].text;
+}
+
+before(async () => {
+  [contentBundle, optionsBundle, imagesBundle] = await Promise.all([
+    bundle('content.ts'),
+    bundle('options.ts'),
+    bundle('images.ts', 'YOImages'),
+  ]);
+  browser = await chromium.launch();
+  const page = await newPage();
+  const base64: string = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(2400, 1800);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 2400, 1800);
+    // Handwriting-like strokes over light noise: compressible, but far over the limits as PNG.
+    let seed = 1;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < 1800; y += 3)
+      for (let x = 0; x < 2400; x += 3) {
+        const v = 200 + Math.floor(rand() * 55);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, 3, 3);
+      }
+    ctx.strokeStyle = '#1e3a8a';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 400; i++) {
+      ctx.beginPath();
+      ctx.moveTo(rand() * 2400, rand() * 1800);
+      ctx.bezierCurveTo(rand() * 2400, rand() * 1800, rand() * 2400, rand() * 1800, rand() * 2400, rand() * 1800);
+      ctx.stroke();
+    }
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  });
+  bigPng = Buffer.from(base64, 'base64');
+  await page.close();
+});
+
+after(async () => {
+  await browser?.close();
+});
+
+/**
+ * In-page fake of the chrome.* APIs: chrome.storage (with onChanged) and runtime.sendMessage, which
+ * plays the background worker and the YO Grader server. window.__yo records what the page sent.
+ */
+function fakeChrome(initial: { language: 'fi' | 'en' }) {
+  const w = window as any;
+  const store: Record<string, unknown> = { serverUrl: 'http://localhost:3000', ...initial };
+  const listeners: ((changes: any, area: string) => void)[] = [];
+  w.__yo = { posts: [] as any[], polls: 0, job: { status: 'processing', elapsedSeconds: 3 } as any };
+  w.chrome = {
+    storage: {
+      sync: {
+        async get(defaults: Record<string, unknown>) {
+          return { ...defaults, ...store };
+        },
+        async set(items: Record<string, unknown>) {
+          const changes: Record<string, unknown> = {};
+          for (const [key, newValue] of Object.entries(items)) {
+            changes[key] = { oldValue: store[key], newValue };
+            store[key] = newValue;
+          }
+          for (const listener of listeners) listener(changes, 'sync');
+        },
+      },
+      session: { async get() {}, async set() {} },
+      onChanged: {
+        addListener: (l: any) => listeners.push(l),
+        removeListener: () => {},
+      },
+    },
+    runtime: {
+      async sendMessage(message: any) {
+        if (message.type === 'cache-get') return null;
+        if (message.type === 'cache-set') return true;
+        const { method, path, body } = message.request;
+        if (method === 'POST' && path === '/api/grade-answer') {
+          w.__yo.posts.push(body);
+          return { ok: true, status: 202, json: { jobId: 'job-1' }, serverUrl: 'http://localhost:3000' };
+        }
+        if (path === '/api/grade-answer/status/job-1') {
+          w.__yo.polls++;
+          return { ok: true, status: 200, json: w.__yo.job, serverUrl: 'http://localhost:3000' };
+        }
+        return { ok: false, status: 404, json: {}, serverUrl: 'http://localhost:3000' };
+      },
+    },
+  };
+}
+
+const REVISION = {
+  id: 'r1',
+  taskLabel: 'Task 2.1',
+  totalScore: 7,
+  maxScore: 10,
+  confidence: 'High',
+  confidenceNotes: 'Selkeä vastaus.',
+  tasks: [
+    {
+      taskId: '2.1',
+      score: 7,
+      maxScore: 10,
+      status: 'partial',
+      whatIsCorrect: 'Reaktioyhtälö $2KClO_3 \\to 2KCl + 3O_2$ on oikein.',
+      pointsLostExplanation: 'Lämpö jäi perustelematta.',
+      correctApproach: 'Kirjoita tasapainotettu reaktioyhtälö ja perustele.',
+      criteriaChecklist: [
+        { criterion: 'Reaktioyhtälö', pointsAllocated: 3, pointsEarned: 3, status: 'passed', feedback: 'Oikein.' },
+        { criterion: 'Olomuodot', pointsAllocated: 2, pointsEarned: 1, status: 'partial', feedback: 'Puuttuu (g).' },
+        { criterion: 'Lämmön perustelu', pointsAllocated: 5, pointsEarned: 3, status: 'partial' },
+      ],
+    },
+  ],
+};
+
+async function openChemistry(language: 'fi' | 'en' = 'fi') {
+  const html = readFileSync(path.join(here, 'fixtures', 'chemistry.html'), 'utf8');
+  const shareMatch = html.match(/<!-- captured from (\S+) -->/);
+  const page = await newPage({ viewport: { width: 900, height: 900 } });
+  await page.route('https://valkolakki.com/**', (route: any) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/ktp/authorized/screenshot/'))
+      return route.fulfill({ contentType: 'image/png', body: bigPng });
+    if (url.pathname.startsWith('/math.svg')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg/>' });
+    return route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${html}</body></html>`,
+    });
+  });
+  await page.goto(`https://valkolakki.com${shareMatch ? shareMatch[1] : '/exam'}`);
+  await page.evaluate(fakeChrome, { language });
+  await page.addScriptTag({ content: contentBundle });
+  const panel = page.locator('[data-yo-grader]');
+  await panel.locator('button.grade').waitFor();
+  return { page, panel };
+}
+
+const setLanguage = (page: any, language: 'fi' | 'en') =>
+  page.evaluate((language: string) => (window as any).chrome.storage.sync.set({ language }), language);
+
+test('E1: the panel switches language live when Options saves a new one', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const button = panel.locator('button.grade');
+  assert.equal(await button.textContent(), 'Arvioi YO Graderilla');
+  await setLanguage(page, 'en');
+  assert.equal(await button.textContent(), 'Grade with YO Grader');
+  await setLanguage(page, 'fi');
+  assert.equal(await button.textContent(), 'Arvioi YO Graderilla');
+  await page.close();
+});
+
+test('E2 + E3: Cancel stops polling with a note; the screenshot was shrunk before sending', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const button = panel.locator('button.grade');
+  const cancel = panel.locator('button.cancel');
+  assert.equal(await cancel.isVisible(), false, 'no Cancel while idle');
+
+  await button.click();
+  await cancel.waitFor({ state: 'visible' });
+  assert.equal(await cancel.textContent(), 'Peruuta');
+  assert.equal(await button.isDisabled(), true);
+  // Wait for the answer to be sent (the screenshot is shrunk first) and polled once.
+  await page.waitForFunction(() => (window as any).__yo.polls >= 1, null, { timeout: 15000 });
+
+  // The request body keeps the frozen contract's shape.
+  const body = await page.evaluate(() => (window as any).__yo.posts[0]);
+  assert.deepEqual(Object.keys(body).sort(), [
+    'answerImages',
+    'answerText',
+    'examKey',
+    'examTitle',
+    'hvpText',
+    'hvpVersion',
+    'language',
+    'mathLevel',
+    'maxScore',
+    'questionId',
+    'questionText',
+    'source',
+    'subject',
+  ]);
+  assert.equal(body.language, 'fi');
+  assert.equal(body.answerImages.length, 1);
+  const image = body.answerImages[0];
+  assert.equal(image.mimeType, 'image/webp');
+  const bytes = Buffer.from(image.dataBase64, 'base64');
+  assert.ok(bigPng.length > 2 * 1024 * 1024, `the source PNG is big (${bigPng.length} bytes)`);
+  assert.ok(bytes.length <= 1.5 * 1024 * 1024, `sent image is ${bytes.length} bytes`);
+  const size = await page.evaluate(async (b64: string) => {
+    const blob = await (await fetch(`data:image/webp;base64,${b64}`)).blob();
+    const bitmap = await createImageBitmap(blob);
+    return { width: bitmap.width, height: bitmap.height };
+  }, image.dataBase64);
+  assert.deepEqual(size, { width: 1600, height: 1200 });
+
+  await cancel.click();
+  const status = panel.locator('.status');
+  assert.match(await status.textContent(), /Arviointi peruttu\. Palvelin voi silti/);
+  assert.equal(await cancel.isVisible(), false);
+  assert.equal(await button.isDisabled(), false);
+  // The note follows a language switch too.
+  await setLanguage(page, 'en');
+  assert.match(await status.textContent(), /Grading cancelled\. The server may still finish/);
+
+  // No more polls after Cancel, and a late result doesn't replace the note.
+  const pollsAtCancel = await page.evaluate(() => (window as any).__yo.polls);
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
+  await page.waitForTimeout(3000);
+  assert.equal(await page.evaluate(() => (window as any).__yo.polls), pollsAtCancel);
+  assert.equal(await panel.locator('.score').count(), 0);
+  await page.close();
+});
+
+test('X1 + E1: result sections collapse, criteria open; a language switch keeps what the student opened', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+
+  const sections = () =>
+    panel
+      .locator('details')
+      .evaluateAll((all: HTMLDetailsElement[]) =>
+        all.map((d) => ({ key: d.dataset.section, open: d.open, title: d.querySelector('summary')!.textContent }))
+      );
+  assert.deepEqual(await sections(), [
+    { key: 'criteria', open: true, title: 'Pisteytys HVP:n mukaan' },
+    { key: 'correct', open: false, title: 'Oikein' },
+    { key: 'lost', open: false, title: 'Pistemenetykset' },
+    { key: 'approach', open: false, title: 'Mallivastauksen idea' },
+    { key: 'notes', open: false, title: 'Huomiot' },
+  ]);
+  assert.equal(await panel.locator('ul.criteria li').count(), 3);
+  assert.equal(await panel.locator('details[data-section="correct"] .body').isVisible(), false);
+
+  // Keyboard: focus the "Oikein" summary and open it with Enter; close the criteria with Space.
+  await panel.locator('details[data-section="correct"] summary').focus();
+  await page.keyboard.press('Enter');
+  await panel.locator('details[data-section="criteria"] summary').focus();
+  await page.keyboard.press('Space');
+  assert.equal(await panel.locator('details[data-section="correct"] .body').isVisible(), true);
+  assert.equal(await panel.locator('ul.criteria').isVisible(), false);
+
+  if (SCREENSHOT_DIR) {
+    await page.keyboard.press('Space'); // criteria open again for the screenshot
+    await panel.scrollIntoViewIfNeeded();
+    await page.setViewportSize({ width: 900, height: 1200 });
+    const shot = await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-fi.png') });
+    assert.ok(shot.length > 0);
+    await page.keyboard.press('Space');
+  }
+
+  await setLanguage(page, 'en');
+  assert.deepEqual(await sections(), [
+    { key: 'criteria', open: false, title: 'Scoring by the HVP' },
+    { key: 'correct', open: true, title: 'Correct' },
+    { key: 'lost', open: false, title: 'Points lost' },
+    { key: 'approach', open: false, title: 'Model approach' },
+    { key: 'notes', open: false, title: 'Notes' },
+  ]);
+  assert.equal(await panel.locator('button.grade').textContent(), 'Grade again');
+  assert.match(await panel.locator('.score small').textContent(), /high confidence/);
+  if (SCREENSHOT_DIR) {
+    await panel.locator('details[data-section="criteria"] summary').click();
+    await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-en.png') });
+  }
+  await page.close();
+});
+
+test('E3: a screenshot that already fits is sent unchanged', async () => {
+  const page = await newPage();
+  await page.addScriptTag({ content: imagesBundle });
+  const result = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(800, 600);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#000';
+    ctx.fillText('x = 2', 20, 40);
+    const png = await canvas.convertToBlob({ type: 'image/png' });
+    const out = await (window as any).YOImages.shrinkImage(png);
+    return { same: out.blob === png, mimeType: out.mimeType };
+  });
+  assert.deepEqual(result, { same: true, mimeType: 'image/png' });
+  await page.close();
+});
+
+test('X3: the Options page shows its labels in the saved language and follows the picker', async () => {
+  const html = readFileSync(path.join(here, '../options.html'), 'utf8').replace(
+    '<script src="options.js"></script>',
+    ''
+  );
+  const page = await newPage();
+  await page.setContent(html);
+  await page.evaluate(fakeChrome, { language: 'en' });
+  await page.addScriptTag({ content: optionsBundle });
+  const labels = () =>
+    page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      title: document.title,
+      server: document.querySelector('label[for="serverUrl"]')!.textContent,
+      language: document.querySelector('label[for="language"]')!.textContent,
+      save: document.getElementById('save')!.textContent,
+      test: document.getElementById('test')!.textContent,
+    }));
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  assert.deepEqual(await labels(), {
+    lang: 'en',
+    title: 'YO Grader – options',
+    server: 'YO Grader server address',
+    language: 'Language (feedback and panel)',
+    save: 'Save',
+    test: 'Test connection',
+  });
+  await page.selectOption('#language', 'fi');
+  assert.deepEqual(await labels(), {
+    lang: 'fi',
+    title: 'YO Grader – asetukset',
+    server: 'YO Grader -palvelimen osoite',
+    language: 'Kieli (palaute ja paneeli)',
+    save: 'Tallenna',
+    test: 'Testaa yhteys',
+  });
+  await page.click('#save');
+  assert.match(await page.textContent('#status'), /^Tallennettu\./);
+  await page.close();
+});

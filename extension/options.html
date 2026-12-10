@@ -67,19 +67,22 @@
     </style>
   </head>
   <body>
-    <label for="serverUrl">YO Grader -palvelimen osoite</label>
+    <!-- Labels are Finnish until options.ts applies the saved language (data-i18n keys in options.ts). -->
+    <label for="serverUrl" data-i18n="serverLabel">YO Grader -palvelimen osoite</label>
     <input id="serverUrl" type="url" placeholder="http://localhost:3000" />
-    <p class="hint">Käynnistä palvelin YO Grader -kansiossa: <code>npm run dev</code></p>
+    <p class="hint">
+      <span data-i18n="serverHint">Käynnistä palvelin YO Grader -kansiossa:</span> <code>npm run dev</code>
+    </p>
 
-    <label for="language">Palautteen kieli</label>
+    <label for="language" data-i18n="languageLabel">Kieli (palaute ja paneeli)</label>
     <select id="language">
       <option value="fi">suomi</option>
       <option value="en">English</option>
     </select>
 
     <div class="row">
-      <button id="save" type="button">Tallenna</button>
-      <button id="test" type="button" class="secondary">Testaa yhteys</button>
+      <button id="save" type="button" data-i18n="save">Tallenna</button>
+      <button id="test" type="button" class="secondary" data-i18n="test">Testaa yhteys</button>
     </div>
     <div id="status" role="status" aria-live="polite"></div>
     <script src="options.js"></script>

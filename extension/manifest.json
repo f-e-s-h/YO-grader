@@ -3,6 +3,12 @@
   "name": "YO Grader for Valkolakki",
   "version": "0.1.0",
   "description": "Grades your typed answers in Valkolakki.com exams (math, physics, chemistry) against the HVP, using your own YO Grader server.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage"],
   "host_permissions": ["https://valkolakki.com/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": {
