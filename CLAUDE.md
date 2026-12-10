@@ -51,14 +51,16 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 
 | Command                                 | What it does                                                                         |
 | --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `npm run setup`                         | First-time setup (`tools/setup.mjs`): Node 20+, `.env` from `.env.example`, extension build. |
 | `npm run dev`                           | Starts the server and the app (Vite middleware) at http://localhost:3000.           |
 | `npm run build` / `npm start`           | Builds the app and server into `dist/` / runs that build.                            |
 | `npm run lint`                          | Type-checks everything with the root `tsconfig.json`.                                |
-| `npm test`                              | Unit tests: `**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/`.              |
+| `npm test`                              | Unit tests: `**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/`, `tools/`.     |
 | `npm run test:extension`                | The extension's Playwright suite (needs `npx playwright install chromium` once).     |
 | `npm run build:extension`               | Builds the extension into `extension/dist/`.                                         |
 | `npm run format` / `npm run format:check` | Prettier: format / check.                                                          |
 | `npm run lane:check -- <lane>[,<lane>]` | Fails if the branch changes a path outside the lanes. `--base <ref>` for another base. |
+| `npm run eval`                          | Grading regression set (`prompts/eval/run.ts`) against a running server. Costs API credits. |
 | `npm run verify`                        | format:check, lint, test, build, build:extension, test:extension, in that order.     |
 
 Snapshot tests (`__snapshots__/`) are updated with `UPDATE_SNAPSHOTS=1 npm test`, only on purpose. `data/` is runtime

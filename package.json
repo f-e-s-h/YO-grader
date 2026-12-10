@@ -1,7 +1,7 @@
 {
   "name": "yo-grader",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server/index.ts",
@@ -9,12 +9,14 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist extension/dist",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test \"app/**/*.test.ts\" \"server/**/*.test.ts\" \"shared/**/*.test.ts\" \"prompts/**/*.test.ts\"",
+    "test": "node --import tsx --test \"app/**/*.test.ts\" \"server/**/*.test.ts\" \"shared/**/*.test.ts\" \"prompts/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "test:extension": "node --import tsx --test extension/test/*.test.ts",
     "build:extension": "node extension/build.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lane:check": "node tools/check-lane.mjs",
+    "setup": "node tools/setup.mjs",
+    "eval": "tsx prompts/eval/run.ts",
     "verify": "npm run format:check && npm run lint && npm test && npm run build && npm run build:extension && npm run test:extension"
   },
   "dependencies": {

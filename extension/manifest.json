@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YO Grader for Valkolakki",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grades your typed answers in Valkolakki.com exams (math, physics, chemistry) against the HVP, using your own YO Grader server.",
   "icons": {
     "16": "icons/icon-16.png",
