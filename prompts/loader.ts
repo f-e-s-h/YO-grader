@@ -11,7 +11,8 @@
  * - common-scoring.md    how to score this one answer
  * - output-schema.md     the JSON shape, with {{subject}}
  * - roles/*.md           the subject (and math level) the grader is for
- * - subjects/*.md        each subject's YTL grading rules
+ * - subjects/*.md        each subject's YTL grading rules; math is math-common.md with
+ *                        {{mathStructure}} filled from math-structure-pitka.md or -lyhyt.md
  * - languages/*.md       which language to write the feedback in
  */
 
@@ -50,9 +51,18 @@ function subjectRoleLine(subject: Subject, mathLevel?: MathLevel): string {
   return readPrompt('roles/chemistry.md');
 }
 
-/** The subject's grading rules. Math uses the long-math rules for every level. */
-function subjectRules(subject: Subject): string {
-  if (subject === 'math') return readPrompt('subjects/math-long.md');
+/**
+ * The subject's grading rules. Math is the common principles with the level's exam-structure
+ * block in {{mathStructure}}; math without a level uses pitkä, like its role line.
+ */
+function subjectRules(subject: Subject, mathLevel?: MathLevel): string {
+  if (subject === 'math') {
+    return fill(readPrompt('subjects/math-common.md'), {
+      mathStructure: readPrompt(
+        mathLevel === 'lyhyt' ? 'subjects/math-structure-lyhyt.md' : 'subjects/math-structure-pitka.md'
+      ),
+    });
+  }
   if (subject === 'physics') return readPrompt('subjects/physics.md');
   return readPrompt('subjects/chemistry.md');
 }
@@ -74,7 +84,7 @@ export function getTypedAnswerSystemPrompt(
   return fill(readPrompt('system-template.md'), {
     roleLine: subjectRoleLine(subject, mathLevel),
     commonInput: readPrompt('common-input.md'),
-    subjectRules: subjectRules(subject),
+    subjectRules: subjectRules(subject, mathLevel),
     commonScoring: readPrompt('common-scoring.md'),
     languageLine: readPrompt(language === 'fi' ? 'languages/fi.md' : 'languages/en.md'),
     skillKeys: skillKeyList(subject),

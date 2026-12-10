@@ -10,7 +10,7 @@ The text the grading model receives, one file per block, assembled by `loader.ts
 | ------------------- | ------------------------------------------------------------------------- |
 | `{{roleLine}}`      | `roles/math-pitka.md`, `roles/math-lyhyt.md`, `roles/physics.md`, `roles/chemistry.md` (math without a level uses pitkä) |
 | `{{commonInput}}`   | `common-input.md`                                                         |
-| `{{subjectRules}}`  | `subjects/math-long.md` (every math level today), `subjects/physics.md`, `subjects/chemistry.md` |
+| `{{subjectRules}}`  | math: `subjects/math-common.md` with `{{mathStructure}}` from `subjects/math-structure-pitka.md` or `subjects/math-structure-lyhyt.md` (no level: pitkä); `subjects/physics.md`, `subjects/chemistry.md` |
 | `{{commonScoring}}` | `common-scoring.md`                                                       |
 | `{{languageLine}}`  | `languages/fi.md` or `languages/en.md`                                    |
 | `{{skillKeys}}`     | the subject's skill keys from `@domain/skills`, quoted                    |
@@ -26,4 +26,11 @@ placeholder throws.
 ## Tests
 
 `npm test` runs `prompts.test.ts`, which compares the full prompts with `__snapshots__/*.txt`. After an intended
-change, run `UPDATE_SNAPSHOTS=1 npm test` and review the snapshot diff: it is exactly what the model will see.
+change, run `UPDATE_SNAPSHOTS=1 npm test` and review the snapshot diff: it is exactly what the model will see. It
+also checks that the lyhyt prompt has no long-math exam structure (PT1) and that no prompt asks for a text score
+format, code execution or web sources (PT2).
+
+## Eval set
+
+`eval/` holds graded example answers and `eval/run.ts`, which grades them through a running server and reports the
+mean absolute error per subject. See `eval/README.md`. Each run costs API credits.

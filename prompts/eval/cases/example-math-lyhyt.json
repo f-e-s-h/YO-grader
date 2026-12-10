@@ -1,0 +1,12 @@
+{
+  "subject": "math",
+  "mathLevel": "lyhyt",
+  "questionId": "1",
+  "questionText": "Ratkaise yhtälöt.\na) $3x - 7 = 2x + 5$\nb) $x^2 - 4x = 0$",
+  "answerText": "a) $3x - 7 = 2x + 5$, joten $3x - 2x = 5 + 7$ eli $x = 12$.\nb) $x^2 - 4x = 0$. Jaetaan puolittain $x$:llä: $x - 4 = 0$, joten $x = 4$.",
+  "hvpText": "a) Muuttujatermit ja vakiot eri puolille (2 p.), $x = 12$ (2 p.)\nb) Tekijöihin jako $x(x - 4) = 0$ (4 p.), ratkaisut $x = 0$ tai $x = 4$ (4 p.). Jos yhtälö on jaettu $x$:llä ja ratkaisu $x = 0$ puuttuu, enintään 2 p. b-kohdasta.",
+  "hvpVersion": "Lopulliset",
+  "maxScore": 12,
+  "trueScore": 6,
+  "source": "Made-up example for the eval format. Not a real exam task, HVP or student answer; the score was set by hand to illustrate the format."
+}
