@@ -27,8 +27,8 @@ import { scoreToneClass } from '../utils/scoreTone';
 import { useI18n } from '../i18n/I18nProvider';
 import { gradeDisplayTitle, gradeSubject } from '../lib/grades';
 import { routeHash } from '../router';
-// TODO(after Round 2): import errorClassLabel and attemptHistory from @domain (T4, T2).
-import { attemptHistory, errorClassLabel } from '../lib/pending-domain';
+import { attemptHistory } from '@domain/attempts';
+import { errorClassLabel } from '@domain/errorClasses';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;

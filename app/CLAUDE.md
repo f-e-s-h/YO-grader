@@ -12,7 +12,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   feedback is never translated.
 - `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
 - `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
-  `chartGeometry.ts`, `backup.ts`, `health.ts`, and the Round 2 stand-ins in `pending-domain.ts`).
+  `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`). Progress and trends come from `@domain/progress`, the
+  attempt history from `@domain/attempts` and error-type labels from `@domain/errorClasses`.
 - `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
 - `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
