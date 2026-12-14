@@ -25,8 +25,9 @@ repo root (as `npm run dev` and `npm start` do). Each file's final newline is no
 placeholder throws.
 
 `error-classes.md` only describes the error classes (T4): one `<class>: <description>` line per value. The values
-and their order come from the contract's `ERROR_CLASSES`. The loader throws if the file misses a class, describes one
-twice or describes one that is not in the contract, so a new class in the contract needs a line here.
+and their order come from the contract's `ERROR_CLASSES`. The loader throws if the file describes a class twice or one
+that is not in the contract. A contract class with no line is still listed to the model, without a description, so
+grading keeps working; the test `error-classes.md describes every value of ERROR_CLASSES` fails until it gets one.
 
 ## Tests
 

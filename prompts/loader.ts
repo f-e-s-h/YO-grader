@@ -76,9 +76,10 @@ function skillKeyList(subject: Subject): string {
 }
 
 /**
- * T4: what each ErrorClass means, from error-classes.md. The file must describe every value of the contract's
- * ERROR_CLASSES once and nothing else, so a new class in the contract fails here instead of reaching the model
- * without a description.
+ * T4: what each ErrorClass means, from error-classes.md. A line for a class that is not in the contract, or a
+ * second line for one class, is an error in this lane's file and throws. A contract class with no line is still
+ * listed, without a description (see errorClassList), so a new class in the contract never stops grading; the
+ * prompts test flags it.
  */
 function errorClassDescriptions(): Map<string, string> {
   const descriptions = new Map<string, string>();
@@ -92,15 +93,25 @@ function errorClassDescriptions(): Map<string, string> {
     if (descriptions.has(name)) throw new Error(`error-classes.md describes "${name}" twice.`);
     descriptions.set(name, description);
   }
-  const missing = ERROR_CLASSES.filter((name) => !descriptions.has(name));
-  if (missing.length > 0) throw new Error(`error-classes.md has no description for ${missing.join(', ')}.`);
   return descriptions;
 }
 
-/** The errorClassification values with their descriptions, one "- value: description" line each, in contract order. */
+/**
+ * The errorClassification values, one "- value: description" line each (just "- value" for a class that
+ * error-classes.md doesn't describe yet), in contract order.
+ */
 function errorClassList(): string {
   const descriptions = errorClassDescriptions();
-  return ERROR_CLASSES.map((name) => `- ${name}: ${descriptions.get(name)}`).join('\n');
+  return ERROR_CLASSES.map((name) => {
+    const description = descriptions.get(name);
+    return description ? `- ${name}: ${description}` : `- ${name}`;
+  }).join('\n');
+}
+
+/** T4: the ERROR_CLASSES values that error-classes.md doesn't describe; the prompts test expects none. */
+export function undescribedErrorClasses(): string[] {
+  const descriptions = errorClassDescriptions();
+  return ERROR_CLASSES.filter((name) => !descriptions.has(name));
 }
 
 /**

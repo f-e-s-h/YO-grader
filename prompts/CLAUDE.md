@@ -9,7 +9,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `system-template.md`: the system prompt with `{{placeholders}}`.
 - `common-input.md`, `common-scoring.md`, `output-schema.md`: text shared by every subject.
 - `error-classes.md`: what each `errorClassification` value means (T4). The values come from `ERROR_CLASSES` in
-  `@contract/types`; the loader fills them in and fails if the file and the contract disagree.
+  `@contract/types`; the loader fills them in. A new contract class without a line here is listed bare and fails
+  a test, so add its line.
 - `subjects/math-common.md` (with `{{mathStructure}}`), `subjects/math-structure-pitka.md`,
   `subjects/math-structure-lyhyt.md`, `subjects/physics.md`, `subjects/chemistry.md`: each subject's YTL grading
   rules. Exam-structure blocks say "normally" and defer to the request's maximum score; don't write an exam

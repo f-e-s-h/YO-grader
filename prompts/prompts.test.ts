@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ERROR_CLASSES } from '@contract/types';
 import { matchSnapshot } from '../tools/snapshot';
-import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt } from './loader';
+import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt, undescribedErrorClasses } from './loader';
 
 const snapshots = path.join(path.dirname(fileURLToPath(import.meta.url)), '__snapshots__');
 
@@ -107,11 +107,16 @@ for (const { subject, mathLevel } of cases) {
     assert.ok(schema, 'output schema has no errorClassification line');
     assert.deepEqual(schema[1].split(' | '), [...ERROR_CLASSES]);
 
-    const described = [...prompt.matchAll(/^- (\w+): \S/gm)]
+    const output = prompt.slice(prompt.lastIndexOf('\nOUTPUT\n'));
+    const listed = [...output.matchAll(/^- (\w+)(?:: \S|$)/gm)]
       .map((m) => m[1])
       .filter((name) => (ERROR_CLASSES as readonly string[]).includes(name));
-    assert.deepEqual(described, [...ERROR_CLASSES], 'OUTPUT section describes each error class once, in order');
+    assert.deepEqual(listed, [...ERROR_CLASSES], 'OUTPUT section lists each error class once, in order');
 
     assert.ok(prompt.includes('Use None only when the score equals the maximum score'));
   });
 }
+
+test('error-classes.md describes every value of ERROR_CLASSES', () => {
+  assert.deepEqual(undescribedErrorClasses(), [], 'add a "<class>: <description>" line to prompts/error-classes.md');
+});
