@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ERROR_CLASSES } from '@contract/types';
 import { matchSnapshot } from '../tools/snapshot';
 import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt } from './loader';
 
@@ -96,3 +97,21 @@ test("physics: the request's maximum score wins over the 15 / 20 point structure
   assert.ok(prompt.includes('normally worth 20 points'));
   assert.ok(prompt.includes('the request wins'));
 });
+
+// T4: the errorClassification values come from the contract's ERROR_CLASSES, in its order, nothing else.
+for (const { subject, mathLevel } of cases) {
+  test(`${subject}${mathLevel ? ` ${mathLevel}` : ''}: errorClassification lists exactly ERROR_CLASSES`, () => {
+    const prompt = getTypedAnswerSystemPrompt(subject, mathLevel);
+
+    const schema = /"errorClassification": "<([^>]*)>"/.exec(prompt);
+    assert.ok(schema, 'output schema has no errorClassification line');
+    assert.deepEqual(schema[1].split(' | '), [...ERROR_CLASSES]);
+
+    const described = [...prompt.matchAll(/^- (\w+): \S/gm)]
+      .map((m) => m[1])
+      .filter((name) => (ERROR_CLASSES as readonly string[]).includes(name));
+    assert.deepEqual(described, [...ERROR_CLASSES], 'OUTPUT section describes each error class once, in order');
+
+    assert.ok(prompt.includes('Use None only when the score equals the maximum score'));
+  });
+}

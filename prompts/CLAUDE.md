@@ -8,6 +8,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 
 - `system-template.md`: the system prompt with `{{placeholders}}`.
 - `common-input.md`, `common-scoring.md`, `output-schema.md`: text shared by every subject.
+- `error-classes.md`: what each `errorClassification` value means (T4). The values come from `ERROR_CLASSES` in
+  `@contract/types`; the loader fills them in and fails if the file and the contract disagree.
 - `subjects/math-common.md` (with `{{mathStructure}}`), `subjects/math-structure-pitka.md`,
   `subjects/math-structure-lyhyt.md`, `subjects/physics.md`, `subjects/chemistry.md`: each subject's YTL grading
   rules. Exam-structure blocks say "normally" and defer to the request's maximum score; don't write an exam
@@ -27,6 +29,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - Each `.md` file ends with one newline, which the loader strips. Placeholders are `{{name}}`, filled in one pass.
   `.md` files are not formatted by Prettier, so whitespace in them is kept exactly.
 - Keep the exported functions' signatures; the server calls them.
-- The skill keys in the prompt come from `@domain/skills`; don't hard-code them.
+- The skill keys in the prompt come from `@domain/skills`; don't hard-code them. The error classes come from
+  `ERROR_CLASSES` in `@contract/types`; don't hard-code them either. The subject files' longer error lists are
+  descriptive guidance for `pointsLostExplanation` only.
 
 **Must not touch:** `server/` (it only calls the loader), `shared/`, `app/`, `extension/`, root files.

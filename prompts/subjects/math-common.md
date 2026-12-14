@@ -118,6 +118,8 @@ Identify errors using categories such as:
 
 Do not classify every downstream consequence as a separate conceptual error.
 
+Use these categories to describe errors in pointsLostExplanation. For the errorClassification field, use only the values listed in the OUTPUT section.
+
 ==================================================
 NOTATION AND PRESENTATION
 ==================================================
