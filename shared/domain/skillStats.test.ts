@@ -73,7 +73,7 @@ test('SKILL_THRESHOLDS and classifySkill are the one rule for statusType (S3)', 
   assert.equal(isSkillMastered(95, 2), false);
 
   const day = (n: number) => `2026-09-${String(n).padStart(2, '0')}T12:00:00.000Z`;
-  const tag: TaskSkill[] = [{ skill: 'vectors', performance: 'adequate' }];
+  const tag: TaskSkill[] = [{ skill: 'vectors' } as TaskSkill];
   const two = [grade('a', day(1), 6, tag), grade('b', day(2), 6, tag)];
   assert.equal(row(computeSkillStatistics(two, 'math'), 'vectors').statusType, 'insufficient_evidence');
   const three = [...two, grade('c', day(3), 6, tag)];
@@ -192,5 +192,58 @@ test('skips unattempted tasks and keys stats by subject', () => {
       ['physics', 1, 50],
       ['chemistry', 1, 100],
     ]
+  );
+});
+
+test('each task counts once, with its latest grade only (T2)', () => {
+  const tag: TaskSkill[] = [{ skill: 'vectors' } as TaskSkill];
+  const valkolakki = (id: string, createdAt: string, score: number): RevisionGradingResult => ({
+    ...grade(id, createdAt, score, tag, { taskId: '3' }),
+    source: 'valkolakki',
+    examKey: 'valkolakki:matematiikka-pitka/kevat-2025',
+  });
+
+  // A regrade on the server: the replaced grades are only `attempts`, never tasks.
+  const regraded: RevisionGradingResult = {
+    ...valkolakki('new', '2026-09-03T00:00:00.000Z', 12),
+    attempts: [
+      { createdAt: '2026-09-01T00:00:00.000Z', totalScore: 0, maxScore: 12 },
+      { createdAt: '2026-09-02T00:00:00.000Z', totalScore: 6, maxScore: 12 },
+    ],
+  };
+  let vectors = row(computeSkillStatistics([regraded], 'math'), 'vectors');
+  assert.equal(vectors.observations, 1);
+  assert.equal(vectors.averagePerformance, 100);
+
+  // Two saved grades of the same task (e.g. two merged backups): only the newest counts, in any order.
+  const old = valkolakki('old', '2026-09-01T00:00:00.000Z', 0);
+  for (const list of [
+    [old, regraded],
+    [regraded, old],
+  ]) {
+    vectors = row(computeSkillStatistics(list, 'math'), 'vectors');
+    assert.equal(vectors.observations, 1);
+    assert.equal(vectors.averagePerformance, 100);
+    assert.deepEqual(
+      vectors.recentEvidences.map((e) => e.id),
+      ['new_task_3']
+    );
+  }
+
+  // Different tasks, or the same task id in another exam, still count separately.
+  const otherExam = { ...old, id: 'other', examKey: 'valkolakki:matematiikka-pitka/syksy-2024' };
+  const otherTask = valkolakki('t4', '2026-09-01T00:00:00.000Z', 6);
+  otherTask.tasks = [{ ...otherTask.tasks[0], taskId: '4' }];
+  assert.equal(row(computeSkillStatistics([regraded, otherExam, otherTask], 'math'), 'vectors').observations, 3);
+  // Grades that aren't from Valkolakki are never merged.
+  assert.equal(
+    row(
+      computeSkillStatistics(
+        [grade('a', '2026-09-01T00:00:00.000Z', 6, tag), grade('b', '2026-09-02T00:00:00.000Z', 6, tag)],
+        'math'
+      ),
+      'vectors'
+    ).observations,
+    2
   );
 });

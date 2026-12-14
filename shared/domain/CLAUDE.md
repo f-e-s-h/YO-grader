@@ -13,6 +13,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   patterns. `skills/wordPatterns.ts`: `wordStart()`, the word-start prefix matcher for inference patterns.
 - `skillStats.ts`: `computeSkillStatistics`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, the per-skill
   score and recency weight. `grades.ts`: `groupByExam`, `formatPoints`, `gradeTitle`, labels.
+- `attempts.ts`: `attemptHistory`, `attemptSummary`, `latestGradePerTask` (T2; Skills and progress count each task
+  once). `progress.ts`: `progressSeries`, `subjectProgress`, `computeSkillTrends`, `TREND_RULE` (T7).
+  `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4).
 - `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.
@@ -28,6 +31,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   a negative test when a stem is short or common.
 - `canonicalizeSkill(raw, subject)` must only return keys of `SKILLS_BY_SUBJECT[subject]` (or null); a test checks it.
 - The skills snapshot changes only on purpose (`UPDATE_SNAPSHOTS=1 npm test`); list every changed row in the PR.
+- Pure means no clock too: functions that need "now" take it as an optional argument and default to the newest
+  grade (`computeSkillTrends`, `recencyWeight`).
 - Tests: `shared/domain/**/*.test.ts`, one file per module, run by `npm test`. Use `__fixtures__/`, never `data/`.
 
 **Must not touch:** `shared/contract/`, `app/`, `server/`, `prompts/`, `extension/`, root files.
