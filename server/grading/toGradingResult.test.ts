@@ -121,3 +121,36 @@ test('the task keeps the exam task id, defaults its text and canonicalizes skill
   assert.ok(result.tasks[0].skills.length >= 1);
   assert.equal(result.rawReport, 'raw');
 });
+
+test('T1: the answer, task text, HVP and image count are kept; image data never is', () => {
+  const image = { mimeType: 'image/png', dataBase64: 'SECRET_IMAGE_BYTES' };
+  const result = toGradingResult(
+    { score: 6 },
+    { ...params, hvpVersion: 'Lopulliset', answerImages: [image, image] },
+    'raw'
+  );
+  assert.deepEqual(result.submission, {
+    answerText: "f'(x) = 2x",
+    questionText: 'Derivoi f(x) = x^2.',
+    hvpText: 'Derivaatta oikein 6 p.',
+    hvpVersion: 'Lopulliset',
+    imageCount: 2,
+  });
+  assert.ok(!JSON.stringify(result).includes('SECRET_IMAGE_BYTES'));
+  assert.equal(toGradingResult({ score: 6 }, params, 'raw').submission!.imageCount, 0);
+});
+
+test('T3: grader is set when given and left out when not', () => {
+  const grader = { provider: 'Gemini' as const, model: 'gemini-2.5-flash', durationMs: 1234 };
+  assert.deepEqual(toGradingResult({ score: 6 }, params, 'raw', grader).grader, grader);
+  assert.equal('grader' in toGradingResult({ score: 6 }, params, 'raw'), false);
+});
+
+test('T4: the error type is normalized; a missing one is None at full points, else other', () => {
+  const errorOf = (t: object) => toGradingResult(t, params, 'raw').tasks[0].errorClassification;
+  assert.equal(errorOf({ score: 3, errorClassification: 'Calculation error' }), 'calculation_error');
+  assert.equal(errorOf({ score: 3, errorClassification: 'sign_mistake' }), 'other');
+  assert.equal(errorOf({ score: 6, errorClassification: 'None' }), 'None');
+  assert.equal(errorOf({ score: 6 }), 'None');
+  assert.equal(errorOf({ score: 3 }), 'other');
+});

@@ -139,3 +139,29 @@ test("when every model fails, the first provider's error is thrown", async () =>
 test('no attempts means no API key', async () => {
   await assert.rejects(gradeTypedAnswer(params, { attempts: [] }), /No AI API key is configured/);
 });
+
+test('T3: grader names the model that succeeded and times its successful call only', async () => {
+  const failing = attempt('DeepSeek', 'deepseek-v4-pro', async () => {
+    throw new ProviderHttpError('DeepSeek', 400, 'bad request');
+  });
+  let n = 0;
+  const backup = attempt('Gemini', 'gemini-3.7-flash', async () => {
+    // The first try waits 120 ms and fails with a 503; the retried, successful call takes ~30 ms.
+    await new Promise((r) => setTimeout(r, ++n === 1 ? 120 : 30));
+    if (n === 1) throw new ProviderHttpError('Gemini', 503, 'busy', 1);
+    return GRADE;
+  });
+  const result = await gradeTypedAnswer(params, { attempts: [failing.attempt, backup.attempt] });
+  assert.equal(result.grader?.provider, 'Gemini');
+  assert.equal(result.grader?.model, 'gemini-3.7-flash');
+  assert.ok(result.grader!.durationMs >= 25, `durationMs ${result.grader!.durationMs}`);
+  assert.ok(result.grader!.durationMs < 120, `durationMs ${result.grader!.durationMs} includes the failed try`);
+});
+
+test('T1: a graded answer carries its submission', async () => {
+  const only = attempt('DeepSeek', 'deepseek-v4-pro', async () => GRADE);
+  const result = await gradeTypedAnswer(params, { attempts: [only.attempt] });
+  assert.equal(result.submission?.answerText, 'x = 2');
+  assert.equal(result.submission?.hvpText, 'x = 2, 6 p.');
+  assert.equal(result.submission?.imageCount, 0);
+});

@@ -33,3 +33,14 @@ export function originCheck(port: number, extensionId?: string): RequestHandler 
     res.status(403).json({ success: false, error: 'Requests from other websites are not allowed.' });
   };
 }
+
+/**
+ * L6: the startup log line about which browser extension may connect. With `extensionId` (EXTENSION_ID in .env)
+ * it says that only that extension may; without it, that any extension may and how to pin one.
+ */
+export function describeExtensionAccess(extensionId?: string): string {
+  const id = extensionId?.trim();
+  return id
+    ? `Only the browser extension ${id} may connect (EXTENSION_ID); other extensions get a 403.`
+    : 'Any browser extension may connect. Set EXTENSION_ID in .env to allow only YO Grader for Valkolakki.';
+}

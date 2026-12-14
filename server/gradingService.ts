@@ -18,6 +18,7 @@ export { callWithRetry } from './grading/retry';
 export { robustJsonParse } from './grading/modelJson';
 export { toGradingResult } from './grading/toGradingResult';
 export { describeGradingSetup } from './grading/attempts';
+export { normalizeErrorClass } from './grading/errorClass';
 
 /**
  * One deadline for the whole cascade, retries and waits included. It stays under the extension's
@@ -73,22 +74,28 @@ export async function gradeTypedAnswer(
   for (const { provider, model, call } of attempts) {
     if (Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs);
     let signal: AbortSignal | undefined;
+    let callStartedAt = Date.now();
     try {
       console.log(`[gradeTypedAnswer] ${params.subject} ${params.questionId}: grading with ${model}...`);
       const responseText = await callWithRetry(
-        () => call(request, (signal = AbortSignal.timeout(Math.max(1, deadline - Date.now())))),
+        () => {
+          callStartedAt = Date.now();
+          return call(request, (signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()))));
+        },
         options.retries ?? 2,
         options.retryBaseDelayMs ?? 2500,
         `gradeTypedAnswer (${model})`,
         { deadline }
       );
+      // T3: the successful call alone, without earlier tries' retry waits.
+      const durationMs = Date.now() - callStartedAt;
       if (!responseText) throw new Error(`Model ${model} returned an empty response.`);
 
       const parsed = robustJsonParse<any>(responseText);
       if (!parsed || typeof parsed !== 'object') {
         throw new Error(`Model ${model} output was not valid structured JSON.`);
       }
-      return toGradingResult(parsed, params, responseText);
+      return toGradingResult(parsed, params, responseText, { provider, model, durationMs });
     } catch (err: any) {
       if (signal?.aborted || Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs, { cause: err });
       lastErrorByProvider.set(provider, err);
