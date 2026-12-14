@@ -111,3 +111,113 @@ test('deleteRevision answers false for an unknown id and leaves the file alone',
   assert.equal(await store.deleteRevision('nope'), false);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
+
+function valkolakki(id: string, createdAt: string, totalScore: number, taskId = '1'): RevisionGradingResult {
+  const r = revision(id, createdAt);
+  return {
+    ...r,
+    source: 'valkolakki',
+    examKey: 'valkolakki:math/2025',
+    totalScore,
+    tasks: [{ ...r.tasks[0], taskId }],
+  };
+}
+
+const day = (n: number) => new Date(Date.UTC(2026, 0, n)).toISOString();
+
+test('T2: a regrade replaces the earlier grade and carries its score into attempts, oldest first', async () => {
+  const store = createRevisionStore(tempFile());
+  await store.saveRevision(valkolakki('rev_1', day(1), 4));
+  await store.saveRevision(valkolakki('rev_2', day(2), 7));
+  const saved = await store.saveRevision(valkolakki('rev_3', day(3), 9));
+
+  const all = await store.getRevisions();
+  assert.deepEqual(
+    all.map((r) => r.id),
+    ['rev_3']
+  );
+  const expected = [
+    { createdAt: day(1), totalScore: 4, maxScore: 6 },
+    { createdAt: day(2), totalScore: 7, maxScore: 6 },
+  ];
+  assert.deepEqual(all[0].attempts, expected);
+  assert.deepEqual(saved.attempts, expected, 'saveRevision returns the grade as saved');
+});
+
+test('T2: other tasks, other exams and non-Valkolakki grades get no attempts', async () => {
+  const store = createRevisionStore(tempFile());
+  await store.saveRevision(valkolakki('rev_1', day(1), 4, '1'));
+  const otherTask = await store.saveRevision(valkolakki('rev_2', day(2), 5, '2'));
+  const otherExam = await store.saveRevision({ ...valkolakki('rev_3', day(3), 5), examKey: 'valkolakki:math/2024' });
+  const upload = await store.saveRevision(revision('rev_4', day(4)));
+  for (const r of [otherTask, otherExam, upload]) assert.equal(r.attempts, undefined);
+  assert.equal((await store.getRevisions()).length, 4);
+});
+
+test('T2: saving the same id again does not count it as an attempt', async () => {
+  const store = createRevisionStore(tempFile());
+  await store.saveRevision(valkolakki('rev_1', day(1), 4));
+  const again = await store.saveRevision(valkolakki('rev_1', day(1), 5));
+  assert.equal(again.attempts, undefined);
+});
+
+test('T2: at most 20 attempts are kept, the newest ones', async () => {
+  const store = createRevisionStore(tempFile());
+  for (let i = 1; i <= 25; i++) await store.saveRevision(valkolakki(`rev_${i}`, day(i), i % 7));
+  const [latest] = await store.getRevisions();
+  assert.equal(latest.id, 'rev_25');
+  assert.equal(latest.attempts!.length, 20);
+  assert.equal(latest.attempts![0].createdAt, day(5));
+  assert.equal(latest.attempts![19].createdAt, day(24));
+});
+
+test('T4: old grades read with their error type normalized; a missing one stays missing', async () => {
+  const file = tempFile();
+  const r = revision('rev_old');
+  const tasks = [
+    { ...r.tasks[0], taskId: '1', errorClassification: 'Sign mistake' },
+    { ...r.tasks[0], taskId: '2', errorClassification: 'calculation error' },
+    { ...r.tasks[0], taskId: '3', errorClassification: 'None' },
+    { ...r.tasks[0], taskId: '4' },
+  ];
+  fs.writeFileSync(file, JSON.stringify([{ ...r, tasks }]));
+  const [read] = await createRevisionStore(file).getRevisions();
+  assert.deepEqual(
+    read.tasks.map((t) => t.errorClassification),
+    ['other', 'calculation_error', 'None', undefined]
+  );
+  assert.equal('errorClassification' in read.tasks[3], false);
+});
+
+test('T9: import adds new ids, replaces older ones, keeps newer or equal ones', async () => {
+  const file = tempFile();
+  const store = createRevisionStore(file);
+  await store.saveRevision(revision('rev_a', day(5)));
+  await store.saveRevision(revision('rev_b', day(5)));
+  await store.saveRevision(revision('rev_c', day(5)));
+
+  const counts = await store.importRevisions([
+    { ...revision('rev_a', day(6)), totalScore: 6 }, // newer: replaced
+    { ...revision('rev_b', day(4)), totalScore: 0 }, // older: kept
+    { ...revision('rev_c', day(5)), totalScore: 0 }, // same time: kept
+    revision('rev_d', day(1)), // new: added
+  ]);
+  assert.deepEqual(counts, { added: 1, replaced: 1, kept: 2 });
+
+  const byId = Object.fromEntries((await store.getRevisions()).map((r) => [r.id, r]));
+  assert.deepEqual(Object.keys(byId).sort(), ['rev_a', 'rev_b', 'rev_c', 'rev_d']);
+  assert.equal(byId.rev_a.totalScore, 6);
+  assert.equal(byId.rev_b.totalScore, 3);
+  assert.equal(byId.rev_c.totalScore, 3);
+});
+
+test('T9: an import that changes nothing does not write', async () => {
+  const file = tempFile();
+  const store = createRevisionStore(file);
+  await store.saveRevision(revision('rev_a', day(5)));
+  const before = fs.statSync(file).mtimeMs;
+  const bak = fs.existsSync(`${file}.bak`);
+  assert.deepEqual(await store.importRevisions([revision('rev_a', day(1))]), { added: 0, replaced: 0, kept: 1 });
+  assert.equal(fs.statSync(file).mtimeMs, before);
+  assert.equal(fs.existsSync(`${file}.bak`), bak);
+});

@@ -1,6 +1,7 @@
-import type { TaskSkill, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
+import type { TaskSkill, RevisionGradingResult, RevisionCriterionItem, GraderInfo } from '@contract/types';
 import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 import type { GradeTypedAnswerParams } from './types';
+import { normalizeErrorClass } from './errorClass';
 
 const SKILL_PERFORMANCES: readonly TaskSkill['performance'][] = ['strong', 'adequate', 'weak'];
 const CRITERION_STATUSES: readonly RevisionCriterionItem['status'][] = ['passed', 'missed', 'partial'];
@@ -53,12 +54,15 @@ function scoreMismatchNote(language: GradeTypedAnswerParams['language'], criteri
  * exam's task number, numbers are coerced, each criterion is clamped to its allocated points and
  * the score to the known maximum. When the criteria don't add up to the score, the sum wins, the
  * confidence drops to at most Medium and a note says why. Skills are canonicalized (or inferred
- * from the feedback when the model tagged none) and missing text gets a default.
+ * from the feedback when the model tagged none) and missing text gets a default. The error type is one of
+ * `ERROR_CLASSES` (T4). The graded answer, task text and HVP are kept as `submission` (T1; images only counted),
+ * and `grader` says which model graded (T3) when the caller knows.
  */
 export function toGradingResult(
   parsed: any,
   params: GradeTypedAnswerParams,
-  responseText: string
+  responseText: string,
+  grader?: GraderInfo
 ): RevisionGradingResult {
   const t = (Array.isArray(parsed?.tasks) ? parsed.tasks[0] : parsed) || {};
   const maxScore = params.maxScore || (toNumber(t.maxScore) ?? 0) || 12;
@@ -117,7 +121,11 @@ export function toGradingResult(
           t.pointsLostExplanation ||
             (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.')
         ),
-        errorClassification: t.errorClassification || (fullPoints ? 'None' : 'reasoning_error'),
+        errorClassification: t.errorClassification
+          ? normalizeErrorClass(t.errorClassification)
+          : fullPoints
+            ? 'None'
+            : 'other',
         correctApproach: String(t.correctApproach || ''),
         alternativePaths: t.alternativePaths ? String(t.alternativePaths) : undefined,
       },
@@ -125,5 +133,13 @@ export function toGradingResult(
     rawReport: responseText,
     confidence,
     confidenceNotes,
+    submission: {
+      answerText: params.answerText,
+      questionText: params.questionText,
+      hvpText: params.hvpText,
+      hvpVersion: params.hvpVersion,
+      imageCount: params.answerImages?.length ?? 0,
+    },
+    ...(grader ? { grader } : {}),
   };
 }

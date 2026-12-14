@@ -7,6 +7,8 @@ import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createApp, type AppOptions } from './app';
 import { createRevisionStore } from './storage';
+import { describeExtensionAccess } from './security';
+import type { RevisionGradingResult } from '@contract/types';
 
 const servers: http.Server[] = [];
 after(() => servers.forEach((s) => s.close()));
@@ -31,7 +33,7 @@ async function start(options: AppOptions = {}) {
     urlPath: string,
     { headers = {}, body }: { headers?: Record<string, string>; body?: string } = {}
   ) =>
-    new Promise<{ status: number; json: any }>((resolve, reject) => {
+    new Promise<{ status: number; json: any; raw: string; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
       const req = http.request(
         {
           host: '127.0.0.1',
@@ -50,7 +52,7 @@ async function start(options: AppOptions = {}) {
             } catch {
               json = data;
             }
-            resolve({ status: res.statusCode!, json });
+            resolve({ status: res.statusCode!, json, raw: data, headers: res.headers });
           });
         }
       );
@@ -60,12 +62,21 @@ async function start(options: AppOptions = {}) {
     });
 }
 
-test('health answers with the same shape', async () => {
-  const request = await start();
+test('T10: health returns HealthResponse, providers from which keys exist, never their values', async () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'));
+  const request = await start({ env: { DEEPSEEK_API_KEY: 'sk-secret-value', GEMINI_API_KEY: '' } });
   const res = await request('GET', '/api/health');
   assert.equal(res.status, 200);
   assert.equal(res.json.status, 'ok');
+  assert.equal(res.json.version, pkg.version);
+  assert.deepEqual(res.json.providers, { deepseek: true, gemini: false });
   assert.ok(res.json.timestamp);
+  assert.ok(!res.raw.includes('sk-secret-value'));
+
+  const none = await (await start({ env: {} }))('GET', '/api/health');
+  assert.deepEqual(none.json.providers, { deepseek: false, gemini: false });
+  const both = await (await start({ env: { DEEPSEEK_API_KEY: 'a', GEMINI_API_KEY: 'b' } }))('GET', '/api/health');
+  assert.deepEqual(both.json.providers, { deepseek: true, gemini: true });
 });
 
 test('L1: GET /api/revisions on a corrupt file is a 500 that says the file is unreadable', async () => {
@@ -160,4 +171,132 @@ test('unknown API routes and malformed JSON get JSON errors', async () => {
   const malformed = await request('POST', '/api/grade-answer', { body: '{not json' });
   assert.equal(malformed.status, 400);
   assert.equal(malformed.json.success, false);
+});
+
+function grade(id: string, createdAt: string, extra: Partial<RevisionGradingResult> = {}): RevisionGradingResult {
+  return {
+    id,
+    createdAt,
+    subject: 'math',
+    source: 'valkolakki',
+    examKey: 'valkolakki:math/2025',
+    totalScore: 3,
+    maxScore: 6,
+    confidence: 'High',
+    tasks: [
+      {
+        taskId: '4',
+        score: 3,
+        maxScore: 6,
+        status: 'completed',
+        skills: [{ skill: 'derivatives', performance: 'adequate' }],
+        whatIsCorrect: '',
+        correctApproach: '',
+      },
+    ],
+    ...extra,
+  };
+}
+
+test('T5: by-task returns the newest matching grade, 404 when none, 400 without the query', async () => {
+  const { store } = tempStore();
+  await store.saveRevision(grade('rev_upload', '2026-01-03T00:00:00.000Z', { source: 'upload' }));
+  await store.saveRevision(grade('rev_old', '2026-01-01T00:00:00.000Z'));
+  await store.saveRevision(grade('rev_new', '2026-01-02T00:00:00.000Z'));
+  await store.saveRevision(grade('rev_other', '2026-01-04T00:00:00.000Z', { examKey: 'valkolakki:math/2024' }));
+  const request = await start({ store });
+
+  const q = (examKey: string, questionId: string) =>
+    `/api/revisions/by-task?examKey=${encodeURIComponent(examKey)}&questionId=${encodeURIComponent(questionId)}`;
+  const found = await request('GET', q('valkolakki:math/2025', '4'));
+  assert.equal(found.status, 200);
+  assert.equal(found.json.success, true);
+  assert.equal(found.json.revision.id, 'rev_upload', 'the newest grade with that examKey and task id');
+
+  const missing = await request('GET', q('valkolakki:math/2025', '5'));
+  assert.equal(missing.status, 404);
+  assert.deepEqual(missing.json, { success: false, error: 'No saved grade for this task.' });
+
+  for (const urlPath of ['/api/revisions/by-task', '/api/revisions/by-task?examKey=x', q('  ', '4')]) {
+    const bad = await request('GET', urlPath);
+    assert.equal(bad.status, 400, urlPath);
+    assert.equal(bad.json.success, false);
+  }
+});
+
+test('T2: a grading job returns the grade as saved, with the earlier attempt', async () => {
+  const { store } = tempStore();
+  await store.saveRevision(grade('rev_first', '2026-01-01T00:00:00.000Z'));
+  const request = await start({ store, grade: async () => grade('rev_second', '2026-01-02T00:00:00.000Z') });
+  const started = await request('POST', '/api/grade-answer', {
+    body: JSON.stringify({ subject: 'math', questionId: '4', answerText: 'x = 2', hvpText: 'x = 2' }),
+  });
+  let status: any;
+  for (let i = 0; i < 50; i++) {
+    status = (await request('GET', `/api/grade-answer/status/${started.json.jobId}`)).json;
+    if (status.status !== 'processing') break;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.equal(status.status, 'completed');
+  assert.deepEqual(status.revision.attempts, [{ createdAt: '2026-01-01T00:00:00.000Z', totalScore: 3, maxScore: 6 }]);
+});
+
+test('T9: export is an ExportFile download of every grade', async () => {
+  const { store } = tempStore();
+  await store.saveRevision(grade('rev_1', '2026-01-01T00:00:00.000Z'));
+  await store.saveRevision(
+    grade('rev_2', '2026-01-02T00:00:00.000Z', { tasks: [{ ...grade('x', '').tasks[0], taskId: '5' }] })
+  );
+  const res = await (await start({ store }))('GET', '/api/export');
+  assert.equal(res.status, 200);
+  assert.match(String(res.headers['content-type']), /^application\/json/);
+  assert.match(
+    String(res.headers['content-disposition']),
+    /^attachment; filename="yo-grader-backup-\d{4}-\d{2}-\d{2}\.json"$/
+  );
+  assert.equal(res.json.version, 1);
+  assert.ok(!Number.isNaN(new Date(res.json.exportedAt).getTime()));
+  assert.equal(typeof res.json.appVersion, 'string');
+  assert.deepEqual(
+    res.json.revisions.map((r: any) => r.id),
+    ['rev_2', 'rev_1']
+  );
+});
+
+test('T9: import merges by id and returns counts; an invalid file is a 400 and imports nothing', async () => {
+  const { file, store } = tempStore();
+  await store.saveRevision(grade('rev_1', '2026-01-02T00:00:00.000Z'));
+  const request = await start({ store });
+
+  const exported = {
+    version: 1,
+    exportedAt: '2026-02-01T00:00:00.000Z',
+    revisions: [
+      grade('rev_1', '2026-01-01T00:00:00.000Z', { totalScore: 0 }),
+      grade('rev_9', '2026-01-09T00:00:00.000Z', { examKey: 'valkolakki:physics/2025' }),
+    ],
+  };
+  const ok = await request('POST', '/api/import', { body: JSON.stringify(exported) });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, { success: true, added: 1, replaced: 0, kept: 1 });
+
+  const before = fs.readFileSync(file, 'utf8');
+  const bad = await request('POST', '/api/import', {
+    body: JSON.stringify({ ...exported, revisions: [grade('rev_new', '2026-03-01T00:00:00.000Z'), { id: 'broken' }] }),
+  });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.success, false);
+  assert.match(bad.json.error, /Grade 2 \(broken\)/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+
+  // A round trip: exporting and importing the same file changes nothing.
+  const round = await request('POST', '/api/import', { body: (await request('GET', '/api/export')).raw });
+  assert.deepEqual(round.json, { success: true, added: 0, replaced: 0, kept: 2 });
+});
+
+test('L6: the startup line says which extension may connect', () => {
+  assert.match(describeExtensionAccess('abcdefghijklmnop'), /^Only the browser extension abcdefghijklmnop may connect/);
+  assert.match(describeExtensionAccess('  abc  '), /extension abc may/);
+  assert.match(describeExtensionAccess(undefined), /^Any browser extension may connect/);
+  assert.match(describeExtensionAccess('   '), /^Any browser extension/);
 });

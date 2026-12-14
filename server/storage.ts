@@ -1,13 +1,18 @@
 import fs from 'fs';
 import path from 'path';
-import { RevisionGradingResult } from '@contract/types';
+import type { RevisionAttempt, RevisionGradingResult } from '@contract/types';
 import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
+import { normalizeErrorClass } from './grading/errorClass';
+
+/** T2: how many earlier grades of one task are kept on the newest grade. */
+export const MAX_ATTEMPTS = 20;
 
 /**
  * Older grades may store skills as plain or non-canonical strings, or none at all: canonicalize
- * the tags, and infer one skill for an untagged task, so Skills can match tags exactly.
+ * the tags, and infer one skill for an untagged task, so Skills can match tags exactly. A stored
+ * error type outside `ERROR_CLASSES` reads as `other` (T4); a missing one stays missing.
  */
-function normalizeRevisionSkills(revisions: RevisionGradingResult[]): RevisionGradingResult[] {
+function normalizeRevisions(revisions: RevisionGradingResult[]): RevisionGradingResult[] {
   return revisions.map((rev) => {
     const subject = rev.subject || 'math';
     const tasks = (rev.tasks || []).map((t) => {
@@ -24,7 +29,9 @@ function normalizeRevisionSkills(revisions: RevisionGradingResult[]): RevisionGr
                 performance: performanceFromScore(t.score, t.maxScore),
               },
             ];
-      return { ...t, skills };
+      const task = { ...t, skills };
+      if (t.errorClassification != null) task.errorClassification = normalizeErrorClass(t.errorClassification);
+      return task;
     });
     return { ...rev, tasks };
   });
@@ -39,6 +46,38 @@ function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult
     a.examKey === b.examKey &&
     a.tasks[0]?.taskId === b.tasks[0]?.taskId
   );
+}
+
+const time = (iso: string) => {
+  const t = new Date(iso).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+
+/**
+ * T2: the attempts to keep on a new grade that replaces `replaced` (earlier grades of the same task):
+ * each replaced grade's own attempts and the grade itself, oldest first, the newest MAX_ATTEMPTS.
+ */
+function carryAttempts(revision: RevisionGradingResult, replaced: RevisionGradingResult[]): RevisionAttempt[] {
+  const all: RevisionAttempt[] = [...(revision.attempts ?? [])];
+  for (const r of replaced) {
+    all.push(...(Array.isArray(r.attempts) ? r.attempts : []));
+    all.push({ createdAt: r.createdAt, totalScore: r.totalScore, maxScore: r.maxScore });
+  }
+  const seen = new Set<string>();
+  const unique = all.filter((a) => {
+    const key = `${a.createdAt}|${a.totalScore}|${a.maxScore}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.sort((a, b) => time(a.createdAt) - time(b.createdAt)).slice(-MAX_ATTEMPTS);
+}
+
+/** T9: what an import did: grades added (new id), replaced (newer than the saved one) and kept (not newer). */
+export interface ImportCounts {
+  added: number;
+  replaced: number;
+  kept: number;
 }
 
 /**
@@ -61,6 +100,7 @@ export interface RevisionStore {
   getRevisions(): Promise<RevisionGradingResult[]>;
   saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult>;
   deleteRevision(id: string): Promise<boolean>;
+  importRevisions(revisions: RevisionGradingResult[]): Promise<ImportCounts>;
 }
 
 /**
@@ -120,22 +160,56 @@ export function createRevisionStore(filePath: string): RevisionStore {
   }
 
   async function getRevisions(): Promise<RevisionGradingResult[]> {
-    const revisions = normalizeRevisionSkills(await readRaw());
-    return revisions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const revisions = normalizeRevisions(await readRaw());
+    return revisions.sort((a, b) => time(b.createdAt) - time(a.createdAt));
   }
 
   /**
    * Saves a grade as the newest one. A Valkolakki grade replaces any earlier grade for the same
-   * task, so re-grading a task ("Arvioi uudelleen") doesn't count the same answer twice in Skills.
+   * task, so re-grading a task ("Arvioi uudelleen") doesn't count the same answer twice in Skills;
+   * the replaced grades' scores are kept in the new grade's `attempts` (T2). Returns the grade as saved.
    */
   function saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult> {
     return serialized(async () => {
-      const revisions = (await getRevisions()).filter(
-        (r) => r.id !== revision.id && !isSameValkolakkiTask(r, revision)
-      );
-      revisions.unshift(revision);
+      const existing = await getRevisions();
+      const replaced = existing.filter((r) => r.id !== revision.id && isSameValkolakkiTask(r, revision));
+      const revisions = existing.filter((r) => r.id !== revision.id && !isSameValkolakkiTask(r, revision));
+      let saved = revision;
+      if (replaced.length > 0) saved = { ...revision, attempts: carryAttempts(revision, replaced) };
+      revisions.unshift(saved);
       await writeAtomically(revisions);
-      return revision;
+      return saved;
+    });
+  }
+
+  /**
+   * T9: merges grades from a backup by id. A new id is added; an existing id is replaced only when
+   * the imported grade is newer (`createdAt`), else the saved one is kept. Writes once, only when
+   * something changed.
+   */
+  function importRevisions(imported: RevisionGradingResult[]): Promise<ImportCounts> {
+    return serialized(async () => {
+      const revisions = await getRevisions();
+      const indexById = new Map(revisions.map((r, i) => [r.id, i]));
+      const counts: ImportCounts = { added: 0, replaced: 0, kept: 0 };
+      for (const revision of imported) {
+        const index = indexById.get(revision.id);
+        if (index === undefined) {
+          indexById.set(revision.id, revisions.length);
+          revisions.push(revision);
+          counts.added++;
+        } else if (time(revision.createdAt) > time(revisions[index].createdAt)) {
+          revisions[index] = revision;
+          counts.replaced++;
+        } else {
+          counts.kept++;
+        }
+      }
+      if (counts.added + counts.replaced > 0) {
+        revisions.sort((a, b) => time(b.createdAt) - time(a.createdAt));
+        await writeAtomically(revisions);
+      }
+      return counts;
     });
   }
 
@@ -150,7 +224,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
     });
   }
 
-  return { getRevisions, saveRevision, deleteRevision };
+  return { getRevisions, saveRevision, deleteRevision, importRevisions };
 }
 
 /** data/revisions.json, relative to the working directory (gitignored; created by the first save). */

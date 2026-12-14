@@ -7,6 +7,7 @@ import { hostAllowlist, originCheck } from './security';
 import { healthRouter } from './routes/health';
 import { gradeAnswerRouter } from './routes/gradeAnswer';
 import { revisionsRouter } from './routes/revisions';
+import { backupRouter } from './routes/backup';
 
 export const DEFAULT_PORT = 3000;
 
@@ -20,6 +21,8 @@ export interface AppOptions {
   store?: RevisionStore;
   grade?: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
   jsonLimit?: string | number;
+  /** Where `GET /api/health` looks for API keys; process.env by default. */
+  env?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -35,11 +38,12 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use('/api', originCheck(port, options.extensionId));
   app.use(express.json({ limit: options.jsonLimit ?? JSON_BODY_LIMIT }));
 
-  app.use(healthRouter());
+  app.use(healthRouter(options.env));
   app.use(
     gradeAnswerRouter({ grade: options.grade ?? ((params) => gradeTypedAnswer(params)), save: store.saveRevision })
   );
   app.use(revisionsRouter(store));
+  app.use(backupRouter(store));
 
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

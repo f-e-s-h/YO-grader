@@ -17,7 +17,8 @@ const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 
 export interface GradeAnswerDeps {
   grade: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
-  save: (revision: RevisionGradingResult) => Promise<unknown>;
+  /** Saves the grade and returns it as saved (with `attempts` when it replaced an earlier grade). */
+  save: (revision: RevisionGradingResult) => Promise<RevisionGradingResult | void>;
 }
 
 /**
@@ -51,8 +52,8 @@ export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
     (async () => {
       const job = jobs.get(jobId);
       try {
-        const revision = await grade(params);
-        await save(revision);
+        const graded = await grade(params);
+        const revision = (await save(graded)) || graded;
         if (job) {
           job.status = 'completed';
           job.revision = revision;

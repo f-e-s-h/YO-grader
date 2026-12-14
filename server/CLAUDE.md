@@ -17,7 +17,12 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `providers/deepseek.ts`, `providers/gemini.ts`: the provider calls. They take an `AbortSignal`, throw
   `TruncatedOutputError` on an output-limit stop, and put `status` / `retryAfterMs` on HTTP errors.
 - `storage.ts`: `createRevisionStore(file)`; the default store is `data/revisions.json` (gitignored). Throws on an
-  unparseable file, writes atomically with a `.bak`, serializes writes.
+  unparseable file, writes atomically with a `.bak`, serializes writes. A Valkolakki regrade carries the replaced
+  grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
+  `errorClassification` (T4, `grading/errorClass.ts`).
+- `routes/`: `health.ts` (T10, `HealthResponse`), `revisions.ts` (list, by-task T5, delete), `backup.ts` (T9
+  export/import, validated by `parseExportFile.ts`), `gradeAnswer.ts` (jobs). Type response bodies with the
+  contract types.
 
 **Conventions**
 

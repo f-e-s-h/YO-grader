@@ -4,13 +4,21 @@ An Express server that grades one typed answer at a time and stores the grades. 
 
 ## Routes
 
-| Route                                 | What                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------- |
-| `GET /api/health`                     | `{ status: 'ok', timestamp }`                                             |
-| `POST /api/grade-answer`              | Validates the answer, starts a grading job, replies `202 { jobId }`       |
-| `GET /api/grade-answer/status/:jobId` | `processing`, `completed` (with the revision) or `failed` (with an error) |
-| `GET /api/revisions`                  | All saved grades, newest first, with skill tags normalized                |
-| `DELETE /api/revisions/:id`           | Deletes one grade                                                         |
+| Route                                                | What                                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET /api/health`                                    | `HealthResponse`: `{ status: 'ok', version, providers: { deepseek, gemini }, timestamp }` |
+| `POST /api/grade-answer`                             | Validates the answer, starts a grading job, replies `202 { jobId }`                      |
+| `GET /api/grade-answer/status/:jobId`                | `processing`, `completed` (with the revision as saved) or `failed` (with an error)       |
+| `GET /api/revisions`                                 | All saved grades, newest first, with skill tags and error types normalized               |
+| `GET /api/revisions/by-task?examKey=&questionId=`    | The newest grade for that task (`{ success, revision }`), `404` when none, `400` without both |
+| `DELETE /api/revisions/:id`                          | Deletes one grade                                                                        |
+| `GET /api/export`                                    | Every grade as an `ExportFile` download (`yo-grader-backup-<date>.json`)                 |
+| `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
+
+`providers` in the health reply says which API keys are set, never their values; `version` is the `package.json`
+version. An import adds new ids and replaces a saved grade only when the imported one is newer (`createdAt`); a file
+that fails validation (wrong version, a grade without an id, date, scores, confidence or tasks, duplicate ids) is a
+`400` that names the grade, and nothing is imported.
 
 Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body over the 20 MB JSON limit gets a
 `413` that says the answer's images are too large. Grading jobs live in memory for 2 hours.
@@ -24,7 +32,8 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 - **`EXTENSION_ID` (optional, in `.env`).** When set, the only extension origin accepted is
   `chrome-extension://<EXTENSION_ID>`, so another installed extension can't grade on your API key. When unset, any
   `chrome-extension://` origin is accepted, as before. Find the ID on `chrome://extensions` (Developer mode) under
-  YO Grader, and restart the server after changing it.
+  YO Grader, and restart the server after changing it. The startup log says which applies
+  (`describeExtensionAccess`).
 
 ## Grading
 
@@ -44,6 +53,13 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 - **Validation.** `toGradingResult` coerces numbers, clamps each criterion's `pointsEarned` to
   `0..pointsAllocated`, and when the criteria don't add up to the score uses their sum (clamped to `maxScore`),
   lowers the confidence to at most Medium and adds a note to `confidenceNotes`.
+- **Error types (T4).** `errorClassification` is one of `ERROR_CLASSES` (`grading/errorClass.ts`,
+  `normalizeErrorClass`): case, spaces and hyphens are forgiven, anything else becomes `other`. A missing one is
+  `None` at full points, else `other`. Old grades are normalized the same way when read.
+- **What was graded (T1).** Each new grade keeps `submission`: the answer, task text, HVP, HVP version and the
+  number of pasted images. Image data is never stored.
+- **Which model (T3).** Each new grade has `grader: { provider, model, durationMs }` from the model that succeeded;
+  `durationMs` is that one successful call, without earlier failed tries or retry waits.
 
 | File                                      | What                                                                    |
 | ----------------------------------------- | ----------------------------------------------------------------------- |
@@ -53,12 +69,16 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 | `grading/modelJson.ts`                    | `robustJsonParse`: code fences, surrounding text, truncated JSON        |
 | `grading/toGradingResult.ts`              | Model JSON → `RevisionGradingResult`, with the checks above             |
 | `grading/errors.ts`                       | Error classes and `formatFriendlyErrorMessage`                          |
+| `grading/errorClass.ts`                   | `normalizeErrorClass` (T4)                                              |
 | `providers/deepseek.ts`, `providers/gemini.ts` | The provider calls                                                 |
 
 ## Storage
 
 `storage.ts` keeps all grades in `data/revisions.json` (relative to the working directory). The server creates
-`data/` and an empty file at startup. A regrade of the same Valkolakki task replaces the earlier grade.
+`data/` and an empty file at startup. A regrade of the same Valkolakki task replaces the earlier grade, and the
+earlier grade's `{ createdAt, totalScore, maxScore }`, together with its own `attempts`, goes into the new grade's
+`attempts` (T2), oldest first, at most 20 (`MAX_ATTEMPTS`). Skills still counts only the latest grade.
+`importRevisions` merges a backup by id in one write.
 
 - A file that isn't valid JSON (for example a merge-conflict marker) is never read as "no grades" and never written
   over: `GET /api/revisions` answers `500` with a message that names the file and says whether a backup exists.
@@ -68,7 +88,9 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 ## Layout
 
 `index.ts` loads `.env`, creates the app (`app.ts`: security checks, `routes/*.ts`, JSON errors) and adds Vite (dev)
-or `dist/` (production). `routes/parseTypedAnswerBody.ts` validates the grading request.
+or `dist/` (production). `routes/parseTypedAnswerBody.ts` validates the grading request,
+`routes/parseExportFile.ts` the import file; `routes/backup.ts` has export and import. `version.ts` reads the
+version from `package.json` (bundled in by esbuild).
 
 ## Running
 
