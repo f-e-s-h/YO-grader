@@ -17,11 +17,13 @@ An Express server that grades one typed answer at a time and stores the grades. 
 
 `providers` in the health reply says which API keys are set, never their values; `version` is the `package.json`
 version. An import adds new ids and replaces a saved grade only when the imported one is newer (`createdAt`); a file
-that fails validation (wrong version, a grade without an id, date, scores, confidence or tasks, duplicate ids) is a
-`400` that names the grade, and nothing is imported.
+that fails validation (wrong version, a grade without an id, date, scores, confidence or tasks, duplicate ids, or a
+text field, `submission`, `grader` or criteria list of the wrong type) is a `400` that names the grade, and nothing is
+imported.
 
 Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body over the 20 MB JSON limit gets a
-`413` that says the answer's images are too large. Grading jobs live in memory for 2 hours.
+`413` that says the answer's images are too large. `POST /api/import` has its own 100 MB limit
+(`IMPORT_BODY_LIMIT`), since a backup grows with every grade; over it, the `413` says the backup file is too large. Grading jobs live in memory for 2 hours.
 
 ## Security
 
@@ -54,8 +56,9 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
   `0..pointsAllocated`, and when the criteria don't add up to the score uses their sum (clamped to `maxScore`),
   lowers the confidence to at most Medium and adds a note to `confidenceNotes`.
 - **Error types (T4).** `errorClassification` is one of `ERROR_CLASSES` (`grading/errorClass.ts`,
-  `normalizeErrorClass`): case, spaces and hyphens are forgiven, anything else becomes `other`. A missing one is
-  `None` at full points, else `other`. Old grades are normalized the same way when read.
+  `normalizeErrorClass`): case, spaces and hyphens are forgiven, anything else becomes `other`. It follows the saved
+  score, which the criteria sum may have changed: `None` at full points, and never `None` when points were lost (a
+  missing type or the model's `None` is then `other`). Old grades are normalized the same way when read.
 - **What was graded (T1).** Each new grade keeps `submission`: the answer, task text, HVP, HVP version and the
   number of pasted images. Image data is never stored.
 - **Which model (T3).** Each new grade has `grader: { provider, model, durationMs }` from the model that succeeded;

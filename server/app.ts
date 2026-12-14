@@ -14,6 +14,15 @@ export const DEFAULT_PORT = 3000;
 /** JSON only: answers with pasted screenshots can be several MB. */
 export const JSON_BODY_LIMIT = '20mb';
 
+/**
+ * T9: `POST /api/import` takes a whole backup, which grows with every grade (each keeps its answer, task, HVP and the
+ * model's reply) and has no limit on export, so it gets a limit of its own.
+ */
+export const IMPORT_BODY_LIMIT = '100mb';
+
+const limitText = (limit: string | number) =>
+  typeof limit === 'number' ? `${limit} bytes` : limit.replace(/(\d)\s*mb$/i, '$1 MB');
+
 export interface AppOptions {
   port?: number;
   /** Accept only this extension's origin (EXTENSION_ID); any chrome-extension:// origin when unset. */
@@ -21,6 +30,8 @@ export interface AppOptions {
   store?: RevisionStore;
   grade?: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
   jsonLimit?: string | number;
+  /** The body limit of `POST /api/import`; IMPORT_BODY_LIMIT by default. */
+  importJsonLimit?: string | number;
   /** Where `GET /api/health` looks for API keys; process.env by default. */
   env?: NodeJS.ProcessEnv;
 }
@@ -36,6 +47,9 @@ export function createApp(options: AppOptions = {}): express.Express {
 
   app.use(hostAllowlist(port));
   app.use('/api', originCheck(port, options.extensionId));
+  const importLimit = options.importJsonLimit ?? IMPORT_BODY_LIMIT;
+  // The import's own parser runs first; the general one then sees the body as parsed and skips it.
+  app.use('/api/import', express.json({ limit: importLimit }));
   app.use(express.json({ limit: options.jsonLimit ?? JSON_BODY_LIMIT }));
 
   app.use(healthRouter(options.env));
@@ -48,6 +62,12 @@ export function createApp(options: AppOptions = {}): express.Express {
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (!req.path.startsWith('/api')) return next(err);
+    if (err?.type === 'entity.too.large' && req.path === '/api/import') {
+      return res.status(413).json({
+        success: false,
+        error: `The backup file is too large to import (over ${limitText(importLimit)}).`,
+      });
+    }
     if (err?.type === 'entity.too.large') {
       return res.status(413).json({
         success: false,
