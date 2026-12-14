@@ -10,11 +10,19 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `src/content.ts`: the grade button and panel lifecycle, sending the answer, polling (`POLL_TIMEOUT_MS`), Cancel
   (an `AbortController` per panel) and the live language switch (`chrome.storage.onChanged` → `panel.setLanguage`).
 - `src/panel.ts`: the result panel. Text it shows is `Localized` (one string per language) so it can re-render in
-  the other language; sections are `<details>` (criteria open).
+  the other language; sections are `<details>` (criteria open). `richText` renders `parseRichText` blocks with DOM
+  APIs (never `innerHTML` for text; only KaTeX's MathML output is set as HTML). The footer has the model (T3) and
+  the `<serverUrl>/#/answers/<id>` link (T8); `setServerUrl` follows an Options change.
+- `src/restore.ts`: T5, restoring a grade from `GET /api/revisions/by-task` when the session cache has none, and
+  the stale check against the grade's `submission`.
 - `src/images.ts` / `src/imagePlan.ts`: screenshot shrinking before sending; keep the decisions in the pure
   `imagePlan.ts` (node-tested).
-- `src/background.ts`: forwards API calls (`ALLOWED_API_PATH` in `src/messages.ts`).
+- `src/background.ts`: forwards API calls (`ALLOWED_API_PATH` in `src/messages.ts`; keep it exact, with any query
+  string spelled out, as for `revisions/by-task`).
 - `options.html`, `src/options.ts`: server address and language; the page's own labels follow the language (fi/en).
+  "Test connection" shows `HealthResponse`'s version and providers.
+- `manifest.json` `key`: the public key that pins the extension ID (L6). The ID is in `README.md` and checked by
+  `test/restore.test.ts`; the private key is never committed.
 - `icons/`: `icon.svg` and the PNGs the manifest lists; `scripts/render-icons.mjs` re-renders the PNGs.
 - `build.mjs`: esbuild bundle into `extension/dist/` (also copies `icons/`). `test/`: Playwright tests on saved pages
   (`content.test.ts` runs the real content script with a fake `chrome`) and node tests.
