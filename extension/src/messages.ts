@@ -12,8 +12,12 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'fi',
 };
 
-/** The only server paths the background worker will proxy. */
-export const ALLOWED_API_PATH = /^\/api\/(grade-answer(\/status\/[A-Za-z0-9_-]+)?|health)$/;
+/**
+ * The only server paths the background worker will proxy. `/api/revisions/by-task` (T5) only with exactly its two
+ * query parameters, URL-encoded (see `byTaskPath` in restore.ts), so no other query reaches the server.
+ */
+export const ALLOWED_API_PATH =
+  /^\/api\/(grade-answer(\/status\/[A-Za-z0-9_-]+)?|health|revisions\/by-task\?examKey=[^&#\s]+&questionId=[^&#\s]+)$/;
 
 export interface ApiRequest {
   method: 'GET' | 'POST';

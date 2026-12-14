@@ -1,8 +1,9 @@
 /**
  * Runs the real content script (extension/src/content.ts) in Chromium on a saved Valkolakki fixture,
  * with a fake `chrome` object standing in for the extension APIs and the YO Grader server.
- * Covers E1 (live language switch), E2 (Cancel), E3 (screenshot shrinking), X1 (collapsible sections)
- * and the Options page labels (X3).
+ * Covers E1 (live language switch), E2 (Cancel), E3 (screenshot shrinking), X1 (collapsible sections),
+ * the Options page labels (X3) and health check (T10), restoring a grade from the server (T5), rich text (T6),
+ * the "Open in YO Grader" link (T8) and the model footer (T3).
  *
  * Needs Playwright's Chromium, like extract.test.ts.
  */
@@ -13,6 +14,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { ALLOWED_API_PATH } from '../src/messages';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -24,6 +26,7 @@ let browser: any;
 let contentBundle = '';
 let optionsBundle = '';
 let imagesBundle = '';
+let extractBundle = '';
 /** A noisy 2400 × 1800 PNG, several MB: has to be both downscaled and recompressed. */
 let bigPng: Buffer;
 
@@ -52,10 +55,11 @@ async function bundle(entry: string, globalName?: string) {
 }
 
 before(async () => {
-  [contentBundle, optionsBundle, imagesBundle] = await Promise.all([
+  [contentBundle, optionsBundle, imagesBundle, extractBundle] = await Promise.all([
     bundle('content.ts'),
     bundle('options.ts'),
     bundle('images.ts', 'YOImages'),
+    bundle('extract.ts', 'YOExtract'),
   ]);
   browser = await chromium.launch();
   const page = await newPage();
@@ -98,12 +102,22 @@ after(async () => {
 /**
  * In-page fake of the chrome.* APIs: chrome.storage (with onChanged) and runtime.sendMessage, which
  * plays the background worker and the YO Grader server. window.__yo records what the page sent.
+ * `byTask` is the grade `GET /api/revisions/by-task` answers with (404 when absent); the fake checks the
+ * path against the real ALLOWED_API_PATH source, like the background worker does.
  */
-function fakeChrome(initial: { language: 'fi' | 'en' }) {
+function fakeChrome({ byTask, allowed, ...initial }: { language: 'fi' | 'en'; byTask?: unknown; allowed?: string }) {
   const w = window as any;
   const store: Record<string, unknown> = { serverUrl: 'http://localhost:3000', ...initial };
   const listeners: ((changes: any, area: string) => void)[] = [];
-  w.__yo = { posts: [] as any[], polls: 0, job: { status: 'processing', elapsedSeconds: 3 } as any };
+  const session: Record<string, unknown> = {};
+  const allowedPath = allowed ? new RegExp(allowed) : null;
+  w.__yo = {
+    posts: [] as any[],
+    polls: 0,
+    job: { status: 'processing', elapsedSeconds: 3 } as any,
+    byTaskPaths: [] as string[],
+    session,
+  };
   w.chrome = {
     storage: {
       sync: {
@@ -127,9 +141,16 @@ function fakeChrome(initial: { language: 'fi' | 'en' }) {
     },
     runtime: {
       async sendMessage(message: any) {
-        if (message.type === 'cache-get') return null;
-        if (message.type === 'cache-set') return true;
+        if (message.type === 'cache-get') return session[message.key] ?? null;
+        if (message.type === 'cache-set') return ((session[message.key] = message.value), true);
         const { method, path, body } = message.request;
+        if (allowedPath && !allowedPath.test(path)) return { ok: false, status: 400, json: {}, serverUrl: '' };
+        if (method === 'GET' && path.startsWith('/api/revisions/by-task?')) {
+          w.__yo.byTaskPaths.push(path);
+          return byTask
+            ? { ok: true, status: 200, json: { success: true, revision: byTask }, serverUrl: 'http://localhost:3000' }
+            : { ok: false, status: 404, json: { success: false, error: 'No saved grade for this task.' } };
+        }
         if (method === 'POST' && path === '/api/grade-answer') {
           w.__yo.posts.push(body);
           return { ok: true, status: 202, json: { jobId: 'job-1' }, serverUrl: 'http://localhost:3000' };
@@ -169,7 +190,18 @@ const REVISION = {
   ],
 };
 
-async function openChemistry(language: 'fi' | 'en' = 'fi') {
+/** What extract.ts reads from the chemistry fixture's open task: the input a restored grade is compared with. */
+interface PageTask {
+  answerText: string;
+  imageSrcs: string[];
+  hvpVersion?: string;
+}
+
+/**
+ * Opens the chemistry fixture with the content script. `byTask` builds the grade the fake server has saved for
+ * the task (from the task as extract.ts reads it), for T5.
+ */
+async function openChemistry(language: 'fi' | 'en' = 'fi', byTask?: (task: PageTask) => unknown) {
   const html = readFileSync(path.join(here, 'fixtures', 'chemistry.html'), 'utf8');
   const shareMatch = html.match(/<!-- captured from (\S+) -->/);
   const page = await newPage({ viewport: { width: 900, height: 900 } });
@@ -184,7 +216,18 @@ async function openChemistry(language: 'fi' | 'en' = 'fi') {
     });
   });
   await page.goto(`https://valkolakki.com${shareMatch ? shareMatch[1] : '/exam'}`);
-  await page.evaluate(fakeChrome, { language });
+  let saved: unknown;
+  if (byTask) {
+    await page.addScriptTag({ content: extractBundle });
+    const task: PageTask = await page.evaluate(() => {
+      const X = (window as any).YOExtract;
+      return X.extractTask(
+        document.querySelector(`${X.SELECTORS.gradingInstruction}.${X.SELECTORS.gradingInstructionOpen}`)
+      );
+    });
+    saved = byTask(task);
+  }
+  await page.evaluate(fakeChrome, { language, byTask: saved, allowed: ALLOWED_API_PATH.source });
   await page.addScriptTag({ content: contentBundle });
   const panel = page.locator('[data-yo-grader]');
   await panel.locator('button.grade').waitFor();
@@ -380,4 +423,173 @@ test('X3: the Options page shows its labels in the saved language and follows th
   await page.click('#save');
   assert.match(await page.textContent('#status'), /^Tallennettu\./);
   await page.close();
+});
+
+/** The fixture task's input as the server would have stored it with a grade (T1's `submission`). */
+const submissionOf = (task: PageTask, answerText = task.answerText) => ({
+  answerText: answerText.trim(),
+  questionText: 'Tehtävä',
+  hvpText: 'HVP',
+  hvpVersion: task.hvpVersion,
+  imageCount: task.imageSrcs.length,
+});
+
+test('T5: with nothing in the session cache, the panel shows the grade saved on the server', async () => {
+  const { page, panel } = await openChemistry('fi', (task) => ({ ...REVISION, submission: submissionOf(task) }));
+  await panel.locator('.score').waitFor({ timeout: 5000 });
+  assert.equal(await panel.locator('.score').evaluate((el: Element) => el.firstChild!.textContent), '7 / 10 p.');
+  assert.equal(await panel.locator('.stale').count(), 0, 'same answer: not stale');
+  assert.equal(await panel.locator('button.grade').textContent(), 'Arvioi uudelleen');
+  assert.deepEqual(await page.evaluate(() => (window as any).__yo.byTaskPaths), [
+    '/api/revisions/by-task?examKey=valkolakki%3Akemia%2Fkevat-2025&questionId=2.1',
+  ]);
+  // Kept in the session cache, so reopening the HVP doesn't ask the server again.
+  const cached = await page.evaluate(() => Object.keys((window as any).__yo.session));
+  assert.equal(cached.length, 2);
+  await page.close();
+});
+
+test('T5: a saved grade for a different answer is marked stale; no saved grade leaves the button alone', async () => {
+  const changed = await openChemistry('en', (task) => ({
+    ...REVISION,
+    submission: submissionOf(task, 'an older answer'),
+  }));
+  await changed.panel.locator('.score').waitFor({ timeout: 5000 });
+  assert.equal(await changed.panel.locator('.stale').textContent(), 'The answer has changed since this grade.');
+  await changed.page.close();
+
+  const none = await openChemistry('fi');
+  await none.page.waitForFunction(() => (window as any).__yo.byTaskPaths.length === 1);
+  await none.page.waitForTimeout(200);
+  assert.equal(await none.panel.locator('.score').count(), 0);
+  assert.equal(await none.panel.locator('.status').textContent(), '', 'a 404 shows no error');
+  assert.equal(await none.panel.locator('button.grade').textContent(), 'Arvioi YO Graderilla');
+  await none.page.close();
+});
+
+const RICH_REVISION = {
+  ...REVISION,
+  id: 'rev 42/x',
+  grader: { provider: 'DeepSeek', model: 'deepseek-v4-pro', durationMs: 23400 },
+  tasks: [
+    {
+      ...REVISION.tasks[0],
+      whatIsCorrect:
+        '**Reaktioyhtälö** on *oikein*:\n\n1. lähtöaineet $2KClO_3$\n2. tuotteet\n\n$$\\Delta H < 0$$\n\n<img src=x onerror="window.__xss=1">',
+    },
+  ],
+};
+
+test('T6 + T8 + T3: rich text, the "Open in YO Grader" link and the model footer', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await page.evaluate(
+    (revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }),
+    RICH_REVISION
+  );
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  await panel.locator('details[data-section="correct"] summary').click();
+
+  // T6: markdown as elements, math as MathML, and HTML in the text stays text.
+  const body = panel.locator('details[data-section="correct"] .body');
+  assert.equal(await body.locator('p > strong').first().textContent(), 'Reaktioyhtälö');
+  assert.equal(await body.locator('p > em').textContent(), 'oikein');
+  assert.equal(await body.locator('ol > li').count(), 2);
+  assert.equal(await body.locator('ol > li math').count(), 1);
+  assert.equal(await body.locator('.math-display math').count(), 1);
+  assert.equal(await body.locator('img').count(), 0);
+  assert.match(await body.textContent(), /<img src=x onerror=/);
+  assert.equal(await page.evaluate(() => (window as any).__xss), undefined);
+  assert.doesNotMatch(await body.textContent(), /\*\*/);
+
+  // T8: the link opens the grade in the app, in a new tab.
+  const link = panel.locator('a.open-app');
+  assert.equal(await link.textContent(), 'Avaa YO Graderissa ↗');
+  assert.equal(await link.getAttribute('href'), 'http://localhost:3000/#/answers/rev%2042%2Fx');
+  assert.equal(await link.getAttribute('target'), '_blank');
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+
+  // T3: which model graded.
+  assert.equal(await panel.locator('.footer .grader').textContent(), 'Arvioija: DeepSeek · deepseek-v4-pro · 23 s');
+
+  // Both follow the language and a new server address.
+  await setLanguage(page, 'en');
+  assert.equal(await link.textContent(), 'Open in YO Grader ↗');
+  assert.equal(await panel.locator('.footer .grader').textContent(), 'Graded by: DeepSeek · deepseek-v4-pro · 23 s');
+  await page.evaluate(() => (window as any).chrome.storage.sync.set({ serverUrl: 'http://127.0.0.1:3001/' }));
+  assert.equal(await link.getAttribute('href'), 'http://127.0.0.1:3001/#/answers/rev%2042%2Fx');
+
+  if (SCREENSHOT_DIR) await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-rich.png') });
+  await page.close();
+});
+
+test('T3: a grade without grader info has no model line', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await panel.locator('.footer .grader').count(), 0);
+  assert.equal(await panel.locator('a.open-app').getAttribute('href'), 'http://localhost:3000/#/answers/r1');
+  await page.close();
+});
+
+async function testConnection(language: 'fi' | 'en', health: { status: number; json: unknown } | 'down') {
+  const html = readFileSync(path.join(here, '../options.html'), 'utf8').replace(
+    '<script src="options.js"></script>',
+    ''
+  );
+  const page = await newPage();
+  await page.route('http://localhost:3000/api/health', (route: any) =>
+    health === 'down'
+      ? route.abort()
+      : route.fulfill({
+          status: health.status,
+          contentType: 'application/json',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify(health.json),
+        })
+  );
+  await page.setContent(html);
+  await page.evaluate(fakeChrome, { language });
+  await page.addScriptTag({ content: optionsBundle });
+  await page.waitForFunction((lang: string) => document.documentElement.lang === lang, language);
+  await page.click('#test');
+  await page.waitForFunction(() => document.getElementById('status')!.textContent !== '');
+  const status = await page.evaluate(() => ({
+    text: document.getElementById('status')!.textContent,
+    kind: document.getElementById('status')!.className,
+  }));
+  await page.close();
+  return status;
+}
+
+test('T10: "Test connection" shows the server version and which providers have a key', async () => {
+  const both = await testConnection('fi', {
+    status: 200,
+    json: { status: 'ok', version: '0.2.0', providers: { deepseek: true, gemini: false } },
+  });
+  assert.deepEqual(both, {
+    kind: 'ok',
+    text: [
+      'Yhteys toimii: http://localhost:3000',
+      'YO Grader -versio: 0.2.0',
+      'API-avaimet (.env):',
+      '  DeepSeek: ✔ avain asetettu',
+      '  Gemini: ✘ ei avainta',
+    ].join('\n'),
+  });
+
+  const noKeys = await testConnection('en', {
+    status: 200,
+    json: { status: 'ok', version: '0.2.0', providers: { deepseek: false, gemini: false } },
+  });
+  assert.equal(noKeys.kind, 'warn');
+  assert.match(noKeys.text, /YO Grader version: 0\.2\.0/);
+  assert.match(noKeys.text, /No API key is set: add DEEPSEEK_API_KEY or GEMINI_API_KEY/);
+
+  const old = await testConnection('en', { status: 200, json: { status: 'ok', timestamp: 'now' } });
+  assert.equal(old.kind, 'ok');
+  assert.match(old.text, /Connection works: .*\n.*older YO Grader/);
+
+  assert.equal((await testConnection('en', 'down')).kind, 'error');
 });

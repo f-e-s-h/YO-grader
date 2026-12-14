@@ -4,9 +4,9 @@
  * Formulas are rendered with KaTeX as MathML, which needs no web fonts.
  */
 import katex from 'katex';
-import { parseLatexSegments } from '@domain/latexSegments';
+import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
-import type { RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
+import type { GraderInfo, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 
 export type UiLanguage = 'fi' | 'en';
 
@@ -34,6 +34,8 @@ const TEXT = {
     confidence: { High: 'varma arvio', Medium: 'kohtalaisen varma arvio', Low: 'epävarma arvio' },
     stale: 'Vastausta on muutettu tämän arvion jälkeen.',
     elapsed: (s: number) => `${s} s`,
+    openInApp: 'Avaa YO Graderissa ↗',
+    gradedBy: 'Arvioija',
   },
   en: {
     grade: 'Grade with YO Grader',
@@ -51,6 +53,8 @@ const TEXT = {
     confidence: { High: 'high confidence', Medium: 'medium confidence', Low: 'low confidence' },
     stale: 'The answer has changed since this grade.',
     elapsed: (s: number) => `${s} s`,
+    openInApp: 'Open in YO Grader ↗',
+    gradedBy: 'Graded by',
   },
 } as const;
 
@@ -84,7 +88,16 @@ ul.criteria li:first-child { border-top: 0; }
 .mark.passed { color: #15803d; } .mark.partial { color: #b45309; } .mark.missed { color: #b91c1c; }
 .pts { font-variant-numeric: tabular-nums; white-space: nowrap; color: #374151; }
 .feedback { grid-column: 2 / 4; font-size: 13px; color: #4b5563; }
-.text { white-space: pre-wrap; }
+.rich p { margin: 0 0 6px; }
+.rich p:last-child, .rich li > p { margin-bottom: 0; }
+.rich ul, .rich ol { margin: 2px 0 6px; padding-left: 22px; }
+.rich ul:last-child, .rich ol:last-child { margin-bottom: 0; }
+.rich li { margin: 2px 0; }
+.footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280; }
+.footer .grader { font-variant-numeric: tabular-nums; }
+a.open-app { margin-left: auto; color: #1e40af; font-weight: 600; text-decoration: none; border-radius: 4px; }
+a.open-app:hover { text-decoration: underline; }
+a.open-app:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
 .math-display { display: block; overflow-x: auto; margin: 4px 0; text-align: center; }
 math { font-size: 1.05em; }
 `;
@@ -101,15 +114,67 @@ function renderMath(tex: string, displayMode: boolean): HTMLElement {
   return span;
 }
 
-/** Text with $...$ / $$...$$ LaTeX, rendered as text nodes and MathML. */
+function renderInline(nodes: RichInline[], parent: HTMLElement) {
+  for (const node of nodes) {
+    if (node.type === 'text') parent.append(document.createTextNode(node.text));
+    else if (node.type === 'break') parent.append(document.createElement('br'));
+    else if (node.type === 'inline-math') parent.append(renderMath(node.tex, false));
+    else {
+      const el = document.createElement(node.type === 'bold' ? 'strong' : 'em');
+      renderInline(node.children, el);
+      parent.append(el);
+    }
+  }
+}
+
+function renderBlocks(blocks: RichBlock[], parent: HTMLElement) {
+  for (const block of blocks) {
+    if (block.type === 'display-math') parent.append(renderMath(block.tex, true));
+    else if (block.type === 'paragraph') {
+      const p = document.createElement('p');
+      renderInline(block.children, p);
+      parent.append(p);
+    } else {
+      const list = document.createElement(block.ordered ? 'ol' : 'ul');
+      if (block.ordered && block.start !== 1) (list as HTMLOListElement).start = block.start;
+      for (const item of block.items) {
+        const li = document.createElement('li');
+        renderBlocks(item.blocks, li);
+        list.append(li);
+      }
+      parent.append(list);
+    }
+  }
+}
+
+/**
+ * Model feedback as rich text (T6): bold, italics, lists, paragraphs and $...$ / $$...$$ math, parsed by
+ * `parseRichText` and built with DOM APIs. Text always goes in as text nodes; only KaTeX's own output is HTML.
+ */
 export function richText(text: string | undefined, className = 'text'): HTMLElement {
   const el = document.createElement('div');
-  el.className = className;
-  for (const segment of parseLatexSegments(text || '')) {
-    if (segment.type === 'text') el.append(document.createTextNode(segment.content));
-    else el.append(renderMath(segment.content, segment.type === 'display-math'));
-  }
+  el.className = `${className} rich`;
+  renderBlocks(parseRichText(text || ''), el);
   return el;
+}
+
+/** `<serverUrl>/#/answers/<id>` (T8), or null when the address isn't an http(s) URL. */
+export function appAnswerUrl(serverUrl: string, revisionId: string): string | null {
+  try {
+    const url = new URL(serverUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return `${url.origin}${url.pathname.replace(/\/+$/, '')}/#/answers/${encodeURIComponent(revisionId)}`;
+  } catch {
+    return null;
+  }
+}
+
+/** "DeepSeek · deepseek-v4-pro · 23 s" (T3); the duration is left out when it isn't a number. */
+export function graderLine(grader: GraderInfo): string {
+  const parts = [grader.provider, grader.model].filter((part) => typeof part === 'string' && part.trim());
+  const ms = Number(grader.durationMs);
+  if (Number.isFinite(ms) && ms > 0) parts.push(`${Math.max(1, Math.round(ms / 1000))} s`);
+  return parts.join(' · ');
 }
 
 export interface PanelHandle {
@@ -122,6 +187,8 @@ export interface PanelHandle {
   showNote(message: Localized): void;
   showError(message: Localized): void;
   showResult(result: RevisionGradingResult, options?: { stale?: boolean }): void;
+  /** The YO Grader address the "Open in YO Grader" link (T8) points to. */
+  setServerUrl(serverUrl: string): void;
 }
 
 /** Result sections; criteria are open by default, the rest collapsed (X1). */
@@ -136,9 +203,11 @@ type StatusState =
 export function createPanel(
   onGrade: () => void,
   initialLanguage: UiLanguage = 'fi',
-  onCancel?: () => void
+  onCancel?: () => void,
+  initialServerUrl = 'http://localhost:3000'
 ): PanelHandle {
   let language: UiLanguage = initialLanguage;
+  let serverUrl = initialServerUrl;
   const host = document.createElement('div');
   host.setAttribute('data-yo-grader', '');
   const shadow = host.attachShadow({ mode: 'open' });
@@ -214,7 +283,7 @@ export function createPanel(
     for (const details of result.querySelectorAll<HTMLDetailsElement>('details[data-section]'))
       openState.set(details.dataset.section as SectionKey, details.open);
     if (!shown) return result.replaceChildren();
-    result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState));
+    result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState, serverUrl));
   };
 
   const setStatus = (next: StatusState, nextBusy: boolean) => {
@@ -251,6 +320,11 @@ export function createPanel(
       openState.clear();
       renderResultArea();
       setStatus({ kind: 'none' }, false);
+    },
+    setServerUrl(next) {
+      if (typeof next !== 'string' || next === serverUrl) return;
+      serverUrl = next;
+      renderResultArea();
     },
   };
   handle.showIdle();
@@ -293,7 +367,8 @@ function renderResult(
   revision: RevisionGradingResult,
   t: (typeof TEXT)[UiLanguage],
   stale: boolean,
-  openState: Map<SectionKey, boolean>
+  openState: Map<SectionKey, boolean>,
+  serverUrl: string
 ): HTMLElement {
   const wrap = document.createElement('div');
   const task = revision.tasks[0];
@@ -316,7 +391,20 @@ function renderResult(
   }
   wrap.append(header);
 
-  if (!task) return wrap;
+  if (task) renderSections(wrap, task, revision, t, openState);
+
+  const footer = renderFooter(revision, t, serverUrl);
+  if (footer) wrap.append(footer);
+  return wrap;
+}
+
+function renderSections(
+  wrap: HTMLElement,
+  task: RevisionGradingResult['tasks'][number],
+  revision: RevisionGradingResult,
+  t: (typeof TEXT)[UiLanguage],
+  openState: Map<SectionKey, boolean>
+) {
   if (task.criteriaChecklist?.length)
     wrap.append(section('criteria', t.criteria, renderCriteria(task.criteriaChecklist, t), openState));
   if (task.whatIsCorrect) wrap.append(section('correct', t.correct, richText(task.whatIsCorrect), openState));
@@ -326,5 +414,30 @@ function renderResult(
   if (task.alternativePaths)
     wrap.append(section('alternatives', t.alternatives, richText(task.alternativePaths), openState));
   if (revision.confidenceNotes) wrap.append(section('notes', t.notes, richText(revision.confidenceNotes), openState));
-  return wrap;
+}
+
+/** The model that graded (T3) and the link to this grade in the app (T8). */
+function renderFooter(revision: RevisionGradingResult, t: (typeof TEXT)[UiLanguage], serverUrl: string) {
+  const footer = document.createElement('div');
+  footer.className = 'footer row';
+  if (revision.grader) {
+    const line = graderLine(revision.grader);
+    if (line) {
+      const grader = document.createElement('span');
+      grader.className = 'grader';
+      grader.textContent = `${t.gradedBy}: ${line}`;
+      footer.append(grader);
+    }
+  }
+  const href = revision.id ? appAnswerUrl(serverUrl, revision.id) : null;
+  if (href) {
+    const link = document.createElement('a');
+    link.className = 'open-app';
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = t.openInApp;
+    footer.append(link);
+  }
+  return footer.childElementCount > 0 ? footer : null;
 }

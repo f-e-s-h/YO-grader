@@ -1,3 +1,4 @@
+import type { HealthResponse } from '@contract/types';
 import { DEFAULT_SETTINGS, Settings } from './messages';
 
 type Language = Settings['language'];
@@ -13,6 +14,13 @@ const TEXT = {
     test: 'Testaa yhteys',
     saved: 'Tallennettu. Avoimet paneelit vaihtavat kielen heti; seuraava arvio tulee valitulla kielellä.',
     connected: (url: string) => `Yhteys toimii: ${url}`,
+    version: (version: string) => `YO Grader -versio: ${version}`,
+    keys: 'API-avaimet (.env):',
+    keySet: 'avain asetettu',
+    keyMissing: 'ei avainta',
+    noKeys:
+      'Yhtään API-avainta ei ole asetettu: lisää DEEPSEEK_API_KEY tai GEMINI_API_KEY .env-tiedostoon ja käynnistä palvelin uudelleen.',
+    oldServer: 'Palvelin ei kertonut versiotaan eikä avaimiaan (vanha YO Grader?).',
     unexpected: (status: number) => `Palvelin vastasi, mutta ei odotetusti (HTTP ${status}).`,
     noConnection: (url: string) => `Ei yhteyttä osoitteeseen ${url}.\nOnko YO Grader käynnissä (npm run dev)?`,
   },
@@ -25,6 +33,12 @@ const TEXT = {
     test: 'Test connection',
     saved: 'Saved. Open panels switch language right away; the next grade comes in the chosen language.',
     connected: (url: string) => `Connection works: ${url}`,
+    version: (version: string) => `YO Grader version: ${version}`,
+    keys: 'API keys (.env):',
+    keySet: 'key set',
+    keyMissing: 'no key',
+    noKeys: 'No API key is set: add DEEPSEEK_API_KEY or GEMINI_API_KEY to .env and restart the server.',
+    oldServer: "The server didn't report its version or keys (an older YO Grader?).",
     unexpected: (status: number) => `The server answered, but not as expected (HTTP ${status}).`,
     noConnection: (url: string) => `Can't reach ${url}.\nIs YO Grader running (npm run dev)?`,
   },
@@ -50,9 +64,36 @@ function applyLanguage() {
   }
 }
 
-function showStatus(message: string, kind: 'ok' | 'error') {
+function showStatus(message: string, kind: 'ok' | 'error' | 'warn') {
   statusEl.textContent = message;
   statusEl.className = kind;
+}
+
+/**
+ * T10: what "Test connection" shows from `GET /api/health`: the server's version and which providers have a key
+ * (booleans only; the server never sends key values). Returns the text and whether something needs fixing.
+ */
+function describeHealth(
+  serverUrl: string,
+  health: Partial<HealthResponse>,
+  text: (typeof TEXT)[Language]
+): { message: string; kind: 'ok' | 'warn' } {
+  const lines = [text.connected(serverUrl)];
+  const providers = health.providers;
+  if (typeof health.version !== 'string' || !providers || typeof providers !== 'object') {
+    lines.push(text.oldServer);
+    return { message: lines.join('\n'), kind: 'ok' };
+  }
+  lines.push(text.version(health.version));
+  const mark = (on: boolean) => (on ? `✔ ${text.keySet}` : `✘ ${text.keyMissing}`);
+  lines.push(
+    text.keys,
+    `  DeepSeek: ${mark(providers.deepseek === true)}`,
+    `  Gemini: ${mark(providers.gemini === true)}`
+  );
+  const anyKey = providers.deepseek === true || providers.gemini === true;
+  if (!anyKey) lines.push(text.noKeys);
+  return { message: lines.join('\n'), kind: anyKey ? 'ok' : 'warn' };
 }
 
 function readForm(): Settings {
@@ -84,8 +125,10 @@ document.getElementById('test')!.addEventListener('click', async () => {
   try {
     const response = await fetch(`${serverUrl}/api/health`);
     const json = await response.json();
-    if (response.ok && json.status === 'ok') showStatus(t().connected(serverUrl), 'ok');
-    else showStatus(t().unexpected(response.status), 'error');
+    if (response.ok && json?.status === 'ok') {
+      const { message, kind } = describeHealth(serverUrl, json, t());
+      showStatus(message, kind);
+    } else showStatus(t().unexpected(response.status), 'error');
   } catch {
     showStatus(t().noConnection(serverUrl), 'error');
   }

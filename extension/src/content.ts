@@ -9,6 +9,7 @@
 import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
 import { createPanel, Localized, PanelHandle, UiLanguage } from './panel';
 import { loadImages } from './images';
+import { byTaskPath, isStale, revisionFromByTask } from './restore';
 import type { RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
@@ -153,7 +154,10 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   panel.showError(msg('timeout'));
 }
 
-/** Shows the last grade for this task again when its HVP is reopened (marked if the answer changed). */
+/**
+ * Shows the last grade for this task again when its HVP is reopened (marked if the answer changed).
+ * T5: when the session cache has none (e.g. after a browser restart), asks the server for the newest saved grade.
+ */
 async function restoreCachedResult(gradingInstruction: Element, panel: PanelHandle) {
   const exam = detectExam(document, location.href);
   const task = extractTask(gradingInstruction);
@@ -163,7 +167,21 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   // A grade started meanwhile wins over the cached one.
   if (exact) return running.has(panel) || panel.showResult(exact);
   const latest = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.latest });
-  if (latest && !running.has(panel)) panel.showResult(latest, { stale: true });
+  if (latest) return running.has(panel) || panel.showResult(latest, { stale: true });
+
+  if (!exam.examKey || !task.questionId) return;
+  const response = await api({ method: 'GET', path: byTaskPath(exam.examKey, task.questionId) });
+  // Not running, nothing saved, or an old server: just show the grade button, as before.
+  const revision = response.ok ? revisionFromByTask(response.json) : null;
+  if (!revision || running.has(panel)) return;
+  const stale = isStale(revision, {
+    answerText: task.answerText,
+    imageCount: task.imageSrcs.length,
+    hvpVersion: task.hvpVersion,
+  });
+  await send({ type: 'cache-set', key: keys.latest, value: revision });
+  if (!stale) await send({ type: 'cache-set', key: keys.exact, value: revision });
+  if (!running.has(panel)) panel.showResult(revision, { stale });
 }
 
 function attach(gradingInstruction: Element) {
@@ -190,7 +208,7 @@ function attach(gradingInstruction: Element) {
     running.delete(panel);
     panel.showNote(msg(sent ? 'cancelledAfterSend' : 'cancelled'));
   };
-  panel = createPanel(onGrade, settings.language, onCancel);
+  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl);
   gradingInstruction.after(panel.host);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});
@@ -234,8 +252,10 @@ function scheduleScan() {
 /** E1: a language change in Options switches every open panel at once, without a reload. */
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string) {
   if (areaName !== 'sync') return;
-  if (changes.serverUrl && typeof changes.serverUrl.newValue === 'string')
+  if (changes.serverUrl && typeof changes.serverUrl.newValue === 'string') {
     settings.serverUrl = changes.serverUrl.newValue;
+    for (const panel of panels.values()) panel.setServerUrl(settings.serverUrl);
+  }
   const language = changes.language?.newValue;
   if (language !== 'fi' && language !== 'en') return;
   settings.language = language as UiLanguage;
