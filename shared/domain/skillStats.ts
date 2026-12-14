@@ -6,6 +6,7 @@ import {
   SkillEvidenceItem,
   TaskSkill,
 } from '@contract/types';
+import { latestGradePerTask } from './attempts';
 import { SKILLS_BY_SUBJECT, SUBJECTS } from './skills';
 
 export function calculateConfidence(observations: number): ConfidenceLevel {
@@ -93,6 +94,9 @@ interface SkillObservation {
  * pointsLostExplanation when the task lost points (else whatIsCorrect). The server sends every
  * task with canonical skill tags (an untagged older task gets an inferred one), so tags are
  * matched exactly; a task's repeated tag counts once, with its first performance.
+ *
+ * Each task counts once, with its latest grade only (T2): a grade's `attempts` are never counted, and of several
+ * saved grades of the same Valkolakki task only the newest is (latestGradePerTask).
  */
 export function computeSkillStatistics(
   grades: RevisionGradingResult[],
@@ -101,7 +105,7 @@ export function computeSkillStatistics(
   const subjects: readonly Subject[] = subjectFilter === 'all' ? SUBJECTS : [subjectFilter];
   const bySkill = new Map<string, SkillObservation[]>();
 
-  for (const grade of grades) {
+  for (const grade of latestGradePerTask(grades)) {
     const subject = grade.subject || 'math';
     if (!subjects.includes(subject)) continue;
 

@@ -10,6 +10,9 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `SKILL_LABELS`, `normalizeSkillKey`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
 | `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, `skillScoreForTask`, `recencyWeight`, `SKILL_RECENCY_HALF_LIFE_DAYS` |
 | `grades.ts`        | `groupByExam`, `formatPoints`, `gradeTitle`, `subjectLabel`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
+| `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
+| `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |
+| `errorClasses.ts`  | `errorClassLabel(code, 'fi' \| 'en')`, `toErrorClass(code)`, `ERROR_CLASS_LABELS`, type `LabelLanguage` (T4) |
 | `latexSegments.ts` | `parseLatexSegments(text)` → text / inline-math / display-math segments                                   |
 | `richText.ts`      | `parseRichText(text)` → `RichBlock[]` (markdown + math), types `RichBlock`, `RichInline`, `RichListItem`    |
 
@@ -53,6 +56,42 @@ averagePerformance = round(Σ weight_i · score_i / Σ weight_i)
 70 % bar for the "mastered" count. Each evidence item keeps the task's own percentage; its `notes` is the
 `pointsLostExplanation` when the task lost points, else `whatIsCorrect`.
 
+Each task counts once, with its latest grade: a grade's `attempts` are never counted, and of several saved grades of
+the same Valkolakki task (same `examKey` and first `taskId`, the server's regrade rule) only the newest counts
+(`latestGradePerTask`). The server already replaces a regraded task, but merged backups (T9) can hold both.
+
+### Attempts (T2)
+
+`attemptHistory(revision)` is every attempt at the task, oldest first: `revision.attempts` (malformed entries
+skipped, sorted by date) and then the grade itself, always last. `attemptSummary(revision)` is the line for it,
+"4 → 7 → 9 p" (Finnish decimal comma).
+
+### Progress and trends (T7)
+
+`progressSeries(grades, subject | 'all')` is one `ProgressPoint` per counted task (the same tasks as the Skills
+statistics), oldest first: `percentage` is the task's result, `rollingAverage` the mean of it and up to 4 points
+before it (`PROGRESS_ROLLING_WINDOW`), both rounded to 0.1. `subjectProgress(grades)` gives it per subject.
+
+`computeSkillTrends(grades, subject | 'all', now?)` is one `SkillTrendDetail` (a `SkillTrend` plus the window
+numbers) per skill of the subject. `points` hold the skill's own score per task (`skillScoreForTask`). The direction
+compares the mean in the last 30 days with the 30 days before, ending at `now` (default: the newest graded task in the
+filter, so no clock is read):
+
+```
+either window empty                                   → insufficient_data (change 0)
+either window has < 2 tasks, or |difference| < 10 pp → flat
+otherwise                                             → up / down           (TREND_RULE)
+```
+
+`change` is the last rolling average minus the first over all `points` (the contract's definition); show `direction`
+as the arrow.
+
+### Error classes (T4)
+
+`errorClassLabel(code, 'fi' | 'en')` gives the label of an `ErrorClass` ("Laskuvirhe" / "Calculation error").
+`toErrorClass(code)` maps a stored value to an `ErrorClass`, forgiving case, spaces and hyphens; anything else is
+`other` ("Muu virhe" / "Other error").
+
 ### Rich text
 
 `parseRichText(text)` turns model feedback into blocks: `paragraph` (inlines `text`, `bold`, `italic`, `inline-math`,
@@ -64,5 +103,6 @@ item) and `display-math`. Math is found first with `parseLatexSegments`, so mark
 
 - `skills.test.ts` snapshots a table of phrases → `canonicalizeSkill` / `inferSkillFromText` in
   `__snapshots__/skills.txt` (updated in Round 1 for S1 and S2), and asserts the S1/S2 cases and negative cases.
-- `skillStats.test.ts`, `grades.test.ts`, `latexSegments.test.ts`, `richText.test.ts`: one file per module.
+- `skillStats.test.ts`, `grades.test.ts`, `latexSegments.test.ts`, `richText.test.ts`, `attempts.test.ts`,
+  `progress.test.ts`, `errorClasses.test.ts`: one file per module.
 - `__fixtures__/sample-revisions.json` is a saved grade in the format of `data/revisions.json`.
