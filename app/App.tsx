@@ -3,6 +3,7 @@ import { Navigation, PAGE_WIDTH } from './components/Navigation';
 import { AnswersView } from './components/AnswersView';
 import { GradeDetail } from './components/GradeDetail';
 import { SkillsView } from './components/SkillsView';
+import { SetupView } from './components/SetupView';
 import { LoadError } from './components/LoadError';
 import { PageSkeleton } from './components/Skeleton';
 import { NotFound } from './components/NotFound';
@@ -49,7 +50,10 @@ export default function App() {
   );
 
   let content: ReactNode;
-  if (status === 'loading') {
+  if (route.page === 'setup') {
+    // The setup check doesn't need the grades, and is most useful when they fail to load.
+    content = <SetupView />;
+  } else if (status === 'loading') {
     content = <PageSkeleton />;
   } else if (status === 'error') {
     content = <LoadError retrying={retrying} onRetry={retry} />;
@@ -59,19 +63,29 @@ export default function App() {
   } else if (route.page === 'skills') {
     content = <SkillsView revisions={visibleGrades} />;
   } else {
-    content = <AnswersView grades={visibleGrades} filter={filter} onFilterChange={setFilter} onDelete={deleteGrade} />;
+    content = (
+      <AnswersView
+        grades={visibleGrades}
+        filter={filter}
+        onFilterChange={setFilter}
+        onDelete={deleteGrade}
+        onReload={retry}
+      />
+    );
   }
 
   return (
     <div className="min-h-screen bg-zinc-100/60 text-zinc-900 flex flex-col font-sans">
       <Navigation
-        currentPage={route.page === 'skills' ? 'skills' : 'answers'}
+        currentPage={route.page === 'grade' ? 'answers' : route.page}
         answerCount={status === 'ready' ? visibleGrades.length : 0}
       />
 
       <main className="flex-1 pb-24 pt-8">
         <div className={`${PAGE_WIDTH} space-y-6`}>
-          {status === 'ready' && refreshFailed && <LoadError stale retrying={retrying} onRetry={retry} />}
+          {status === 'ready' && refreshFailed && route.page !== 'setup' && (
+            <LoadError stale retrying={retrying} onRetry={retry} />
+          )}
           {content}
         </div>
       </main>

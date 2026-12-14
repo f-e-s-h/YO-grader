@@ -13,6 +13,7 @@ export const fi = {
   nav: {
     answers: 'Vastaukset',
     skills: 'Taidot',
+    setup: 'Asennuksen tarkistus',
   },
   load: {
     loading: 'Ladataan arvioita…',
@@ -21,6 +22,7 @@ export const fi = {
     staleBody: 'Arvioiden päivitys epäonnistui. Näytetään viimeksi ladatut arviot.',
     retry: 'Yritä uudelleen',
     retrying: 'Ladataan…',
+    setupLink: 'Avaa asennuksen tarkistus',
   },
   subjects: {
     math: 'Matematiikka',
@@ -40,12 +42,31 @@ export const fi = {
   answers: {
     heading: 'Vastaukset',
     intro:
-      'Valkolakissa kirjoittamasi vastaukset arvioituna kunkin tehtävän *hyvän vastauksen piirteiden* (HVP) mukaan, kokeittain ryhmiteltynä. Kun arvioit tehtävän uudelleen, uusi arvio korvaa vanhan.',
+      'Valkolakissa kirjoittamasi vastaukset arvioituna kunkin tehtävän *hyvän vastauksen piirteiden* (HVP) mukaan, kokeittain ryhmiteltynä. Kun arvioit tehtävän uudelleen, uusi arvio korvaa vanhan, ja aiemmat pisteet jäävät yrityshistoriaan.',
     tasksGraded: (n: number) => `${n} ${n === 1 ? 'tehtävä' : 'tehtävää'} arvioitu`,
     openOnValkolakki: 'Avaa Valkolakissa',
     lowConfidence: 'epävarma arvio',
     deleteTitle: 'Poista arvio',
     deleteLabel: (title: string) => `Poista arvio: ${title}`,
+  },
+  backup: {
+    label: 'Varmuuskopio',
+    export: 'Vie',
+    exportTitle: 'Lataa kaikki arviot yhteen JSON-tiedostoon',
+    exporting: 'Viedään…',
+    exportFailed: (reason: string) => `Vienti epäonnistui: ${reason}`,
+    import: 'Tuo',
+    importTitle: 'Tuo arviot aiemmin viedystä varmuuskopiosta',
+    importing: 'Tuodaan…',
+    importDone: (added: number, replaced: number, kept: number) =>
+      `Varmuuskopio tuotu: **${added}** uutta, **${replaced}** korvattu uudemmalla, **${kept}** ennallaan.`,
+    importFailed: (reason: string) => `Tuonti epäonnistui: ${reason}`,
+    readError: {
+      not_json: 'tiedosto ei ole JSON-muodossa.',
+      not_backup: 'tiedosto ei ole YO Graderin varmuuskopio.',
+      unsupported_version: 'tämän varmuuskopion muotoa ei tueta. Päivitä YO Grader.',
+    },
+    dismiss: 'Sulje',
   },
   filters: {
     label: 'Suodata arvioita',
@@ -67,6 +88,46 @@ export const fi = {
       'Paina **Arvioi YO Graderilla**. Pidä tämä sovellus käynnissä: arvio tallentuu tänne.',
     ],
     more: 'Tarkemmat ohjeet ovat YO Grader -kansion README.md-tiedostossa.',
+    setupLink: 'Tarkista asennus: palvelin, API-avaimet ja laajennus',
+  },
+  setup: {
+    heading: 'Asennuksen tarkistus',
+    intro:
+      'Näet tästä, onko YO Grader valmis arvioimaan: vastaako palvelin, onko API-avain asetettu ja miten laajennus liitetään.',
+    recheck: 'Tarkista uudelleen',
+    checking: 'Tarkistetaan…',
+    server: {
+      title: 'Palvelin',
+      ok: 'Palvelin vastaa.',
+      down: 'Palvelin ei vastaa. Käynnistä se komennolla `npm run dev` ja pidä pääte auki.',
+      version: 'Versio',
+      unknownVersion: 'tuntematon',
+      oldServer:
+        'Palvelin on vanhempi kuin tämä sovellus eikä kerro avaimistaan. Hae uusin koodi ja käynnistä se uudelleen.',
+    },
+    providers: {
+      title: 'API-avaimet',
+      intro: 'Näytetään vain, onko avain asetettu, ei koskaan itse avainta.',
+      yes: 'Asetettu',
+      no: 'Ei asetettu',
+      unknown: 'Ei tiedossa',
+      none: 'Yhtään avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tai `GEMINI_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
+      both: 'DeepSeek arvioi, ja Gemini on varalla.',
+      one: (provider: string) => `${provider} arvioi. Toinen avain on vapaaehtoinen varamalli.`,
+    },
+    extension: {
+      title: 'Selainlaajennus',
+      steps: [
+        '`npm run setup` rakentaa laajennuksen kansioon `extension/dist` (tai `npm run build:extension`).',
+        'Avaa Chromessa tai Edgessä `chrome://extensions` ja laita **Kehittäjätila** päälle (oikea yläkulma).',
+        'Valitse **Lataa pakkaamaton** ja kansio `extension/dist`.',
+        'Avaa koe Valkolakissa, avaa tehtävän *Hyvän vastauksen piirteet* ja paina **Arvioi YO Graderilla**.',
+      ],
+      idNote:
+        'Valinnainen: kopioi laajennuksen tunnus tiedostoon `.env` muodossa `EXTENSION_ID="..."`, niin sovellus hyväksyy vain oman laajennuksesi pyynnöt. Laajennuksen asetuksista (oikea klikkaus **YO ✓** -kuvakkeeseen → Asetukset) voit tarkistaa yhteyden.',
+      rebuild:
+        'Uuden koodin jälkeen: `npm run build:extension` ja laajennuksen päivityspainike ↻ sivulla `chrome://extensions`.',
+    },
   },
   toast: {
     deleted: (title: string) => `${title} poistettu.`,
@@ -100,6 +161,25 @@ export const fi = {
     noDeductions: 'Ei vähennyksiä.',
     defaultDeduction: 'Pisteitä vähennettiin HVP:n mukaan.',
     errorType: 'Virhetyyppi:',
+    submission: {
+      answer: 'Vastauksesi',
+      task: 'Tehtävä',
+      hvp: 'Hyvän vastauksen piirteet (HVP)',
+      hvpVersion: (version: string) => `HVP: ${version}`,
+      images: (n: number) =>
+        `${n} ${n === 1 ? 'liitetty kuva lähetettiin' : 'liitettyä kuvaa lähetettiin'} arvioitavaksi. Kuvia ei tallenneta.`,
+      empty: '(tyhjä)',
+    },
+    attempts: {
+      attempt: (n: number) => `Yritys ${n}`,
+      history: 'Pisteet yrityksittäin',
+      chartLabel: (points: string) => `Pisteet yrityksittäin: ${points}`,
+      pointTitle: (n: number, date: string, points: string) => `Yritys ${n}, ${date}: ${points}`,
+    },
+    grader: {
+      label: 'Arvioija',
+      seconds: (s: string) => `${s} s`,
+    },
     modelApproach: 'Mallivastaus (HVP:n pohjalta)',
     otherMethods: 'Muut hyväksytyt tavat:',
     skills: 'Taidot:',
@@ -117,9 +197,29 @@ export const fi = {
     kpiGraded: 'Arvioidut vastaukset',
     kpiGradedCaption: 'laajennuksesta',
     kpiMastered: 'Hallussa',
-    kpiMasteredCaption: 'taitoa, joissa vähintään 70 % ja 3 tai useampi tehtävä',
+    kpiMasteredCaption: (percent: number, tasks: number) =>
+      `taitoa, joissa vähintään ${percent} % ja ${tasks} tai useampi tehtävä`,
     kpiNeedsWork: 'Harjoiteltavaa',
-    kpiNeedsWorkCaption: 'taitoa, joissa alle 65 % ja 3 tai useampi tehtävä',
+    kpiNeedsWorkCaption: (percent: number, tasks: number) =>
+      `taitoa, joissa alle ${percent} % ja ${tasks} tai useampi tehtävä`,
+    progress: {
+      heading: 'Edistyminen',
+      intro: (window: number) =>
+        `Pisteet näyttävät kunkin arvion tuloksen, viiva ${window} viimeisimmän arvion liukuvan keskiarvon.`,
+      result: 'Arvion tulos',
+      average: 'Liukuva keskiarvo',
+      noData: 'Ei vielä arvioita.',
+      chartLabel: (subject: string, count: number, last: number) =>
+        `${subject}: ${count} ${count === 1 ? 'arvio' : 'arviota'}, viimeisin liukuva keskiarvo ${last} %`,
+      pointTitle: (date: string, percent: number, average: number) => `${date}: ${percent} % (keskiarvo ${average} %)`,
+      latest: (percent: number) => `Nyt ${percent} %`,
+    },
+    trend: {
+      up: (change: number) => `Nousussa (+${change} %-yks.)`,
+      down: (change: number) => `Laskussa (${change} %-yks.)`,
+      flat: 'Ennallaan',
+      insufficient: 'Liian vähän arvioita suunnan näkemiseen',
+    },
     info: 'Jokainen arvioitu vastaus kertoo jotain tehtävän taidoista. Heikko tulos vain 1–2 tehtävästä on *liian vähän näyttöä*, ei vielä todellinen heikkous. Avaa taito nähdäksesi sen tehtävät.',
     show: 'Näytä:',
     allSkills: (n: number) => `Kaikki taidot (${n})`,
@@ -129,6 +229,7 @@ export const fi = {
       skill: 'Taito',
       subject: 'Aine',
       performance: 'Osaaminen',
+      trend: 'Suunta',
       evidence: 'Näyttö',
       confidence: 'Luotettavuus',
       details: 'Tehtävät',

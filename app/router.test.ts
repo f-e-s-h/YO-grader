@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHash, routeHash, Route } from './router';
 
-test('parseHash: the three routes', () => {
+test('parseHash: the four routes', () => {
   assert.deepEqual(parseHash('#/answers'), { page: 'answers' });
   assert.deepEqual(parseHash('#/skills'), { page: 'skills' });
+  assert.deepEqual(parseHash('#/setup'), { page: 'setup' });
   assert.deepEqual(parseHash('#/answers/rev_1789388675876_whj91'), { page: 'grade', id: 'rev_1789388675876_whj91' });
   assert.deepEqual(parseHash('#/answers/'), { page: 'answers' }, 'a trailing slash is ignored');
 });
@@ -19,6 +20,7 @@ test('routeHash and parseHash round-trip, ids with special characters included',
   const routes: Route[] = [
     { page: 'answers' },
     { page: 'skills' },
+    { page: 'setup' },
     { page: 'grade', id: 'rev_1' },
     { page: 'grade', id: 'odd id/with#chars?&ä' },
   ];
