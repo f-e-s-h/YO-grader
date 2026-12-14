@@ -6,10 +6,13 @@
  *
  * Files (each ends with one newline, which is not part of the text):
  * - system-template.md   the system prompt, with {{roleLine}}, {{commonInput}}, {{subjectRules}},
- *                        {{commonScoring}}, {{languageLine}}, {{skillKeys}} and {{outputSchema}}
+ *                        {{commonScoring}}, {{languageLine}}, {{skillKeys}}, {{errorClassList}} and
+ *                        {{outputSchema}}
  * - common-input.md      what the model receives and how to read it
  * - common-scoring.md    how to score this one answer
- * - output-schema.md     the JSON shape, with {{subject}}
+ * - output-schema.md     the JSON shape, with {{subject}} and {{errorClasses}}
+ * - error-classes.md     one "<ErrorClass>: <when to use it>" line per value of ERROR_CLASSES (T4); the
+ *                        values and their order come from the contract, the file only describes them
  * - roles/*.md           the subject (and math level) the grader is for
  * - subjects/*.md        each subject's YTL grading rules; math is math-common.md with
  *                        {{mathStructure}} filled from math-structure-pitka.md or -lyhyt.md
@@ -18,7 +21,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Subject } from '@contract/types';
+import { ERROR_CLASSES, type Subject } from '@contract/types';
 import { SKILLS_BY_SUBJECT } from '@domain/skills';
 
 export type MathLevel = 'pitka' | 'lyhyt';
@@ -73,6 +76,45 @@ function skillKeyList(subject: Subject): string {
 }
 
 /**
+ * T4: what each ErrorClass means, from error-classes.md. A line for a class that is not in the contract, or a
+ * second line for one class, is an error in this lane's file and throws. A contract class with no line is still
+ * listed, without a description (see errorClassList), so a new class in the contract never stops grading; the
+ * prompts test flags it.
+ */
+function errorClassDescriptions(): Map<string, string> {
+  const descriptions = new Map<string, string>();
+  for (const line of readPrompt('error-classes.md').split('\n')) {
+    const match = /^(\w+): (.+)$/.exec(line);
+    if (!match) throw new Error(`error-classes.md: expected "<class>: <description>", got "${line}".`);
+    const [, name, description] = match;
+    if (!(ERROR_CLASSES as readonly string[]).includes(name)) {
+      throw new Error(`error-classes.md describes "${name}", which is not in ERROR_CLASSES.`);
+    }
+    if (descriptions.has(name)) throw new Error(`error-classes.md describes "${name}" twice.`);
+    descriptions.set(name, description);
+  }
+  return descriptions;
+}
+
+/**
+ * The errorClassification values, one "- value: description" line each (just "- value" for a class that
+ * error-classes.md doesn't describe yet), in contract order.
+ */
+function errorClassList(): string {
+  const descriptions = errorClassDescriptions();
+  return ERROR_CLASSES.map((name) => {
+    const description = descriptions.get(name);
+    return description ? `- ${name}: ${description}` : `- ${name}`;
+  }).join('\n');
+}
+
+/** T4: the ERROR_CLASSES values that error-classes.md doesn't describe; the prompts test expects none. */
+export function undescribedErrorClasses(): string[] {
+  const descriptions = errorClassDescriptions();
+  return ERROR_CLASSES.filter((name) => !descriptions.has(name));
+}
+
+/**
  * System prompt for grading ONE typed exam answer against its HVP.
  * Output is strict JSON shaped like a single-task RevisionGradingResult.
  */
@@ -88,7 +130,8 @@ export function getTypedAnswerSystemPrompt(
     commonScoring: readPrompt('common-scoring.md'),
     languageLine: readPrompt(language === 'fi' ? 'languages/fi.md' : 'languages/en.md'),
     skillKeys: skillKeyList(subject),
-    outputSchema: fill(readPrompt('output-schema.md'), { subject }),
+    errorClassList: errorClassList(),
+    outputSchema: fill(readPrompt('output-schema.md'), { subject, errorClasses: ERROR_CLASSES.join(' | ') }),
   });
 }
 

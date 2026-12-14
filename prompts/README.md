@@ -14,7 +14,8 @@ The text the grading model receives, one file per block, assembled by `loader.ts
 | `{{commonScoring}}` | `common-scoring.md`                                                       |
 | `{{languageLine}}`  | `languages/fi.md` or `languages/en.md`                                    |
 | `{{skillKeys}}`     | the subject's skill keys from `@domain/skills`, quoted                    |
-| `{{outputSchema}}`  | `output-schema.md`, with `{{subject}}` filled in                          |
+| `{{errorClassList}}` | one `- <class>: <description>` line per value of `ERROR_CLASSES` (`@contract/types`), in contract order, described by `error-classes.md` |
+| `{{outputSchema}}`  | `output-schema.md`, with `{{subject}}` and `{{errorClasses}}` (`ERROR_CLASSES` joined with ` \| `) filled in |
 
 `buildTypedAnswerUserPrompt(input)` builds the user message (exam, task, maximum score, HVP version, task text, HVP,
 answer, image count) in code.
@@ -22,6 +23,11 @@ answer, image count) in code.
 The files are read at runtime from `path.join(process.cwd(), 'prompts')` and cached, so the server must run from the
 repo root (as `npm run dev` and `npm start` do). Each file's final newline is not part of the text. An unknown
 placeholder throws.
+
+`error-classes.md` only describes the error classes (T4): one `<class>: <description>` line per value. The values
+and their order come from the contract's `ERROR_CLASSES`. The loader throws if the file describes a class twice or one
+that is not in the contract. A contract class with no line is still listed to the model, without a description, so
+grading keeps working; the test `error-classes.md describes every value of ERROR_CLASSES` fails until it gets one.
 
 ## Tests
 

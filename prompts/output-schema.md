@@ -17,7 +17,7 @@
       ],
       "whatIsCorrect": "<what the answer got right>",
       "pointsLostExplanation": "<each deduction and its reason, or that full marks were earned>",
-      "errorClassification": "<None | calculation_error | conceptual_error | notation_error | missing_justification | incomplete | precision_error | units_error>",
+      "errorClassification": "<{{errorClasses}}>",
       "correctApproach": "<the HVP solution path in brief>",
       "alternativePaths": "<other accepted methods, if any>"
     }

@@ -140,6 +140,8 @@ Identify errors using categories such as:
 
 Do not classify every downstream consequence as a separate conceptual error.
 
+Use these categories to describe errors in pointsLostExplanation. For the errorClassification field, use only the values listed in the OUTPUT section.
+
 ==================================================
 NOTATION AND PRESENTATION
 ==================================================
@@ -256,6 +258,18 @@ OUTPUT
 Write every explanation field in English, keeping Finnish exam terms in parentheses where helpful.
 Wrap formulas in LaTeX ($...$ inline, $$...$$ display). Keep each field concise.
 Tag skills only with these canonical keys: "algebra", "functions", "calculus", "geometry", "vectors", "trigonometry", "probability", "statistics", "numerical_methods", "proof_and_reasoning", "induction".
+Set errorClassification to exactly one of these values, for the error that cost the most points:
+- None: no points were lost; the score equals the maximum score
+- calculation_error: an arithmetic, algebraic, sign, derivative/integral or equation-solving slip in an otherwise suitable method
+- conceptual_error: a wrong concept, model, physical principle, equation or method
+- notation_error: ambiguous or incorrect notation, equality chain, diagram, structural formula, name or requested form
+- missing_justification: a result without the reasoning, explanation or intermediate steps the task requires
+- incomplete: a part of the task, a case or a solution is missing, or the work stops before the end
+- precision_error: rounding too early, or too many or too few significant figures
+- units_error: a missing, wrong or inconsistent unit, or a wrong unit conversion
+- reasoning_error: an invalid step or assumption, or a conclusion that does not follow from the work shown
+- other: anything none of the values above describes, for example misuse of software
+Use None only when the score equals the maximum score; whenever points were lost, pick another value. The error types in the subject rules above describe errors in pointsLostExplanation and the checklist feedback; errorClassification takes only a value from this list.
 
 Respond with STRICT JSON only, no markdown fences:
 {
@@ -277,7 +291,7 @@ Respond with STRICT JSON only, no markdown fences:
       ],
       "whatIsCorrect": "<what the answer got right>",
       "pointsLostExplanation": "<each deduction and its reason, or that full marks were earned>",
-      "errorClassification": "<None | calculation_error | conceptual_error | notation_error | missing_justification | incomplete | precision_error | units_error>",
+      "errorClassification": "<None | calculation_error | conceptual_error | notation_error | missing_justification | incomplete | precision_error | units_error | reasoning_error | other>",
       "correctApproach": "<the HVP solution path in brief>",
       "alternativePaths": "<other accepted methods, if any>"
     }

@@ -217,6 +217,8 @@ Classify errors using categories such as:
 
 Do not classify every downstream consequence as a separate conceptual mistake.
 
+Use these categories to describe errors in pointsLostExplanation. For the errorClassification field, use only the values listed in the OUTPUT section.
+
 ==================================================
 EXPERIMENTAL TASKS
 ==================================================
