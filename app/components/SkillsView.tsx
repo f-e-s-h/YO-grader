@@ -1,13 +1,26 @@
 import { useMemo, useState, Fragment } from 'react';
-import { ConfidenceLevel, RevisionGradingResult, SkillStat, Subject } from '@contract/types';
-import { computeSkillStatistics } from '@domain/skillStats';
+import { ConfidenceLevel, RevisionGradingResult, SkillStat, SkillTrend, Subject } from '@contract/types';
+import { computeSkillStatistics, SKILL_THRESHOLDS } from '@domain/skillStats';
 import { SKILL_LABELS, SUBJECTS } from '@domain/skills';
 import { formatPoints } from '@domain/grades';
 import { LatexText } from './LatexText';
 import { InlineText } from './InlineText';
 import { useI18n } from '../i18n/I18nProvider';
 import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillStatus';
-import { Info, HelpCircle, ChevronDown, CheckCircle2, Flame, ListChecks } from 'lucide-react';
+// TODO(after Round 2): import progressSeries and computeSkillTrends from @domain (T7).
+import { computeSkillTrends, progressSeries, PROGRESS_WINDOW } from '../lib/pending-domain';
+import { ProgressChart } from './ProgressChart';
+import {
+  Info,
+  HelpCircle,
+  ChevronDown,
+  CheckCircle2,
+  Flame,
+  ListChecks,
+  TrendingUp,
+  TrendingDown,
+  MoveRight,
+} from 'lucide-react';
 
 interface SkillsViewProps {
   revisions: RevisionGradingResult[];
@@ -33,7 +46,34 @@ const CONFIDENCE_CLASS: Record<ConfidenceLevel, string> = {
   Low: 'bg-zinc-100 text-zinc-600 border-zinc-200',
 };
 
-const rowKeyOf = (row: SkillStat) => `${row.subject}-${row.skill}`;
+const rowKeyOf = (row: Pick<SkillStat, 'subject' | 'skill'>) => `${row.subject}-${row.skill}`;
+
+/** T7: an arrow for the way a skill is going; nothing while there are too few grades to tell. */
+function TrendArrow({ trend }: { trend?: SkillTrend }) {
+  const { t } = useI18n();
+  if (!trend || trend.direction === 'insufficient_data') return null;
+  const label =
+    trend.direction === 'up'
+      ? t.skills.trend.up(trend.change)
+      : trend.direction === 'down'
+        ? t.skills.trend.down(trend.change)
+        : t.skills.trend.flat;
+  const Icon = trend.direction === 'up' ? TrendingUp : trend.direction === 'down' ? TrendingDown : MoveRight;
+  const tone =
+    trend.direction === 'up' ? 'text-emerald-600' : trend.direction === 'down' ? 'text-rose-600' : 'text-zinc-400';
+  return (
+    <span title={label} className={`inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums ${tone}`}>
+      <Icon className="w-4 h-4" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+      {trend.direction !== 'flat' && (
+        <span aria-hidden="true">
+          {trend.change > 0 ? '+' : '−'}
+          {Math.abs(trend.change)}
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function SkillsView({ revisions }: SkillsViewProps) {
   const { t } = useI18n();
@@ -43,6 +83,19 @@ export function SkillsView({ revisions }: SkillsViewProps) {
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
 
   const stats = useMemo(() => computeSkillStatistics(revisions, subjectFilter), [revisions, subjectFilter]);
+  const trends = useMemo(() => {
+    const byKey = new Map<string, SkillTrend>();
+    for (const trend of computeSkillTrends(revisions, subjectFilter)) byKey.set(rowKeyOf(trend), trend);
+    return byKey;
+  }, [revisions, subjectFilter]);
+  const progress = useMemo(
+    () =>
+      (subjectFilter === 'all' ? SUBJECTS : [subjectFilter])
+        .map((subject) => ({ subject, points: progressSeries(revisions, subject) }))
+        // With every subject shown, only those that have grades; a chosen subject is always shown.
+        .filter((series) => subjectFilter !== 'all' || series.points.length > 0),
+    [revisions, subjectFilter]
+  );
 
   // Every count and filter goes through skillStatus (row.statusType), so they can't disagree with the row badges.
   const masteredCount = stats.filter(isMastered).length;
@@ -69,6 +122,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
         <div className="w-16 bg-zinc-100 rounded-full h-1.5 hidden sm:block overflow-hidden" aria-hidden="true">
           <div className={`h-1.5 rounded-full ${tone.bar}`} style={{ width: `${perf}%` }} />
         </div>
+        <TrendArrow trend={trends.get(rowKeyOf(row))} />
       </div>
     );
   };
@@ -142,7 +196,9 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-emerald-700">{masteredCount}</span>
-            <span className="text-xs text-zinc-500">{t.skills.kpiMasteredCaption}</span>
+            <span className="text-xs text-zinc-500">
+              {t.skills.kpiMasteredCaption(SKILL_THRESHOLDS.masteredFrom, SKILL_THRESHOLDS.minEvidence)}
+            </span>
           </div>
         </div>
 
@@ -155,10 +211,33 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-rose-700">{needsWorkCount}</span>
-            <span className="text-xs text-zinc-500">{t.skills.kpiNeedsWorkCaption}</span>
+            <span className="text-xs text-zinc-500">
+              {t.skills.kpiNeedsWorkCaption(SKILL_THRESHOLDS.weakBelow, SKILL_THRESHOLDS.minEvidence)}
+            </span>
           </div>
         </div>
       </div>
+
+      {/* T7: progress over time, one chart per subject */}
+      {revisions.length > 0 && (
+        <section aria-labelledby="progress-heading" className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 id="progress-heading" className="text-base font-semibold text-zinc-900">
+              {t.skills.progress.heading}
+            </h3>
+            <p className="text-xs text-zinc-500">{t.skills.progress.intro(PROGRESS_WINDOW)}</p>
+          </div>
+          <div
+            className={`grid gap-3 ${progress.length > 1 ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 max-w-2xl'}`}
+          >
+            {progress.map((series) => (
+              <Fragment key={series.subject}>
+                <ProgressChart subject={series.subject} points={series.points} />
+              </Fragment>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-4 text-xs text-zinc-700 flex items-start gap-3">
         <Info className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />

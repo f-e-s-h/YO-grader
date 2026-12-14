@@ -11,6 +11,7 @@ export const en: Messages = {
   nav: {
     answers: 'Answers',
     skills: 'Skills',
+    setup: 'Setup check',
   },
   load: {
     loading: 'Loading grades…',
@@ -19,6 +20,7 @@ export const en: Messages = {
     staleBody: "Couldn't refresh the grades. Showing the ones loaded last.",
     retry: 'Retry',
     retrying: 'Loading…',
+    setupLink: 'Open the setup check',
   },
   subjects: {
     math: 'Math',
@@ -38,12 +40,31 @@ export const en: Messages = {
   answers: {
     heading: 'Answers',
     intro:
-      "Your answers graded on Valkolakki against each task's *hyvän vastauksen piirteet* (HVP), grouped by exam. Grading a task again replaces its earlier grade.",
+      "Your answers graded on Valkolakki against each task's *hyvän vastauksen piirteet* (HVP), grouped by exam. Grading a task again replaces its earlier grade; the earlier points stay in its attempt history.",
     tasksGraded: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} graded`,
     openOnValkolakki: 'Open on Valkolakki',
     lowConfidence: 'low confidence',
     deleteTitle: 'Delete this grade',
     deleteLabel: (title: string) => `Delete the grade for ${title}`,
+  },
+  backup: {
+    label: 'Backup',
+    export: 'Export',
+    exportTitle: 'Download every grade as one JSON file',
+    exporting: 'Exporting…',
+    exportFailed: (reason: string) => `Export failed: ${reason}`,
+    import: 'Import',
+    importTitle: 'Import grades from a backup you exported earlier',
+    importing: 'Importing…',
+    importDone: (added: number, replaced: number, kept: number) =>
+      `Backup imported: **${added}** new, **${replaced}** replaced by a newer grade, **${kept}** unchanged.`,
+    importFailed: (reason: string) => `Import failed: ${reason}`,
+    readError: {
+      not_json: "the file isn't JSON.",
+      not_backup: "the file isn't a YO Grader backup.",
+      unsupported_version: "this backup's format isn't supported. Update YO Grader.",
+    },
+    dismiss: 'Dismiss',
   },
   filters: {
     label: 'Filter grades',
@@ -65,6 +86,44 @@ export const en: Messages = {
       'Click **Arvioi YO Graderilla**. Keep this app running: the grade is saved here.',
     ],
     more: 'The full steps are in README.md in the YO Grader folder.',
+    setupLink: 'Check your setup: server, API keys and extension',
+  },
+  setup: {
+    heading: 'Setup check',
+    intro:
+      'Whether YO Grader is ready to grade: is the server answering, is an API key set, and how to connect the extension.',
+    recheck: 'Check again',
+    checking: 'Checking…',
+    server: {
+      title: 'Server',
+      ok: 'The server is answering.',
+      down: "The server isn't answering. Start it with `npm run dev` and keep that terminal open.",
+      version: 'Version',
+      unknownVersion: 'unknown',
+      oldServer: "The server is older than this app and doesn't report its keys. Pull the latest code and restart it.",
+    },
+    providers: {
+      title: 'API keys',
+      intro: 'Only whether a key is set is shown, never the key itself.',
+      yes: 'Set',
+      no: 'Not set',
+      unknown: 'Unknown',
+      none: "No key is set, so grading won't work. Add `DEEPSEEK_API_KEY` or `GEMINI_API_KEY` to `.env` and restart the app.",
+      both: 'DeepSeek grades, with Gemini as the backup.',
+      one: (provider: string) => `${provider} grades. The other key is an optional backup.`,
+    },
+    extension: {
+      title: 'Browser extension',
+      steps: [
+        '`npm run setup` builds the extension into `extension/dist` (or run `npm run build:extension`).',
+        'In Chrome or Edge, open `chrome://extensions` and turn on **Developer mode** (top right).',
+        'Click **Load unpacked** and choose the `extension/dist` folder.',
+        "Open an exam on Valkolakki, open a task's *Hyvän vastauksen piirteet* and press **Arvioi YO Graderilla**.",
+      ],
+      idNote:
+        'Optional: copy the extension\'s ID into `.env` as `EXTENSION_ID="..."` so the app accepts requests only from your own extension. The extension\'s Options page (right-click the **YO ✓** icon → Options) can test the connection.',
+      rebuild: 'After pulling new code: `npm run build:extension`, then the reload ↻ icon on `chrome://extensions`.',
+    },
   },
   toast: {
     deleted: (title: string) => `${title} deleted.`,
@@ -98,6 +157,25 @@ export const en: Messages = {
     noDeductions: 'None.',
     defaultDeduction: 'Points deducted per the HVP.',
     errorType: 'Error type:',
+    submission: {
+      answer: 'Your answer',
+      task: 'Task',
+      hvp: 'Features of a good answer (HVP)',
+      hvpVersion: (version: string) => `HVP: ${version}`,
+      images: (n: number) =>
+        `${n} pasted ${n === 1 ? 'image was' : 'images were'} sent for grading. Images are not saved.`,
+      empty: '(empty)',
+    },
+    attempts: {
+      attempt: (n: number) => `Attempt ${n}`,
+      history: 'Points per attempt',
+      chartLabel: (points: string) => `Points per attempt: ${points}`,
+      pointTitle: (n: number, date: string, points: string) => `Attempt ${n}, ${date}: ${points}`,
+    },
+    grader: {
+      label: 'Graded by',
+      seconds: (s: string) => `${s} s`,
+    },
     modelApproach: 'Model approach (from the HVP)',
     otherMethods: 'Other accepted methods:',
     skills: 'Skills:',
@@ -115,9 +193,27 @@ export const en: Messages = {
     kpiGraded: 'Graded answers',
     kpiGradedCaption: 'from the extension',
     kpiMastered: 'Mastered',
-    kpiMasteredCaption: 'skills at 70 % or more, over 3 or more tasks',
+    kpiMasteredCaption: (percent: number, tasks: number) =>
+      `skills at ${percent} % or more, over ${tasks} or more tasks`,
     kpiNeedsWork: 'Needs work',
-    kpiNeedsWorkCaption: 'skills under 65 %, over 3 or more tasks',
+    kpiNeedsWorkCaption: (percent: number, tasks: number) => `skills under ${percent} %, over ${tasks} or more tasks`,
+    progress: {
+      heading: 'Progress',
+      intro: (window: number) => `Dots are each grade's result; the line is the rolling average of the last ${window}.`,
+      result: "A grade's result",
+      average: 'Rolling average',
+      noData: 'No grades yet.',
+      chartLabel: (subject: string, count: number, last: number) =>
+        `${subject}: ${count} ${count === 1 ? 'grade' : 'grades'}, latest rolling average ${last} %`,
+      pointTitle: (date: string, percent: number, average: number) => `${date}: ${percent} % (average ${average} %)`,
+      latest: (percent: number) => `Now ${percent} %`,
+    },
+    trend: {
+      up: (change: number) => `Improving (+${change} points)`,
+      down: (change: number) => `Slipping (${change} points)`,
+      flat: 'Steady',
+      insufficient: 'Too few grades to show a direction',
+    },
     info: 'Each graded answer adds evidence to the skills its task used. A low score from only 1–2 tasks is *not enough evidence* yet, not a real weakness. Open a skill to see the tasks behind it.',
     show: 'Show:',
     allSkills: (n: number) => `All skills (${n})`,
@@ -127,6 +223,7 @@ export const en: Messages = {
       skill: 'Skill',
       subject: 'Subject',
       performance: 'Performance',
+      trend: 'Trend',
       evidence: 'Evidence',
       confidence: 'Confidence',
       details: 'Tasks',

@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { InlineText } from './InlineText';
+import { routeHash } from '../router';
 
 interface LoadErrorProps {
   /** stale: grades were loaded before and are still shown; only the latest refresh failed. */
@@ -25,6 +26,14 @@ export function LoadError({ stale = false, retrying, onRetry }: LoadErrorProps) 
         <p className={`text-sm ${stale ? '' : 'mt-1'}`}>
           <InlineText text={stale ? t.load.staleBody : t.load.errorBody} />
         </p>
+        {!stale && (
+          <a
+            href={routeHash({ page: 'setup' })}
+            className="mt-2 inline-block text-sm font-medium underline underline-offset-2 hover:no-underline"
+          >
+            {t.load.setupLink}
+          </a>
+        )}
       </div>
       <button
         type="button"

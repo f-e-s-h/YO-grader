@@ -7,14 +7,18 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 **Key files**
 
 - `main.tsx`, `App.tsx`: entry point; App picks the page for the route and holds the load and Undo-delete state.
-- `router.ts`: hash routes `#/answers`, `#/answers/<id>`, `#/skills` (no router library).
+- `router.ts`: hash routes `#/answers`, `#/answers/<id>`, `#/skills`, `#/setup` (no router library).
 - `i18n/fi.ts`, `i18n/en.ts`: every UI string. Finnish is the default. Never hard-code UI text in a component; model
   feedback is never translated.
 - `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
-- `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`).
-- `components/AnswersView.tsx`: grades grouped by exam; `components/GradeDetail.tsx`: one grade.
-- `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`).
-- `components/LatexText.tsx`: text with KaTeX math (segments from `@domain/latexSegments`).
+- `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
+  `chartGeometry.ts`, `backup.ts`, `health.ts`, and the Round 2 stand-ins in `pending-domain.ts`).
+- `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
+  grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
+- `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
+  (T7, hand-written SVG). `components/SetupView.tsx`: the `#/setup` page (T10).
+- `components/LatexText.tsx`: model feedback as rich text (`@domain/richText`, T6); `rich={false}` for text that
+  isn't markdown (the student's answer, the task, the HVP).
 - `utils/scoreTone.ts`: Tailwind classes for score badges.
 - `index.css`, `index.html`: Tailwind entry and the page shell (Vite root is `app/`).
 
@@ -29,6 +33,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - Skill counts and filters come from `row.statusType` through `lib/skillStatus.ts`; never recompute them from
   percentages in a component.
 - Anything put into `innerHTML` that isn't KaTeX output is escaped with `lib/escapeHtml.ts`.
+- Optional contract fields (`submission`, `attempts`, `grader`) are missing on older grades: show nothing extra then.
+- No `@types/react` in the repo: a `key` on one of our own components fails `npm run lint`; wrap it in
+  `<Fragment key=…>`.
 
 **Must not touch:** `server/`, `prompts/`, `shared/`, `extension/`, root files (`package.json`, `vite.config.ts`,
 `tsconfig.json`, root `README.md`). The API response shapes come from `shared/contract/` and are frozen during a round.

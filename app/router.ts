@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 
-/** The app's pages, kept in the URL hash so Back, Forward and refresh work: #/answers, #/answers/<id>, #/skills. */
-export type Route = { page: 'answers' } | { page: 'grade'; id: string } | { page: 'skills' };
+/**
+ * The app's pages, kept in the URL hash so Back, Forward and refresh work: #/answers, #/answers/<id>, #/skills and
+ * #/setup (the Setup check, T10).
+ */
+export type Route = { page: 'answers' } | { page: 'grade'; id: string } | { page: 'skills' } | { page: 'setup' };
 
 export const DEFAULT_ROUTE: Route = { page: 'answers' };
 
@@ -10,6 +13,7 @@ export function parseHash(hash: string): Route | null {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '');
   if (path === '/answers') return { page: 'answers' };
   if (path === '/skills') return { page: 'skills' };
+  if (path === '/setup') return { page: 'setup' };
   const match = path.match(/^\/answers\/([^/]+)$/);
   if (match) {
     try {

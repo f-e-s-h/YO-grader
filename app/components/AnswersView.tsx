@@ -1,5 +1,15 @@
 import { useMemo } from 'react';
-import { ExternalLink, Trash2, ChevronRight, Puzzle, AlertTriangle, Search, X, FilterX } from 'lucide-react';
+import {
+  ExternalLink,
+  Trash2,
+  ChevronRight,
+  Puzzle,
+  AlertTriangle,
+  Search,
+  X,
+  FilterX,
+  Stethoscope,
+} from 'lucide-react';
 import { RevisionGradingResult, Subject } from '@contract/types';
 import { formatPoints, groupByExam } from '@domain/grades';
 import { SUBJECTS } from '@domain/skills';
@@ -15,12 +25,15 @@ import {
 } from '../lib/grades';
 import { routeHash } from '../router';
 import { InlineText } from './InlineText';
+import { BackupControls } from './BackupControls';
 
 interface AnswersViewProps {
   grades: RevisionGradingResult[];
   filter: AnswersFilter;
   onFilterChange: (filter: AnswersFilter) => void;
   onDelete: (grade: RevisionGradingResult) => void;
+  /** Reloads the grades (after an import). */
+  onReload: () => void;
 }
 
 /** groupByExam's key for grades without an exam (not exported by @domain/grades). */
@@ -43,6 +56,13 @@ function EmptyState() {
         ))}
       </ol>
       <p className="mt-3 text-xs text-zinc-500">{t.empty.more}</p>
+      <a
+        href={routeHash({ page: 'setup' })}
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:text-indigo-900"
+      >
+        <Stethoscope className="w-4 h-4" />
+        {t.empty.setupLink}
+      </a>
     </div>
   );
 }
@@ -126,7 +146,7 @@ function FilterBar({
   );
 }
 
-export function AnswersView({ grades, filter, onFilterChange, onDelete }: AnswersViewProps) {
+export function AnswersView({ grades, filter, onFilterChange, onDelete, onReload }: AnswersViewProps) {
   const { t } = useI18n();
   const titleOf = (grade: RevisionGradingResult) => gradeDisplayTitle(grade, t);
   const filtered = filterGrades(grades, filter, titleOf);
@@ -135,11 +155,14 @@ export function AnswersView({ grades, filter, onFilterChange, onDelete }: Answer
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">{t.answers.heading}</h2>
-        <p className="text-sm text-zinc-600 mt-1 max-w-3xl">
-          <InlineText text={t.answers.intro} />
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">{t.answers.heading}</h2>
+          <p className="text-sm text-zinc-600 mt-1 max-w-3xl">
+            <InlineText text={t.answers.intro} />
+          </p>
+        </div>
+        <BackupControls canExport={grades.length > 0} onImported={onReload} />
       </div>
 
       {grades.length === 0 ? (

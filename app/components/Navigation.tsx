@@ -1,8 +1,9 @@
+import { Stethoscope } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { Language, LANGUAGES } from '../i18n/language';
 import { routeHash } from '../router';
 
-export type NavigationPage = 'answers' | 'skills';
+export type NavigationPage = 'answers' | 'skills' | 'setup';
 
 interface NavigationProps {
   currentPage: NavigationPage;
@@ -36,7 +37,7 @@ function LanguageToggle() {
 
 export function Navigation({ currentPage, answerCount }: NavigationProps) {
   const { t } = useI18n();
-  const pages: { id: NavigationPage; label: string }[] = [
+  const pages: { id: Exclude<NavigationPage, 'setup'>; label: string }[] = [
     { id: 'answers', label: t.nav.answers },
     { id: 'skills', label: t.nav.skills },
   ];
@@ -82,6 +83,18 @@ export function Navigation({ currentPage, answerCount }: NavigationProps) {
               );
             })}
           </nav>
+          <a
+            id="nav-setup"
+            href={routeHash({ page: 'setup' })}
+            aria-current={currentPage === 'setup' ? 'page' : undefined}
+            title={t.nav.setup}
+            aria-label={t.nav.setup}
+            className={`p-2 rounded-md transition-colors ${
+              currentPage === 'setup' ? 'bg-zinc-900 text-white' : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100'
+            }`}
+          >
+            <Stethoscope className="w-4 h-4" />
+          </a>
           <LanguageToggle />
         </div>
       </div>
