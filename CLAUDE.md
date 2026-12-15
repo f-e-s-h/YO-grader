@@ -58,6 +58,7 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 | `npm test`                              | Unit tests: `**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/`, `tools/`.     |
 | `npm run test:extension`                | The extension's Playwright suite (needs `npx playwright install chromium` once).     |
 | `npm run build:extension`               | Builds the extension into `extension/dist/`.                                         |
+| `npm run build:portable`                | Portable Windows zip into `release/` (`tools/build-portable.mjs`; `release.yml` on `v*` tags). |
 | `npm run format` / `npm run format:check` | Prettier: format / check.                                                          |
 | `npm run lane:check -- <lane>[,<lane>]` | Fails if the branch changes a path outside the lanes. `--base <ref>` for another base. |
 | `npm run eval`                          | Grading regression set (`prompts/eval/run.ts`) against a running server. Costs API credits. |

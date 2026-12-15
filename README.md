@@ -28,6 +28,7 @@ your own computer, grouped by exam, and adds up to a picture of which skills kee
 
 - [How it fits together](#how-it-fits-together)
 - [Quick start](#quick-start)
+  - [Windows without admin rights (portable zip)](#windows-without-admin-rights-portable-zip)
 - [Tutorials](#tutorials)
   1. [Grade an answer on Valkolakki](#1-grade-an-answer-on-valkolakki)
   2. [Review your answers](#2-review-your-answers)
@@ -135,6 +136,28 @@ path). That's it: open an exam on Valkolakki and follow tutorial 1.
 > Optional: to make the app accept requests only from your own extension, copy the extension's ID from
 > `chrome://extensions` into `.env` as `EXTENSION_ID="..."` and restart the app. Leave it empty to accept any
 > extension. An unpacked extension's ID changes if you move the `YO-grader` folder; then update the ID or empty it.
+
+### Windows without admin rights (portable zip)
+
+On a school or work laptop where you can't install programs, use the portable version instead of steps 1–4. It
+brings its own Node.js, so you need no installer, no admin rights, no `git` and no `npm`.
+
+1. Download `YO-Grader-<version>-windows-x64-portable.zip` from the repository's **Releases** page and extract it
+   (right-click → **Extract All**) to a folder of your own, for example `Documents\YO Grader`. Don't run it from
+   inside the zip.
+2. Double-click **Start YO Grader.bat**. If Windows SmartScreen warns you, click **More info → Run anyway**.
+3. The first time, Notepad opens your settings file. Paste your API key (step 3 above) between the quotes, save and
+   close Notepad. The app starts and opens <http://localhost:3000>. Keep the black window open while you practise;
+   close it to stop the app.
+4. Install the extension as in step 5, choosing the `extension` folder inside `YO Grader`.
+
+Your grades are in `app\data` and your key in `app\.env`. To update, extract the new zip to a new folder and copy
+those two into its `app` folder (or use **Vie** (Export) and **Tuo** (Import) on the **Vastaukset** page). If your school has turned
+off **Developer mode** in Chrome and Edge, the extension can't be installed there: use your own computer instead,
+and don't try to get around the school's settings.
+
+To build the zip yourself: `npm run build:portable` (it lands in `release/`). Pushing a `v*` tag builds it on
+GitHub and attaches it to that release.
 
 ## Tutorials
 
@@ -395,6 +418,7 @@ YO-grader/
 | `npm run clean` | Deletes the build output (`dist/` and `extension/dist/`). |
 | `npm run lint` | Type-checks the whole project. |
 | `npm run build:extension` | Builds the browser extension into `extension/dist/`. |
+| `npm run build:portable` | Builds the portable Windows zip (own Node.js, no admin rights needed) into `release/`. |
 | `npm run test:extension` | Tests the extension's page reading on saved Valkolakki pages (needs Playwright's Chromium: `npx playwright install chromium`). |
 | `npm test` | Runs the unit tests (`**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/` and `tools/`). |
 | `npm run format` | Formats the code with Prettier (`npm run format:check` only checks). |

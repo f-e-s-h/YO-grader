@@ -9,3 +9,6 @@ coverage/
 
 # Runtime data (your graded answers). Not tracked: see README "Your data and privacy".
 data/
+
+# Portable Windows build output (npm run build:portable)
+release/

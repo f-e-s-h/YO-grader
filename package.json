@@ -12,6 +12,7 @@
     "test": "node --import tsx --test \"app/**/*.test.ts\" \"server/**/*.test.ts\" \"shared/**/*.test.ts\" \"prompts/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "test:extension": "node --import tsx --test extension/test/*.test.ts",
     "build:extension": "node extension/build.mjs",
+    "build:portable": "node tools/build-portable.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lane:check": "node tools/check-lane.mjs",

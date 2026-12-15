@@ -1,0 +1,36 @@
+name: Release
+
+# Builds the portable Windows zip (tools/build-portable.mjs) and attaches it to a GitHub release.
+# Push a tag like v0.2.0, or run it by hand from the Actions tab (then it only uploads the zip as a build artifact).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    name: portable Windows zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YO-Grader-windows-portable
+          path: release/*.zip
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "YO Grader $GITHUB_REF_NAME" --notes "Windows: download the portable zip below. See the README, section \"Windows without admin rights\"."
+          gh release upload "$GITHUB_REF_NAME" release/*.zip --clobber
