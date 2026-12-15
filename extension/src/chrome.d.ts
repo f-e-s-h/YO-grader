@@ -16,6 +16,7 @@ declare namespace chrome {
       ): void;
     };
     function openOptionsPage(): Promise<void>;
+    function getManifest(): { version: string };
   }
 
   namespace storage {

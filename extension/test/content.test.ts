@@ -116,6 +116,7 @@ function fakeChrome({ byTask, allowed, ...initial }: { language: 'fi' | 'en'; by
     polls: 0,
     job: { status: 'processing', elapsedSeconds: 3 } as any,
     byTaskPaths: [] as string[],
+    reports: [] as any[],
     session,
   };
   w.chrome = {
@@ -154,6 +155,15 @@ function fakeChrome({ byTask, allowed, ...initial }: { language: 'fi' | 'en'; by
         if (method === 'POST' && path === '/api/grade-answer') {
           w.__yo.posts.push(body);
           return { ok: true, status: 202, json: { jobId: 'job-1' }, serverUrl: 'http://localhost:3000' };
+        }
+        if (method === 'POST' && path === '/api/bug-report') {
+          w.__yo.reports.push(body);
+          return {
+            ok: true,
+            status: 200,
+            json: { success: true, reportText: `# YO Grader debug info\n${body.note}`, file: 'data/bug-reports.txt' },
+            serverUrl: 'http://localhost:3000',
+          };
         }
         if (path === '/api/grade-answer/status/job-1') {
           w.__yo.polls++;
@@ -520,6 +530,34 @@ test('T6 + T8 + T3: rich text, the "Open in YO Grader" link and the model footer
   assert.equal(await link.getAttribute('href'), 'http://127.0.0.1:3001/#/answers/rev%2042%2Fx');
 
   if (SCREENSHOT_DIR) await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-rich.png') });
+  await page.close();
+});
+
+test('0.2.1: Report a problem sends the note with the grade id and page, then says where it was saved', async () => {
+  const { page, panel } = await openChemistry('fi', (task) => ({ ...REVISION, submission: submissionOf(task) }));
+  await panel.locator('.score').waitFor({ timeout: 5000 });
+  const toggle = panel.locator('.report button.link');
+  assert.equal(await toggle.textContent(), 'Ilmoita ongelmasta');
+  assert.equal(await panel.locator('.report-box').isVisible(), false);
+
+  await toggle.click();
+  const send = panel.locator('button.report-send');
+  assert.equal(await send.isDisabled(), true, 'nothing to send without a note');
+  await panel.locator('.report-box textarea').fill('Tehtävä on 12 p., arvio 4 / 4');
+  await send.click();
+  await panel.locator('.report-msg').filter({ hasText: 'data/bug-reports.txt' }).waitFor({ timeout: 5000 });
+
+  const [report] = await page.evaluate(() => (window as any).__yo.reports);
+  assert.equal(report.note, 'Tehtävä on 12 p., arvio 4 / 4');
+  assert.equal(report.source, 'panel');
+  assert.equal(report.revisionId, 'r1');
+  assert.match(report.context.pageUrl, /^https:\/\/valkolakki\.com\//);
+  assert.equal(report.context.uiLanguage, 'fi');
+  assert.equal(await panel.locator('.report-box textarea').inputValue(), '', 'note cleared after saving');
+
+  await setLanguage(page, 'en');
+  assert.equal(await toggle.textContent(), 'Report a problem');
+  assert.match(await panel.locator('.report-msg').textContent(), /^Saved to data\/bug-reports\.txt/);
   await page.close();
 });
 

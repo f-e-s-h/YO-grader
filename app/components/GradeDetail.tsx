@@ -29,6 +29,7 @@ import { gradeDisplayTitle, gradeSubject } from '../lib/grades';
 import { routeHash } from '../router';
 import { attemptHistory } from '@domain/attempts';
 import { errorClassLabel } from '@domain/errorClasses';
+import { CopyDebugInfoButton, ReportProblemButton, ReportProblemForm } from './ReportProblem';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;
@@ -201,6 +202,7 @@ function GraderBadge({ grader }: { grader: GraderInfo }) {
 export function GradeDetail({ grade, onDelete }: GradeDetailProps) {
   const { t, language } = useI18n();
   const [showRawReport, setShowRawReport] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const examUrl = valkolakkiExamUrl(grade.examKey);
 
   return (
@@ -222,7 +224,7 @@ export function GradeDetail({ grade, onDelete }: GradeDetailProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {examUrl && (
             <a
               href={examUrl}
@@ -246,6 +248,8 @@ export function GradeDetail({ grade, onDelete }: GradeDetailProps) {
               {showRawReport ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           )}
+          <CopyDebugInfoButton grade={grade} />
+          <ReportProblemButton open={reportOpen} onClick={() => setReportOpen(!reportOpen)} />
           <button
             type="button"
             onClick={onDelete}
@@ -257,6 +261,8 @@ export function GradeDetail({ grade, onDelete }: GradeDetailProps) {
           </button>
         </div>
       </div>
+
+      {reportOpen && <ReportProblemForm grade={grade} onClose={() => setReportOpen(false)} />}
 
       <div className="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden">
         {/* Score banner */}

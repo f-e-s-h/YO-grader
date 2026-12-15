@@ -3,6 +3,14 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.2.1 (Report a problem)
+
+- `RevisionSubmission.pageMaxScore?: number`: the max points the extension read from the page title; missing when
+  the page had none.
+- `BugReportSource` (`'app' | 'panel'`), `BugReportContext` (`pageUrl?`, `extensionVersion?`, `error?`,
+  `uiLanguage?`), `BugReportRequest` (`note`, `source`, `revisionId?`, `context?`) and `BugReportResponse`
+  (`{ success: true, reportText, file }` or `ApiErrorResponse`) for `POST /api/bug-report`.
+
 ## 0.2.0 (between Round 1 and Round 2)
 
 On `RevisionGradingResult`, all optional:

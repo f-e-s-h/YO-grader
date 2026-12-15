@@ -326,3 +326,60 @@ test('L6: the startup line says which extension may connect', () => {
   assert.match(describeExtensionAccess(undefined), /^Any browser extension may connect/);
   assert.match(describeExtensionAccess('   '), /^Any browser extension/);
 });
+
+test('0.2.1: bug-report appends the note and debug info to the file and returns the same text', async () => {
+  const { store, file } = tempStore();
+  await store.saveRevision(grade('rev_bug', '2026-01-01T00:00:00.000Z'));
+  const reports = path.join(path.dirname(file), 'nested', 'bug-reports.txt');
+  const request = await start({ store, bugReportsFile: reports });
+
+  const first = await request('POST', '/api/bug-report', {
+    headers: { origin: 'chrome-extension://abcdefghijklmnop' },
+    body: JSON.stringify({
+      note: 'Should be x / 12',
+      source: 'panel',
+      revisionId: 'rev_bug',
+      context: { pageUrl: 'https://valkolakki.com/x', extensionVersion: '0.2.1', ignored: 'x' },
+    }),
+  });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.success, true);
+  assert.match(first.json.reportText, /## Note\nShould be x \/ 12/);
+  assert.match(first.json.reportText, /Grade id: rev_bug/);
+  assert.match(first.json.reportText, /Saved score: 3 \/ 6/);
+  assert.match(first.json.reportText, /Page: https:\/\/valkolakki.com\/x/);
+  assert.ok(first.json.file.endsWith('bug-reports.txt'));
+
+  const second = await request('POST', '/api/bug-report', {
+    body: JSON.stringify({ note: 'Grading failed', source: 'panel', context: { error: 'Timed out' } }),
+  });
+  assert.equal(second.status, 200);
+  assert.match(second.json.reportText, /No saved grade attached/);
+
+  const unknown = await request('POST', '/api/bug-report', {
+    body: JSON.stringify({ note: 'Gone', source: 'app', revisionId: 'rev_missing' }),
+  });
+  assert.equal(unknown.status, 200);
+  assert.match(unknown.json.reportText, /Grade rev_missing was not found/);
+
+  const saved = fs.readFileSync(reports, 'utf8');
+  assert.ok(saved.includes(first.json.reportText) && saved.includes(second.json.reportText));
+  assert.ok(saved.indexOf('Should be x / 12') < saved.indexOf('Grading failed'));
+  assert.ok(saved.indexOf('Grading failed') < saved.indexOf('Gone'));
+});
+
+test('0.2.1: bug-report without a note or with a bad source is a 400 and saves nothing', async () => {
+  const { file } = tempStore();
+  const reports = path.join(path.dirname(file), 'bug-reports.txt');
+  const request = await start({ bugReportsFile: reports });
+  for (const body of [
+    { note: '  ', source: 'app' },
+    { note: 'x', source: 'email' },
+    { note: 'x'.repeat(5001), source: 'app' },
+  ]) {
+    const res = await request('POST', '/api/bug-report', { body: JSON.stringify(body) });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.success, false);
+  }
+  assert.ok(!fs.existsSync(reports));
+});

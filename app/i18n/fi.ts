@@ -176,6 +176,23 @@ export const fi = {
       chartLabel: (points: string) => `Pisteet yrityksittäin: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Yritys ${n}, ${date}: ${points}`,
     },
+    report: {
+      copy: 'Kopioi vianetsintätiedot',
+      copyTitle: 'Kopioi tämän arvion kaikki tiedot (tehtävä, HVP, vastaus, mallin vastaus) liitettäväksi Claudelle',
+      copied: 'Kopioitu',
+      copyFailed: 'Kopiointi ei onnistunut',
+      open: 'Ilmoita ongelmasta',
+      heading: 'Ilmoita ongelmasta',
+      label: 'Mikä meni pieleen?',
+      placeholder: 'Esim. tehtävä on 12 p., mutta arvio antoi 4 / 4.',
+      send: 'Tallenna ja kopioi',
+      sending: 'Tallennetaan…',
+      cancel: 'Peruuta',
+      saved: (file: string) => `Tallennettu tiedostoon ${file} ja kopioitu. Liitä se Claudelle.`,
+      savedNotCopied: (file: string) =>
+        `Tallennettu tiedostoon ${file}. Kopiointi ei onnistunut: avaa tiedosto ja kopioi raportti sieltä.`,
+      failed: (reason: string) => `Tallennus ei onnistunut: ${reason}. Voit silti kopioida vianetsintätiedot.`,
+    },
     grader: {
       label: 'Arvioija',
       seconds: (s: string) => `${s} s`,

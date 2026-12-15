@@ -135,9 +135,21 @@ test('T1: the answer, task text, HVP and image count are kept; image data never 
     hvpText: 'Derivaatta oikein 6 p.',
     hvpVersion: 'Lopulliset',
     imageCount: 2,
+    pageMaxScore: 6,
   });
   assert.ok(!JSON.stringify(result).includes('SECRET_IMAGE_BYTES'));
   assert.equal(toGradingResult({ score: 6 }, params, 'raw').submission!.imageCount, 0);
+});
+
+test('0.2.1: pageMaxScore is the max points the page sent, and left out when it sent none', () => {
+  assert.equal(toGradingResult({ score: 4 }, params, 'raw').submission!.pageMaxScore, 6);
+  const withoutPage = toGradingResult(
+    { tasks: [{ score: 4, maxScore: 4 }] },
+    { ...params, maxScore: undefined },
+    'raw'
+  );
+  assert.ok(!('pageMaxScore' in withoutPage.submission!));
+  assert.equal(withoutPage.maxScore, 4);
 });
 
 test('T3: grader is set when given and left out when not', () => {
