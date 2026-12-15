@@ -172,6 +172,23 @@ export const en: Messages = {
       chartLabel: (points: string) => `Points per attempt: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Attempt ${n}, ${date}: ${points}`,
     },
+    report: {
+      copy: 'Copy debug info',
+      copyTitle: "Copy everything about this grade (task, HVP, answer, the model's reply) to paste to Claude",
+      copied: 'Copied',
+      copyFailed: 'Copy failed',
+      open: 'Report a problem',
+      heading: 'Report a problem',
+      label: 'What went wrong?',
+      placeholder: 'E.g. the task is 12 p. but the grade says 4 / 4.',
+      send: 'Save and copy',
+      sending: 'Saving…',
+      cancel: 'Cancel',
+      saved: (file: string) => `Saved to ${file} and copied. Paste it to Claude.`,
+      savedNotCopied: (file: string) =>
+        `Saved to ${file}. Copying failed: open the file and copy the report from there.`,
+      failed: (reason: string) => `Could not save: ${reason}. You can still copy the debug info.`,
+    },
     grader: {
       label: 'Graded by',
       seconds: (s: string) => `${s} s`,

@@ -36,6 +36,15 @@ const TEXT = {
     elapsed: (s: number) => `${s} s`,
     openInApp: 'Avaa YO Graderissa ↗',
     gradedBy: 'Arvioija',
+    report: 'Ilmoita ongelmasta',
+    reportLabel: 'Mikä meni pieleen?',
+    reportPlaceholder: 'Esim. tehtävä on 12 p., mutta arvio antoi 4 / 4.',
+    reportSend: 'Tallenna ja kopioi',
+    reportSending: 'Tallennetaan…',
+    reportCancel: 'Sulje',
+    reportSaved: (file: string) => `Tallennettu tiedostoon ${file} ja kopioitu. Liitä se Claudelle.`,
+    reportSavedNotCopied: (file: string) =>
+      `Tallennettu tiedostoon ${file}. Kopiointi ei onnistunut: kopioi raportti YO Graderista (Kopioi vianetsintätiedot).`,
   },
   en: {
     grade: 'Grade with YO Grader',
@@ -55,6 +64,15 @@ const TEXT = {
     elapsed: (s: number) => `${s} s`,
     openInApp: 'Open in YO Grader ↗',
     gradedBy: 'Graded by',
+    report: 'Report a problem',
+    reportLabel: 'What went wrong?',
+    reportPlaceholder: 'E.g. the task is 12 p. but the grade says 4 / 4.',
+    reportSend: 'Save and copy',
+    reportSending: 'Saving…',
+    reportCancel: 'Close',
+    reportSaved: (file: string) => `Saved to ${file} and copied. Paste it to Claude.`,
+    reportSavedNotCopied: (file: string) =>
+      `Saved to ${file}. Copying failed: copy the report in YO Grader (Copy debug info).`,
   },
 } as const;
 
@@ -98,6 +116,16 @@ ul.criteria li:first-child { border-top: 0; }
 a.open-app { margin-left: auto; color: #1e40af; font-weight: 600; text-decoration: none; border-radius: 4px; }
 a.open-app:hover { text-decoration: underline; }
 a.open-app:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+.report { margin-top: 8px; font-size: 12px; }
+.report[hidden], .report-box[hidden] { display: none; }
+button.link { background: none; border: 0; padding: 0; color: #92400e; font-weight: 600; font-size: 12px; }
+button.link:hover { text-decoration: underline; }
+.report-box { margin-top: 6px; display: grid; gap: 6px; }
+.report-box label { font-weight: 600; color: #374151; }
+.report-box textarea { font: inherit; font-size: 13px; padding: 6px; border: 1px solid #d1d5db; border-radius: 6px; resize: vertical; min-height: 56px; }
+.report-box .row button { font-size: 12px; padding: 4px 10px; }
+.report-msg { color: #15803d; white-space: pre-wrap; }
+.report-msg.error { color: #b91c1c; }
 .math-display { display: block; overflow-x: auto; margin: 4px 0; text-align: center; }
 math { font-size: 1.05em; }
 `;
@@ -177,6 +205,44 @@ export function graderLine(grader: GraderInfo): string {
   return parts.join(' · ');
 }
 
+/** What the panel sends when the student reports a problem: their note, and the grade or error it is about. */
+export interface ReportInput {
+  note: string;
+  revisionId?: string;
+  /** The error the panel shows, when grading failed. */
+  error?: string;
+}
+
+/** The server's answer to a report: the saved text (to copy) and its file, or why saving failed. */
+export type ReportOutcome = { ok: true; reportText: string; file: string } | { ok: false; error: Localized };
+
+export type ReportHandler = (input: ReportInput) => Promise<ReportOutcome>;
+
+/** Copies text from the page: the Clipboard API, else a hidden textarea inside the panel. False when both fail. */
+async function copyText(text: string, root: ShadowRoot): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea.
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    root.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export interface PanelHandle {
   host: HTMLElement;
   setLanguage(language: UiLanguage): void;
@@ -204,7 +270,8 @@ export function createPanel(
   onGrade: () => void,
   initialLanguage: UiLanguage = 'fi',
   onCancel?: () => void,
-  initialServerUrl = 'http://localhost:3000'
+  initialServerUrl = 'http://localhost:3000',
+  onReport?: ReportHandler
 ): PanelHandle {
   let language: UiLanguage = initialLanguage;
   let serverUrl = initialServerUrl;
@@ -238,7 +305,37 @@ export function createPanel(
   const result = document.createElement('div');
   result.className = 'result';
 
-  card.append(row, status, result);
+  // Report a problem: a link under a result or an error, opening a note box. Lives outside `result` so a
+  // re-render (language, server address) keeps what the student typed.
+  const report = document.createElement('div');
+  report.className = 'report';
+  const reportToggle = document.createElement('button');
+  reportToggle.type = 'button';
+  reportToggle.className = 'link';
+  const reportBox = document.createElement('div');
+  reportBox.className = 'report-box';
+  reportBox.hidden = true;
+  const reportLabel = document.createElement('label');
+  const reportNote = document.createElement('textarea');
+  reportNote.maxLength = 5000;
+  reportNote.id = 'yo-report-note';
+  reportLabel.htmlFor = reportNote.id;
+  const reportRow = document.createElement('div');
+  reportRow.className = 'row';
+  const reportSend = document.createElement('button');
+  reportSend.type = 'button';
+  reportSend.className = 'report-send';
+  const reportClose = document.createElement('button');
+  reportClose.type = 'button';
+  reportClose.className = 'secondary';
+  reportRow.append(reportSend, reportClose);
+  const reportMsg = document.createElement('div');
+  reportMsg.className = 'report-msg';
+  reportMsg.setAttribute('aria-live', 'polite');
+  reportBox.append(reportLabel, reportNote, reportRow, reportMsg);
+  report.append(reportToggle, reportBox);
+
+  card.append(row, status, result, report);
   shadow.append(style, card);
 
   const t = () => TEXT[language];
@@ -286,11 +383,71 @@ export function createPanel(
     result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState, serverUrl));
   };
 
+  type ReportState =
+    | { kind: 'idle' }
+    | { kind: 'sending' }
+    | { kind: 'saved'; file: string; copied: boolean }
+    | { kind: 'error'; message: Localized };
+  let reportState: ReportState = { kind: 'idle' };
+
+  const renderReport = () => {
+    report.hidden = !onReport || busy || (!shown && statusState.kind !== 'error');
+    reportToggle.textContent = t().report;
+    reportToggle.setAttribute('aria-expanded', String(!reportBox.hidden));
+    reportLabel.textContent = t().reportLabel;
+    reportNote.placeholder = t().reportPlaceholder;
+    reportSend.textContent = reportState.kind === 'sending' ? t().reportSending : t().reportSend;
+    reportSend.disabled = reportState.kind === 'sending' || !reportNote.value.trim();
+    reportClose.textContent = t().reportCancel;
+    const r = reportState;
+    reportMsg.className = r.kind === 'error' ? 'report-msg error' : 'report-msg';
+    reportMsg.textContent =
+      r.kind === 'saved'
+        ? r.copied
+          ? t().reportSaved(r.file)
+          : t().reportSavedNotCopied(r.file)
+        : r.kind === 'error'
+          ? localize(r.message, language)
+          : '';
+  };
+
+  reportToggle.addEventListener('click', () => {
+    reportBox.hidden = !reportBox.hidden;
+    renderReport();
+    if (!reportBox.hidden) reportNote.focus();
+  });
+  reportClose.addEventListener('click', () => {
+    reportBox.hidden = true;
+    renderReport();
+    reportToggle.focus();
+  });
+  reportNote.addEventListener('input', renderReport);
+  reportSend.addEventListener('click', async () => {
+    const note = reportNote.value.trim();
+    if (!onReport || !note) return;
+    reportState = { kind: 'sending' };
+    renderReport();
+    const outcome = await onReport({
+      note,
+      revisionId: shown?.revision.id,
+      error: statusState.kind === 'error' ? localize(statusState.message, language) : undefined,
+    });
+    if (outcome.ok === false) {
+      reportState = { kind: 'error', message: outcome.error };
+    } else {
+      const copied = await copyText(outcome.reportText, shadow);
+      reportNote.value = '';
+      reportState = { kind: 'saved', file: outcome.file, copied };
+    }
+    renderReport();
+  });
+
   const setStatus = (next: StatusState, nextBusy: boolean) => {
     statusState = next;
     busy = nextBusy;
     renderStatus();
     renderControls();
+    renderReport();
   };
 
   const handle: PanelHandle = {
@@ -301,6 +458,7 @@ export function createPanel(
       renderControls();
       renderStatus();
       renderResultArea();
+      renderReport();
     },
     showIdle() {
       setStatus({ kind: 'none' }, false);

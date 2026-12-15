@@ -36,6 +36,7 @@ your own computer, grouped by exam, and adds up to a picture of which skills kee
 - [How grading works](#how-grading-works)
 - [Your data and privacy](#your-data-and-privacy)
 - [Sharing with friends](#sharing-with-friends)
+- [Reporting a problem](#reporting-a-problem)
 - [Troubleshooting](#troubleshooting)
 - [Project structure and scripts](#project-structure-and-scripts)
 - [Disclaimer](#disclaimer)
@@ -291,6 +292,20 @@ wrong.
 There are no accounts or logins, on purpose: each person runs their own copy with their own API key, and their
 grades stay on their own computer. To share, give a friend access to the repository and point them to the
 [Quick start](#quick-start): `npm install` and `npm run setup` do most of it.
+
+## Reporting a problem
+
+If a grade looks wrong (wrong max points, a missed criterion, a strange error), report it where you see it:
+
+- **On Valkolakki:** click **Ilmoita ongelmasta** under the grade (or under an error), write what went wrong, and click
+  **Tallenna ja kopioi**.
+- **In the app:** open the grade and click **Ilmoita ongelmasta** in the bar at the top. **Kopioi vianetsintätiedot**
+  copies the same information without saving it.
+
+The report is saved to `data/bug-reports.txt` (`app\data\bug-reports.txt` in the portable version), newest last, and
+copied, so you can paste it straight into a chat with Claude or send the whole file. It holds your note, the task, the
+HVP, your answer, the points (including the max points read from the page) and the model's reply. It never holds your
+API key. Nothing is saved unless you click the button.
 
 ## Troubleshooting
 

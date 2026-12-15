@@ -56,7 +56,8 @@ function scoreMismatchNote(language: GradeTypedAnswerParams['language'], criteri
  * confidence drops to at most Medium and a note says why. Skills are canonicalized (or inferred
  * from the feedback when the model tagged none) and missing text gets a default. The error type is one of
  * `ERROR_CLASSES` (T4). The graded answer, task text and HVP are kept as `submission` (T1; images only counted),
- * and `grader` says which model graded (T3) when the caller knows.
+ * with the max points the page sent as `pageMaxScore` (0.2.1), and `grader` says which model graded (T3) when the
+ * caller knows.
  */
 export function toGradingResult(
   parsed: any,
@@ -139,6 +140,8 @@ export function toGradingResult(
       hvpText: params.hvpText,
       hvpVersion: params.hvpVersion,
       imageCount: params.answerImages?.length ?? 0,
+      // 0.2.1: what the page said, to tell a page-reading bug from a model one in debug reports.
+      ...(params.maxScore ? { pageMaxScore: params.maxScore } : {}),
     },
     ...(grader ? { grader } : {}),
   };

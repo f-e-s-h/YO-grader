@@ -8,6 +8,7 @@ import { healthRouter } from './routes/health';
 import { gradeAnswerRouter } from './routes/gradeAnswer';
 import { revisionsRouter } from './routes/revisions';
 import { backupRouter } from './routes/backup';
+import { bugReportRouter } from './routes/bugReport';
 
 export const DEFAULT_PORT = 3000;
 
@@ -34,6 +35,8 @@ export interface AppOptions {
   importJsonLimit?: string | number;
   /** Where `GET /api/health` looks for API keys; process.env by default. */
   env?: NodeJS.ProcessEnv;
+  /** Where `POST /api/bug-report` appends reports; `data/bug-reports.txt` by default. */
+  bugReportsFile?: string;
 }
 
 /**
@@ -58,6 +61,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   );
   app.use(revisionsRouter(store));
   app.use(backupRouter(store));
+  app.use(bugReportRouter(store, options.bugReportsFile));
 
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

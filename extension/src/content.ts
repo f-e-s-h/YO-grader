@@ -7,10 +7,10 @@
  * Requests to the YO Grader server go through the background worker (see background.ts).
  */
 import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
-import { createPanel, Localized, PanelHandle, UiLanguage } from './panel';
+import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask } from './restore';
-import type { RevisionGradingResult } from '@contract/types';
+import type { BugReportRequest, RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
 
@@ -91,6 +91,28 @@ function sleep(ms: number, signal: AbortSignal) {
     signal.addEventListener('abort', done, { once: true });
   });
 }
+
+/**
+ * Report a problem: the server appends the note and the grade's debug info to data/bug-reports.txt and returns the
+ * text for the panel to copy. The page address and extension version go along, since the saved grade lacks them.
+ */
+const sendReport: ReportHandler = async ({ note, revisionId, error }) => {
+  const body: BugReportRequest = {
+    note,
+    source: 'panel',
+    ...(revisionId ? { revisionId } : {}),
+    context: {
+      pageUrl: location.href,
+      extensionVersion: chrome.runtime.getManifest?.().version,
+      uiLanguage: settings.language,
+      ...(error ? { error } : {}),
+    },
+  };
+  const res = await api({ method: 'POST', path: '/api/bug-report', body });
+  if (res.networkError) return { ok: false, error: serverDown(res.serverUrl) };
+  if (!res.ok || !res.json?.success) return { ok: false, error: res.json?.error || `HTTP ${res.status}` };
+  return { ok: true, reportText: String(res.json.reportText), file: String(res.json.file || 'data/bug-reports.txt') };
+};
 
 async function grade(gradingInstruction: Element, panel: PanelHandle, signal: AbortSignal, onSent: () => void) {
   const language = settings.language;
@@ -208,7 +230,7 @@ function attach(gradingInstruction: Element) {
     running.delete(panel);
     panel.showNote(msg(sent ? 'cancelledAfterSend' : 'cancelled'));
   };
-  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl);
+  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl, sendReport);
   gradingInstruction.after(panel.host);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});

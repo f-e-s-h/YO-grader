@@ -103,6 +103,11 @@ export interface RevisionSubmission {
   hvpVersion?: string;
   /** How many pasted screenshots were sent with the answer (0 when none). */
   imageCount: number;
+  /**
+   * 0.2.1: the max points the extension read from the task's title on the page ("12 p." → 12). Missing when the
+   * page had none (the model then took the maximum from the HVP) and on grades made before 0.2.1.
+   */
+  pageMaxScore?: number;
 }
 
 /**
@@ -239,3 +244,40 @@ export interface HealthResponse {
   /** Server time (ISO 8601). Sent before contract 0.2.0 and may still be. */
   timestamp?: string;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0.2.1: Report a problem. Additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Where a problem report was sent from: the app's grade page or the extension's panel on Valkolakki. */
+export type BugReportSource = 'app' | 'panel';
+
+/**
+ * Body of `POST /api/bug-report`. The server appends the note and the grade's debug info (`formatDebugInfo` in
+ * `@domain/debugInfo`) to `data/bug-reports.txt`. `revisionId` is missing when there is no grade, e.g. grading failed.
+ */
+export interface BugReportRequest {
+  /** What went wrong, in the student's words. Required, at most 5000 characters. */
+  note: string;
+  source: BugReportSource;
+  revisionId?: string;
+  context?: BugReportContext;
+}
+
+/** Extra facts the sender knows and the saved grade doesn't. All optional. */
+export interface BugReportContext {
+  /** The Valkolakki page the panel was on. */
+  pageUrl?: string;
+  /** `extension/manifest.json` version. */
+  extensionVersion?: string;
+  /** The error the panel showed, when grading failed. */
+  error?: string;
+  /** The UI language, 'fi' or 'en'. */
+  uiLanguage?: string;
+}
+
+/**
+ * Response of `POST /api/bug-report`: the text that was saved (to copy and paste) and the file it went to, relative
+ * to the app folder. A bad body is a 400 `ApiErrorResponse` and nothing is saved.
+ */
+export type BugReportResponse = { success: true; reportText: string; file: string } | ApiErrorResponse;

@@ -14,12 +14,18 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | `DELETE /api/revisions/:id`                          | Deletes one grade                                                                        |
 | `GET /api/export`                                    | Every grade as an `ExportFile` download (`yo-grader-backup-<date>.json`)                 |
 | `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
+| `POST /api/bug-report`                               | Body: `BugReportRequest`. Appends the note and the grade's debug info to `data/bug-reports.txt`; replies `{ success, reportText, file }` |
 
 `providers` in the health reply says which API keys are set, never their values; `version` is the `package.json`
 version. An import adds new ids and replaces a saved grade only when the imported one is newer (`createdAt`); a file
 that fails validation (wrong version, a grade without an id, date, scores, confidence or tasks, duplicate ids, or a
 text field, `submission`, `grader` or criteria list of the wrong type) is a `400` that names the grade, and nothing is
 imported.
+
+A problem report (`routes/bugReport.ts`) needs a note (at most 5000 characters) and a `source` (`app` or `panel`); the
+text comes from `formatDebugInfo` in `@domain/debugInfo`, and reports are appended one at a time, newest last. Each
+grade also keeps `submission.pageMaxScore`, the max points the page sent, so a report shows whether the page or the
+model set the maximum.
 
 Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body over the 20 MB JSON limit gets a
 `413` that says the answer's images are too large. `POST /api/import` has its own 100 MB limit

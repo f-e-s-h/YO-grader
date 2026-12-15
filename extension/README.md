@@ -60,6 +60,9 @@ If the server's `.env` has no `EXTENSION_ID`, the server accepts any `chrome-ext
      save it in YO Grader (it then shows up on the Answers page).
    - Pasted screenshots are shrunk before sending (at most 1600 px on the long side, WebP, under about 1.5 MB each).
 
+4. Something wrong with a grade? **Ilmoita ongelmasta / Report a problem** under the result (or under an error)
+   saves your note with the grade's debug info to `data/bug-reports.txt` on the server and copies it.
+
 The extension's options (right-click its icon → Options, or the Details page in `chrome://extensions`) set:
 - the server address,
 - the language (suomi / English) of the feedback, the panel and the Options page itself. Saving it switches panels
@@ -81,7 +84,7 @@ The extension's options (right-click its icon → Options, or the Details page i
   `src/imagePlan.ts`.
 - `src/background.ts`: forwards requests to the YO Grader server (`POST /api/grade-answer`, then polls
   `/api/grade-answer/status/:jobId`; `/api/revisions/by-task?examKey=…&questionId=…` to restore a grade;
-  `/api/health`). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
+  `/api/health`; `POST /api/bug-report` for Report a problem). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
 
 The extension only reads the page. It never calls Valkolakki's own API or changes your answers.
 

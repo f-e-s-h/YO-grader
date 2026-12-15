@@ -15,7 +15,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   score and recency weight. `grades.ts`: `groupByExam`, `formatPoints`, `gradeTitle`, labels.
 - `attempts.ts`: `attemptHistory`, `attemptSummary`, `latestGradePerTask` (T2; Skills and progress count each task
   once). `progress.ts`: `progressSeries`, `subjectProgress`, `computeSkillTrends`, `TREND_RULE` (T7).
-  `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4).
+  `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:
+  `formatDebugInfo` (the Report a problem / Copy debug info text) and `modelMaxScore`.
 - `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.
