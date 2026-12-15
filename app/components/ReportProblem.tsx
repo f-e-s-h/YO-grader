@@ -55,10 +55,7 @@ export function ReportProblemButton({ onClick, open }: { onClick: () => void; op
 }
 
 type Status =
-  | { kind: 'idle' }
-  | { kind: 'sending' }
-  | { kind: 'done'; message: string }
-  | { kind: 'error'; message: string };
+  { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; message: string } | { kind: 'error'; message: string };
 
 /**
  * The "Report a problem" box: a note, then Save and copy. The server appends the note and the grade's debug info to
