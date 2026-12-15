@@ -36,8 +36,7 @@ only (`<LatexText rich={false}>`).
 | `i18n/fi.ts`, `i18n/en.ts`    | Every UI string (Finnish is the default); `I18nProvider`, `useI18n` |
 | `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus   |
 | `hooks/usePendingDeletes.ts`  | Delete with Undo (DELETE after `UNDO_DELAY_MS`)                 |
-| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`) |
-| `lib/pending-domain.ts`       | Stand-ins for the Round 2 domain exports `progressSeries`, `computeSkillTrends`, `errorClassLabel`, `attemptHistory` (switch after merge) |
+| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`) |
 | `components/LoadError.tsx`, `Skeleton.tsx`, `NotFound.tsx`, `Toasts.tsx` | Page states and toasts |
 | `components/AnswersView.tsx`  | Grades by exam                                                  |
 | `components/GradeDetail.tsx`  | One grade in full: submission sections, attempts, grader badge  |

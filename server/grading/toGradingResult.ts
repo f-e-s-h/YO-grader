@@ -96,6 +96,10 @@ export function toGradingResult(
   if (skills.length === 0) skills.push({ skill: inferTaskSkill(t, params.subject), performance });
 
   const fullPoints = score === maxScore;
+  // T4: `None` means no points were lost, so the type follows the saved score, which the criteria sum may have
+  // changed: None at full points, and never None when points were lost (`other` when the model gave no real type).
+  const modelErrorClass = t.errorClassification ? normalizeErrorClass(t.errorClassification) : 'None';
+  const errorClassification = fullPoints ? 'None' : modelErrorClass === 'None' ? 'other' : modelErrorClass;
   return {
     id: 'rev_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
     createdAt: new Date().toISOString(),
@@ -121,11 +125,7 @@ export function toGradingResult(
           t.pointsLostExplanation ||
             (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.')
         ),
-        errorClassification: t.errorClassification
-          ? normalizeErrorClass(t.errorClassification)
-          : fullPoints
-            ? 'None'
-            : 'other',
+        errorClassification,
         correctApproach: String(t.correctApproach || ''),
         alternativePaths: t.alternativePaths ? String(t.alternativePaths) : undefined,
       },

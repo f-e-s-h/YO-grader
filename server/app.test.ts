@@ -294,6 +294,32 @@ test('T9: import merges by id and returns counts; an invalid file is a 400 and i
   assert.deepEqual(round.json, { success: true, added: 0, replaced: 0, kept: 2 });
 });
 
+test('T9: an exported backup bigger than the grading limit can be imported; over the import limit the 413 is about the backup', async () => {
+  const request = await start({ jsonLimit: '1kb', importJsonLimit: '64kb' });
+  const backup = (rawReport: string) =>
+    JSON.stringify({
+      version: 1,
+      exportedAt: '2026-02-01T00:00:00.000Z',
+      revisions: [grade('rev_big', '2026-01-01T00:00:00.000Z', { rawReport })],
+    });
+
+  // Over the 1 kb grading limit, under the import limit: imported.
+  const ok = await request('POST', '/api/import', { body: backup('x'.repeat(5000)) });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, { success: true, added: 1, replaced: 0, kept: 0 });
+
+  // Over the import limit: a message about the backup, not about an answer's images.
+  const tooBig = await request('POST', '/api/import', { body: backup('x'.repeat(100_000)) });
+  assert.equal(tooBig.status, 413);
+  assert.equal(tooBig.json.success, false);
+  assert.match(tooBig.json.error, /^The backup file is too large to import/);
+
+  // Grading keeps its own limit and message.
+  const answer = await request('POST', '/api/grade-answer', { body: JSON.stringify({ hvpText: 'x'.repeat(5000) }) });
+  assert.equal(answer.status, 413);
+  assert.match(answer.json.error, /^The answer's images are too large/);
+});
+
 test('L6: the startup line says which extension may connect', () => {
   assert.match(describeExtensionAccess('abcdefghijklmnop'), /^Only the browser extension abcdefghijklmnop may connect/);
   assert.match(describeExtensionAccess('  abc  '), /extension abc may/);

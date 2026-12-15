@@ -3,6 +3,7 @@
  * Pure helpers, so node tests can check them without a browser.
  */
 import type { RevisionGradingResult } from '@contract/types';
+import { MAX_IMAGES } from './images';
 
 /** The `GET /api/revisions/by-task` path for one task; matches `ALLOWED_API_PATH`. */
 export function byTaskPath(examKey: string, questionId: string): string {
@@ -19,13 +20,14 @@ export interface CurrentAnswer {
 /**
  * True when a saved grade may not be for the answer on the page now: the answer text (compared trimmed, as the
  * server stores it) or the number of pasted images differs, or the HVP version changed. A grade saved before
- * contract 0.2.0 has no `submission`, so there is nothing to compare with: it counts as stale.
+ * contract 0.2.0 has no `submission`, so there is nothing to compare with: it counts as stale. The server counts
+ * the images it received, and at most `MAX_IMAGES` are ever sent, so the page's count is capped at that.
  */
 export function isStale(revision: RevisionGradingResult, current: CurrentAnswer): boolean {
   const submission = revision.submission;
   if (!submission) return true;
   if ((submission.answerText ?? '').trim() !== current.answerText.trim()) return true;
-  if ((submission.imageCount ?? 0) !== current.imageCount) return true;
+  if ((submission.imageCount ?? 0) !== Math.min(current.imageCount, MAX_IMAGES)) return true;
   if (submission.hvpVersion && current.hvpVersion && submission.hvpVersion !== current.hvpVersion) return true;
   return false;
 }

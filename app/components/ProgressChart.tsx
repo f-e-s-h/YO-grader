@@ -26,6 +26,8 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
   const p = t.skills.progress;
   const subjectName = t.subjects[subject];
   const shortDate = (iso: string) => new Date(iso).toLocaleDateString(t.locale, { day: 'numeric', month: 'numeric' });
+  // @domain/progress rounds to 0.1; the labels show whole percentages.
+  const whole = (percent: number) => Math.round(percent);
 
   // The plot area, inside the axes.
   const plot = { width: WIDTH - AXIS_LEFT, height: HEIGHT - AXIS_BOTTOM, padding: PAD };
@@ -45,7 +47,9 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold text-zinc-900">{subjectName}</span>
         {last && (
-          <span className="text-xs font-semibold text-zinc-700 tabular-nums">{p.latest(last.rollingAverage)}</span>
+          <span className="text-xs font-semibold text-zinc-700 tabular-nums">
+            {p.latest(whole(last.rollingAverage))}
+          </span>
         )}
       </figcaption>
 
@@ -54,7 +58,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
       ) : (
         <svg
           role="img"
-          aria-label={p.chartLabel(subjectName, points.length, last.rollingAverage)}
+          aria-label={p.chartLabel(subjectName, points.length, whole(last.rollingAverage))}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="mt-2 w-full h-auto overflow-visible"
         >
@@ -101,7 +105,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
           )}
 
           {points.map((pt, i) => {
-            const title = p.pointTitle(shortDate(pt.date), pt.percentage, pt.rollingAverage);
+            const title = p.pointTitle(shortDate(pt.date), whole(pt.percentage), whole(pt.rollingAverage));
             const dot = (
               <g className="group">
                 {/* A larger invisible hit target than the 3.5 px dot. */}

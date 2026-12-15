@@ -154,3 +154,22 @@ test('T4: the error type is normalized; a missing one is None at full points, el
   assert.equal(errorOf({ score: 6 }), 'None');
   assert.equal(errorOf({ score: 3 }), 'other');
 });
+
+test('T4: the error type agrees with the saved score, also after the criteria sum overrides the model', () => {
+  const errorOf = (t: object) => toGradingResult(t, params, 'raw').tasks[0].errorClassification;
+  // The model says 6/6 and None, but its criteria add up to 4: points were lost, so the type can't be None.
+  assert.equal(
+    errorOf({ score: 6, errorClassification: 'None', criteriaChecklist: [criterion(3, 3), criterion(3, 1)] }),
+    'other'
+  );
+  // The model says None although it took points.
+  assert.equal(errorOf({ score: 3, errorClassification: 'None' }), 'other');
+  // Full points: nothing was lost, so no error type, whatever the model wrote.
+  assert.equal(errorOf({ score: 6, errorClassification: 'precision_error' }), 'None');
+  assert.equal(
+    errorOf({ score: 4, errorClassification: 'units_error', criteriaChecklist: [criterion(3, 3), criterion(3, 3)] }),
+    'None'
+  );
+  // A real error type on a score that lost points is kept.
+  assert.equal(errorOf({ score: 4, errorClassification: 'units_error' }), 'units_error');
+});

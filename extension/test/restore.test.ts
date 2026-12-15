@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_API_PATH } from '../src/messages';
 import { byTaskPath, isStale, revisionFromByTask } from '../src/restore';
+import { MAX_IMAGES } from '../src/images';
 import type { RevisionGradingResult } from '@contract/types';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -64,6 +65,13 @@ test('T5: isStale compares the saved answer with the one on the page', () => {
   assert.equal(isStale(saved, { answerText: 'x = 2', imageCount: 1 }), false, 'no HVP version on the page');
   // A grade from before contract 0.2.0 can't be compared: shown as stale.
   assert.equal(isStale(revision(), { answerText: 'x = 2', imageCount: 1 }), true);
+});
+
+test('T5: an answer with more screenshots than are ever sent is not stale for that reason', () => {
+  // The server counts the images it received, and the extension sends at most MAX_IMAGES.
+  const sub = { answerText: 'x = 2', questionText: 'q', hvpText: 'h', imageCount: MAX_IMAGES };
+  assert.equal(isStale(revision(sub), { answerText: 'x = 2', imageCount: MAX_IMAGES + 3 }), false);
+  assert.equal(isStale(revision(sub), { answerText: 'x = 2', imageCount: MAX_IMAGES - 1 }), true);
 });
 
 test('T5: revisionFromByTask accepts only a successful answer with a grade', () => {

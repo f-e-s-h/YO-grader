@@ -1,5 +1,5 @@
 import { useMemo, useState, Fragment } from 'react';
-import { ConfidenceLevel, RevisionGradingResult, SkillStat, SkillTrend, Subject } from '@contract/types';
+import { ConfidenceLevel, RevisionGradingResult, SkillStat, Subject } from '@contract/types';
 import { computeSkillStatistics, SKILL_THRESHOLDS } from '@domain/skillStats';
 import { SKILL_LABELS, SUBJECTS } from '@domain/skills';
 import { formatPoints } from '@domain/grades';
@@ -7,8 +7,8 @@ import { LatexText } from './LatexText';
 import { InlineText } from './InlineText';
 import { useI18n } from '../i18n/I18nProvider';
 import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillStatus';
-// TODO(after Round 2): import progressSeries and computeSkillTrends from @domain (T7).
-import { computeSkillTrends, progressSeries, PROGRESS_WINDOW } from '../lib/pending-domain';
+import { computeSkillTrends, progressSeries, PROGRESS_ROLLING_WINDOW, SkillTrendDetail } from '@domain/progress';
+import { trendDelta } from '../lib/trend';
 import { ProgressChart } from './ProgressChart';
 import {
   Info,
@@ -49,14 +49,15 @@ const CONFIDENCE_CLASS: Record<ConfidenceLevel, string> = {
 const rowKeyOf = (row: Pick<SkillStat, 'subject' | 'skill'>) => `${row.subject}-${row.skill}`;
 
 /** T7: an arrow for the way a skill is going; nothing while there are too few grades to tell. */
-function TrendArrow({ trend }: { trend?: SkillTrend }) {
+function TrendArrow({ trend }: { trend?: SkillTrendDetail }) {
   const { t } = useI18n();
   if (!trend || trend.direction === 'insufficient_data') return null;
+  const delta = trendDelta(trend) ?? 0;
   const label =
     trend.direction === 'up'
-      ? t.skills.trend.up(trend.change)
+      ? t.skills.trend.up(delta)
       : trend.direction === 'down'
-        ? t.skills.trend.down(trend.change)
+        ? t.skills.trend.down(delta)
         : t.skills.trend.flat;
   const Icon = trend.direction === 'up' ? TrendingUp : trend.direction === 'down' ? TrendingDown : MoveRight;
   const tone =
@@ -67,8 +68,8 @@ function TrendArrow({ trend }: { trend?: SkillTrend }) {
       <span className="sr-only">{label}</span>
       {trend.direction !== 'flat' && (
         <span aria-hidden="true">
-          {trend.change > 0 ? '+' : '−'}
-          {Math.abs(trend.change)}
+          {delta > 0 ? '+' : '−'}
+          {Math.abs(delta)}
         </span>
       )}
     </span>
@@ -84,7 +85,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
 
   const stats = useMemo(() => computeSkillStatistics(revisions, subjectFilter), [revisions, subjectFilter]);
   const trends = useMemo(() => {
-    const byKey = new Map<string, SkillTrend>();
+    const byKey = new Map<string, SkillTrendDetail>();
     for (const trend of computeSkillTrends(revisions, subjectFilter)) byKey.set(rowKeyOf(trend), trend);
     return byKey;
   }, [revisions, subjectFilter]);
@@ -225,7 +226,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
             <h3 id="progress-heading" className="text-base font-semibold text-zinc-900">
               {t.skills.progress.heading}
             </h3>
-            <p className="text-xs text-zinc-500">{t.skills.progress.intro(PROGRESS_WINDOW)}</p>
+            <p className="text-xs text-zinc-500">{t.skills.progress.intro(PROGRESS_ROLLING_WINDOW)}</p>
           </div>
           <div
             className={`grid gap-3 ${progress.length > 1 ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 max-w-2xl'}`}
