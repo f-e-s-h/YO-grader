@@ -91,7 +91,7 @@ export const en: Messages = {
   setup: {
     heading: 'Setup check',
     intro:
-      'Whether YO Grader is ready to grade: is the server answering, is an API key set, and how to connect the extension.',
+      'Whether YO Grader is ready to grade: is the server answering, is an API key set, how to connect the extension, and syncing grades with your other computer.',
     recheck: 'Check again',
     checking: 'Checking…',
     server: {
@@ -111,6 +111,42 @@ export const en: Messages = {
       none: "No key is set, so grading won't work. Add `DEEPSEEK_API_KEY` or `GEMINI_API_KEY` to `.env` and restart the app.",
       both: 'DeepSeek grades, with Gemini as the backup.',
       one: (provider: string) => `${provider} grades. The other key is an optional backup.`,
+    },
+    sync: {
+      title: 'Sync with your other computer',
+      intro: 'Keep the same grades on two computers through Google Drive. Turn it on on both computers.',
+      useFolder: (path: string) => `Use Google Drive (${path})`,
+      noneFound:
+        "Google Drive wasn't found on this computer. Install the Google Drive app and sign in, or type the folder's whole path:",
+      pathLabel: 'Folder',
+      pathPlaceholder: 'G:\\My Drive',
+      useThisFolder: 'Use this folder',
+      otherFolder: 'Another folder',
+      enabling: 'Turning on…',
+      on: 'On',
+      folder: 'Folder',
+      thisComputer: 'This computer',
+      lastSync: (time: string) => `Last synced ${time}`,
+      neverSynced: 'Not synced yet',
+      changes: (added: number, updated: number, removed: number) => {
+        const parts = [
+          added ? `${added} new` : '',
+          updated ? `${updated} updated` : '',
+          removed ? `${removed} removed` : '',
+        ].filter(Boolean);
+        return parts.length ? `(${parts.join(', ')})` : '(no changes)';
+      },
+      computers: 'Computers',
+      current: 'this computer',
+      grades: (n: number) => `${n} ${n === 1 ? 'grade' : 'grades'}`,
+      updated: (time: string) => `updated ${time}`,
+      waiting: "The other computer doesn't show up yet. Turn sync on there too, with the same Google Drive.",
+      syncNow: 'Sync now',
+      syncing: 'Syncing…',
+      disable: 'Turn off',
+      tip: 'Let Google Drive finish uploading before you shut the computer (the Drive icon in the taskbar shows when it is done).',
+      notSynced: "Your API key (`.env`) and problem reports don't sync: add the key on each computer.",
+      failed: (reason: string) => `Sync failed: ${reason}`,
     },
     extension: {
       title: 'Browser extension',

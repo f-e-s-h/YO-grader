@@ -44,6 +44,7 @@ only (`<LatexText rich={false}>`).
 | `components/SkillsView.tsx`   | Skill statistics, trend arrows and evidence per skill           |
 | `components/ProgressChart.tsx`| A subject's progress chart (hand-written SVG, no chart library) |
 | `components/BackupControls.tsx` | Export and Import on the Answers page                         |
+| `components/SyncCard.tsx`     | The Setup page's sync card: Google Drive folder buttons, computers, Sync now (`lib/sync.ts`) |
 | `components/ReportProblem.tsx` | Copy debug info and Report a problem on a grade (`lib/clipboard.ts`, `lib/bugReport.ts`) |
 | `components/SetupView.tsx`    | The Setup check page                                            |
 | `components/LatexText.tsx`    | Rich text (markdown + `$…$` / `$$…$$` math through KaTeX)       |

@@ -3,6 +3,15 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.3.0 (sync between computers)
+
+- `SyncFile` (`format: 1`, `deviceId`, `deviceName`, `appVersion?`, `updatedAt`, `revisions`, `deleted`), the file
+  each computer writes into the shared sync folder, and `SyncDeletion` (`id`, `deletedAt`).
+- `SyncStatus` (`enabled`, `folder?`, `deviceName`, `lastSyncAt?`, `lastResult?`, `error?`, `warnings?`, `devices`,
+  `candidates`) with `SyncDevice`, `SyncChangeCounts` and `SyncFolderCandidate`; `SyncEnableRequest` (`folder`) and
+  `SyncResponse` (`{ success: true, status }` or `ApiErrorResponse`) for `GET /api/sync` and
+  `POST /api/sync/enable`, `/now`, `/disable`.
+
 ## 0.2.1 (Report a problem)
 
 - `RevisionSubmission.pageMaxScore?: number`: the max points the extension read from the page title; missing when

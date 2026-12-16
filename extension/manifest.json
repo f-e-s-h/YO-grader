@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YO Grader for Valkolakki",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwCxoBzz/hRL2h02L+Y5/YL/36COXbSI2ODlqoR4Q9B/Xe1GceXQnUZ+90T1CwlRsQWJpVGEbQEJLOqPGnZ6FBQevfwZn5Zb+lL3Xm91fhfqBIr3SouTTrlyCLz/X3KVF7klJp8lI4uKq8MyksNbAf+bupORd5utypJForRTJm8Fqde7tbU8Cjlf7Xj7SmoVP/uCfukjZC1udqoY+NvYWc2Wp6QKrALQNMRNsoiLzhMPqR3pfIoZrQLWTxpk6Blfa2spcSijYuIJu1M4mKGsLLp3Ynl8nXS//58u/TF1SzqHwTSASZwV61+g4Bu7mdUztKvZqRZ++OTfH5OTT6I/1/QIDAQAB",
   "description": "Grades your typed answers in Valkolakki.com exams (math, physics, chemistry) against the HVP, using your own YO Grader server.",
   "icons": {

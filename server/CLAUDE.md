@@ -20,6 +20,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   unparseable file, writes atomically with a `.bak`, serializes writes. A Valkolakki regrade carries the replaced
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
   `errorClassification` (T4, `grading/errorClass.ts`).
+- `sync/`: sync between computers through a Google Drive folder (0.3.0). `service.ts` (pull, push, timer,
+  `data/sync.json`), `merge.ts` (the pure merge rules), `detect.ts` (finding the Drive folder). `app.ts`'s `withSync`
+  tells the service about every local change. Routes in `routes/sync.ts`.
 - `routes/`: `health.ts` (T10, `HealthResponse`), `revisions.ts` (list, by-task T5, delete), `backup.ts` (T9
   export/import, validated by `parseExportFile.ts`), `gradeAnswer.ts` (jobs). Type response bodies with the
   contract types.
