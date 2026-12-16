@@ -29,6 +29,8 @@ const MESSAGES = {
       'Arviointi peruttu. Palvelin voi silti saada arvion valmiiksi ja tallentaa sen YO Graderiin (Vastaukset-sivulle).',
     serverDown: (url: string) =>
       `YO Grader -palvelin ei vastaa osoitteessa ${url}.\nKäynnistä se YO Grader -kansiossa komennolla: npm run dev\n(Osoitteen voi vaihtaa laajennuksen asetuksista.)`,
+    unreadableEquations: (n: number) =>
+      `Vastauksen kaavoja ei voitu lukea (lukematta: ${n}). Valkolakin sivu on ehkä muuttunut, joten vastausta ei lähetetty arvioitavaksi. Ilmoita ongelmasta alta.`,
   },
   en: {
     collecting: 'Collecting the answer…',
@@ -41,14 +43,20 @@ const MESSAGES = {
       'Grading cancelled. The server may still finish this grade and save it in YO Grader (on the Answers page).',
     serverDown: (url: string) =>
       `The YO Grader server is not responding at ${url}.\nStart it in the YO Grader folder with: npm run dev\n(The address can be changed in the extension options.)`,
+    unreadableEquations: (n: number) =>
+      `Some equations in the answer couldn't be read (${n} unread). Valkolakki's page may have changed, so the answer wasn't sent for grading. Use Report a problem below.`,
   },
 } as const;
 
-type MessageKey = Exclude<keyof (typeof MESSAGES)['fi'], 'serverDown'>;
+type MessageKey = Exclude<keyof (typeof MESSAGES)['fi'], 'serverDown' | 'unreadableEquations'>;
 
 /** A message in both languages, so an open panel can switch language while it shows it. */
 const msg = (key: MessageKey): Localized => ({ fi: MESSAGES.fi[key], en: MESSAGES.en[key] });
 const serverDown = (url: string): Localized => ({ fi: MESSAGES.fi.serverDown(url), en: MESSAGES.en.serverDown(url) });
+const unreadableEquations = (n: number): Localized => ({
+  fi: MESSAGES.fi.unreadableEquations(n),
+  en: MESSAGES.en.unreadableEquations(n),
+});
 
 const panels = new Map<Element, PanelHandle>();
 /** The running grade of each panel, so Cancel (or a new grade) can stop its polling. */
@@ -120,6 +128,8 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   const task = extractTask(gradingInstruction);
   if (!exam.subject || !task) return;
   if (!task.hvpText) return panel.showError(msg('noHvp'));
+  // A grade without the equations would be wrong (and saved), so don't send a partial answer.
+  if (task.unreadableEquations > 0) return panel.showError(unreadableEquations(task.unreadableEquations));
   if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
 
   panel.showLoading(msg('collecting'));

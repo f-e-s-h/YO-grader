@@ -7,6 +7,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 **Key files**
 
 - `src/extract.ts`: reads the task, answer and HVP from Valkolakki's page. Every page selector lives in `SELECTORS`.
+  `equationLatex` reads an equation image's LaTeX from `data-latex`, else `alt`, else `src`'s `latex=` (Valkolakki
+  often leaves `data-latex` empty). An unreadable one becomes `[kaava]`, never an empty `$$`, and is counted in
+  `ExtractedTask.unreadableEquations`; `content.ts` then refuses to grade.
 - `src/content.ts`: the grade button and panel lifecycle, sending the answer, polling (`POLL_TIMEOUT_MS`), Cancel
   (an `AbortController` per panel) and the live language switch (`chrome.storage.onChanged` → `panel.setLanguage`).
 - `src/panel.ts`: the result panel. Text it shows is `Localized` (one string per language) so it can re-render in

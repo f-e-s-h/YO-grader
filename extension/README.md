@@ -72,7 +72,9 @@ The extension's options (right-click its icon → Options, or the Details page i
 
 - `src/extract.ts`: reads the task text, your answer and the HVP from Valkolakki's exam page, which uses YTL's
   exam-engine markup.
-  - Equations become `$LaTeX$`.
+  - Equations become `$LaTeX$`, read from the equation image's `data-latex`, else its `alt`, else the `latex=` in its
+    `src` (Valkolakki often leaves `data-latex` empty). If an equation still can't be read, the answer isn't sent: the
+    panel says so, with "Report a problem" under it.
   - Pasted screenshots are sent along as images.
   - All page selectors are in `SELECTORS`.
 - `src/content.ts`: adds the panel when an HVP is opened and removes it when the HVP is closed. It shows the last

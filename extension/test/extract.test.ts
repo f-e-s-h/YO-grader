@@ -91,6 +91,7 @@ test('physics: subtask 2.1 with its HVP open', async () => {
   // Answer: typed text with the equation as LaTeX.
   assert.match(task.answerText, /^Teho on \$P=UI\$ joten P = 2,4 W\.$/);
   assert.deepEqual(task.imageSrcs, []);
+  assert.equal(task.unreadableEquations, 0);
   // HVP: selected version, formulas as LaTeX, no version tabs or duplicated screen-reader text.
   assert.equal(task.hvpVersion, 'Lopulliset');
   assert.ok(task.hvpText.length > 50, 'HVP text should not be empty');
@@ -110,6 +111,7 @@ test('chemistry: answer with an equation and a pasted screenshot', async () => {
   assert.match(task.answerText, /^Reaktiossa syntyy vettä \$H_\{2O\}\$ ja lämpöä vapautuu\. \[kuva 1\]$/);
   assert.equal(task.imageSrcs.length, 1);
   assert.match(task.imageSrcs[0], /^\/ktp\/authorized\/screenshot\//);
+  assert.equal(task.unreadableEquations, 0);
   // Subscripts become Unicode, states of matter stay.
   assert.match(task.hvpText, /2KClO₃\(s\) → 2KCl\(s\) \+ 3O₂\(g\)/);
   assert.match(task.hvpText, /\(3 p\.\)/);
@@ -125,8 +127,31 @@ test('long math: whole task 2 graded as one answer', async () => {
   assert.equal(task.questionId, '2');
   assert.equal(task.maxScore, 12);
   assert.match(task.answerText, /^Ratkaistaan yhtälö \$x\^\{2-4=0\}\$ joten x = 2 tai x = -2\.$/);
+  assert.equal(task.unreadableEquations, 0);
   assert.match(task.hvpText, /Osatehtävä 2\.1/);
   assert.match(task.hvpText, /\$\(y-2\)\(y\+2\)\$/);
+  await page.close();
+});
+
+test('equations: LaTeX from alt or src when data-latex is empty; an unreadable one is counted', async () => {
+  const page = await loadFixture('math');
+  // The first image is a student's real markup from December 2026: data-latex is empty.
+  const answer = String.raw`Saadaan <img data-math-image="" initialized="" src="/math.svg?latex=%5Cln%20a%2B%5Cln%20b%2B%5Cln%20c%3D%5Cln%5Cleft(abc%5Cright)" class="equation" alt="\ln a+\ln b+\ln c=\ln\left(abc\right)" data-latex=""><br>muotoon <img class="equation" src="/math.svg?latex=a%2Bb%3Dc"><br>ja <img class="equation" src="" alt="" data-latex=""> loppu.`;
+  await page.evaluate((html: string) => {
+    const X = (window as any).YOExtract;
+    const gi = document.querySelector(`${X.SELECTORS.gradingInstruction}.${X.SELECTORS.gradingInstructionOpen}`)!;
+    X.gradingScope(gi).querySelector(X.SELECTORS.textAnswer).innerHTML = html;
+  }, answer);
+  const { task } = await extractOpenTask(page);
+
+  assert.equal(
+    task.answerText,
+    String.raw`Saadaan $\ln a+\ln b+\ln c=\ln\left(abc\right)$` + '\nmuotoon $a+b=c$\nja [kaava] loppu.'
+  );
+  assert.doesNotMatch(task.answerText, /\$\$/);
+  assert.equal(task.unreadableEquations, 1);
+  // Equation images are never sent as screenshots.
+  assert.deepEqual(task.imageSrcs, []);
   await page.close();
 });
 
