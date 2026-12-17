@@ -209,10 +209,14 @@ interface PageTask {
 
 /**
  * Opens the chemistry fixture with the content script. `byTask` builds the grade the fake server has saved for
- * the task (from the task as extract.ts reads it), for T5.
+ * the task (from the task as extract.ts reads it), for T5. `editHtml` changes the fixture before it is served.
  */
-async function openChemistry(language: 'fi' | 'en' = 'fi', byTask?: (task: PageTask) => unknown) {
-  const html = readFileSync(path.join(here, 'fixtures', 'chemistry.html'), 'utf8');
+async function openChemistry(
+  language: 'fi' | 'en' = 'fi',
+  byTask?: (task: PageTask) => unknown,
+  editHtml: (html: string) => string = (html) => html
+) {
+  const html = editHtml(readFileSync(path.join(here, 'fixtures', 'chemistry.html'), 'utf8'));
   const shareMatch = html.match(/<!-- captured from (\S+) -->/);
   const page = await newPage({ viewport: { width: 900, height: 900 } });
   await page.route('https://valkolakki.com/**', (route: any) => {
@@ -558,6 +562,29 @@ test('0.2.1: Report a problem sends the note with the grade id and page, then sa
   await setLanguage(page, 'en');
   assert.equal(await toggle.textContent(), 'Report a problem');
   assert.match(await panel.locator('.report-msg').textContent(), /^Saved to data\/bug-reports\.txt/);
+  await page.close();
+});
+
+test('an answer with an equation whose LaTeX cannot be read is not sent', async () => {
+  const unreadable = (html: string) => {
+    const equation =
+      '<img data-math-image="" initialized="" src="/math.svg?latex=H_%7B2O%7D" class="equation" data-latex="H_{2O}" alt="H_{2O}">';
+    assert.ok(html.includes(equation), 'the chemistry fixture has this equation');
+    return html.replace(
+      equation,
+      '<img data-math-image="" initialized="" src="" class="equation" data-latex="" alt="">'
+    );
+  };
+  const { page, panel } = await openChemistry('fi', undefined, unreadable);
+  await panel.locator('button.grade').click();
+  const error = panel.locator('.status.error');
+  await error.waitFor({ timeout: 5000 });
+  assert.match(await error.textContent(), /^Vastauksen kaavoja ei voitu lukea \(lukematta: 1\)\./);
+  assert.equal(await panel.locator('.report button.link').isVisible(), true, 'the error offers Report a problem');
+  assert.deepEqual(await page.evaluate(() => (window as any).__yo.posts), [], 'nothing was sent');
+
+  await setLanguage(page, 'en');
+  assert.match(await error.textContent(), /^Some equations in the answer couldn't be read \(1 unread\)\./);
   await page.close();
 });
 

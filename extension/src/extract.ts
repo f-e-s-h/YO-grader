@@ -13,7 +13,9 @@
  *         .e-score                                       "7 p."
  *     > .exam-question-instruction                       task text (top-level tasks)
  *     > .text-answer-container > .text-answer            the answer (rich text or single line)
- *         img.equation[data-latex]                       equations
+ *         img.equation[data-latex]                       equations; since December 2026 data-latex is often
+ *                                                        empty and the LaTeX is in alt and in src
+ *                                                        (/math.svg?latex=…), see equationLatex
  *         img[src^="/ktp/authorized/screenshot/"]        pasted screenshots
  *     > .e-grading-instruction(.e-grading-instruction--open)   the HVP, content rendered only when open
  *         .e-grading-versions__tab--selected .e-grading-versions__name   "Alustavat" | "Lopulliset"
@@ -59,6 +61,8 @@ export interface ExtractedTask {
   answerText: string;
   /** src of every non-equation image in the answer(s), in order. */
   imageSrcs: string[];
+  /** Equations in the answer(s) whose LaTeX couldn't be read (written as "[kaava]"). Not graded when > 0. */
+  unreadableEquations: number;
   hvpText: string;
   hvpVersion?: string;
 }
@@ -136,6 +140,8 @@ export interface TextOptions {
   images?: string[];
   /** Elements matching this selector are skipped entirely. */
   skip?: string;
+  /** Collects equation images whose LaTeX couldn't be read (see equationLatex). */
+  missingEquations?: Element[];
 }
 
 /** LaTeX of a rendered formula: the MathJax SVG <title>, or the screen-reader text. */
@@ -144,6 +150,27 @@ function formulaLatex(el: Element): string {
   if (title) return title;
   const reader = el.nextElementSibling?.matches(SELECTORS.screenReaderOnly) ? el.nextElementSibling.textContent : '';
   return (reader || el.textContent || '').trim();
+}
+
+/**
+ * LaTeX of an equation image: `data-latex`, else `alt`, else the `latex` parameter of its
+ * `/math.svg?latex=…` src. Valkolakki often leaves `data-latex` empty. '' when none has it.
+ */
+export function equationLatex(img: Element): string {
+  const fromData = img.getAttribute('data-latex')?.trim();
+  if (fromData) return fromData;
+  const fromAlt = img.getAttribute('alt')?.trim();
+  if (fromAlt) return fromAlt;
+  // Not URLSearchParams: it would read a raw "+" as a space.
+  const param = /[?&]latex=([^&#]*)/.exec(img.getAttribute('src') || '');
+  if (param) {
+    try {
+      return decodeURIComponent(param[1]).trim();
+    } catch {
+      // A malformed escape: unreadable.
+    }
+  }
+  return '';
 }
 
 /**
@@ -172,9 +199,15 @@ export function elementToText(root: Element, options: TextOptions = {}): string 
     }
     if (tag === 'svg' || tag === 'SVG') return;
     if (tag === 'IMG') {
-      const latex = el.getAttribute('data-latex');
-      if (latex != null && el.matches(SELECTORS.equationImage)) {
-        out.push(` $${latex.trim()}$ `);
+      if (el.matches(SELECTORS.equationImage)) {
+        const latex = equationLatex(el);
+        if (latex) {
+          out.push(` $${latex}$ `);
+        } else {
+          // Never an empty "$$": it would read as display math around the text that follows.
+          options.missingEquations?.push(el);
+          out.push(' [kaava] ');
+        }
       } else if (options.images) {
         const src = el.getAttribute('src');
         if (src) {
@@ -272,9 +305,9 @@ export function answersInScope(scope: Element): Element[] {
 }
 
 /** Text of one answer field: a rich-text editor, or a single-line input. */
-export function answerElementText(answer: Element, images?: string[]): string {
+export function answerElementText(answer: Element, images?: string[], missingEquations?: Element[]): string {
   if (answer instanceof HTMLInputElement || answer instanceof HTMLTextAreaElement) return answer.value.trim();
-  return elementToText(answer, { images });
+  return elementToText(answer, { images, missingEquations });
 }
 
 export function isGradingInstructionOpen(gradingInstruction: Element): boolean {
@@ -302,16 +335,17 @@ export function extractTask(gradingInstruction: Element): ExtractedTask | null {
   if (answers.length === 0) return null;
 
   const imageSrcs: string[] = [];
+  const missingEquations: Element[] = [];
   let answerText: string;
   if (answers.length === 1) {
-    answerText = answerElementText(answers[0], imageSrcs);
+    answerText = answerElementText(answers[0], imageSrcs, missingEquations);
   } else {
     // An HVP that covers several answer fields: label each with its subtask number.
     answerText = answers
       .map((answer) => {
         const owner = answer.closest(SELECTORS.question);
         const label = owner ? questionNumber(owner) : '';
-        const text = answerElementText(answer, imageSrcs) || '(tyhjä)';
+        const text = answerElementText(answer, imageSrcs, missingEquations) || '(tyhjä)';
         return `[${label}]\n${text}`;
       })
       .join('\n\n');
@@ -324,6 +358,7 @@ export function extractTask(gradingInstruction: Element): ExtractedTask | null {
     maxScore: questionMaxScore(scope),
     answerText,
     imageSrcs,
+    unreadableEquations: missingEquations.length,
     hvpText: hvp.text,
     hvpVersion: hvp.version,
   };
