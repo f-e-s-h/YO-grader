@@ -14,6 +14,7 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | `DELETE /api/revisions/:id`                          | Deletes one grade                                                                        |
 | `GET /api/export`                                    | Every grade as an `ExportFile` download (`yo-grader-backup-<date>.json`)                 |
 | `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
+| `GET /api/sync`, `POST /api/sync/enable` / `now` / `disable` | Sync between computers (`SyncResponse`); `enable` takes `{ folder }`, 400 when it is missing |
 | `POST /api/bug-report`                               | Body: `BugReportRequest`. Appends the note and the grade's debug info to `data/bug-reports.txt`; replies `{ success, reportText, file }` |
 
 `providers` in the health reply says which API keys are set, never their values; `version` is the `package.json`
@@ -93,6 +94,23 @@ earlier grade's `{ createdAt, totalScore, maxScore }`, together with its own `at
   over: `GET /api/revisions` answers `500` with a message that names the file and says whether a backup exists.
 - Each save writes a temp file and renames it into place, after copying the previous good file to
   `data/revisions.json.bak`. Saves and deletes run one at a time.
+
+## Sync between computers (0.3.0)
+
+`sync/service.ts` syncs grades through a folder that a drive app copies between computers (Google Drive for desktop;
+`sync/detect.ts` finds `G:\Oma Drive` / `My Drive`). The settings and this computer's deletions are in
+`data/sync.json`. Inside the chosen folder, in `YO Grader\`, each computer writes only its own
+`<hostname>_<id>.yograder-sync.json` (a `SyncFile`: all its grades and the ids it deleted).
+
+- **Pull:** at start, every 60 s when another computer's file changed, and on `POST /api/sync/now`. The other files
+  are merged into `data/revisions.json` in one `store.update` step by `sync/merge.ts`: deletions from any computer
+  win (with the older grades of a deleted grade's task), the newer `createdAt` wins for the same id, and the same
+  Valkolakki task keeps only its newest grade with the others in `attempts`. A local grade is never dropped for any
+  other reason, and merging the same files again changes nothing.
+- **Push:** 2 s after a save, delete or import (`withSync` in `app.ts` wraps the store), after a pull that changed
+  something, and on Ctrl + C. The file is written to a temp name and renamed.
+- A file that doesn't parse (still downloading) is skipped with a warning; a missing folder (Drive not running) is an
+  error on the status, never a crash.
 
 ## Layout
 

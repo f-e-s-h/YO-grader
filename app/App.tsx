@@ -52,7 +52,7 @@ export default function App() {
   let content: ReactNode;
   if (route.page === 'setup') {
     // The setup check doesn't need the grades, and is most useful when they fail to load.
-    content = <SetupView />;
+    content = <SetupView onSynced={retry} />;
   } else if (status === 'loading') {
     content = <PageSkeleton />;
   } else if (status === 'error') {

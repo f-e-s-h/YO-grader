@@ -93,7 +93,7 @@ export const fi = {
   setup: {
     heading: 'Asennuksen tarkistus',
     intro:
-      'Näet tästä, onko YO Grader valmis arvioimaan: vastaako palvelin, onko API-avain asetettu ja miten laajennus liitetään.',
+      'Näet tästä, onko YO Grader valmis arvioimaan: vastaako palvelin, onko API-avain asetettu, miten laajennus liitetään ja synkronoidaanko arviot toiselle koneelle.',
     recheck: 'Tarkista uudelleen',
     checking: 'Tarkistetaan…',
     server: {
@@ -114,6 +114,42 @@ export const fi = {
       none: 'Yhtään avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tai `GEMINI_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
       both: 'DeepSeek arvioi, ja Gemini on varalla.',
       one: (provider: string) => `${provider} arvioi. Toinen avain on vapaaehtoinen varamalli.`,
+    },
+    sync: {
+      title: 'Synkronointi toiselle koneelle',
+      intro: 'Pidä arviot samoina kahdella koneella Google Driven kautta. Ota käyttöön kummallakin koneella.',
+      useFolder: (path: string) => `Käytä Google Drivea (${path})`,
+      noneFound:
+        'Google Drivea ei löytynyt tältä koneelta. Asenna Google Drive -sovellus ja kirjaudu, tai kirjoita kansion koko polku:',
+      pathLabel: 'Kansio',
+      pathPlaceholder: 'G:\\Oma Drive',
+      useThisFolder: 'Käytä tätä kansiota',
+      otherFolder: 'Toinen kansio',
+      enabling: 'Otetaan käyttöön…',
+      on: 'Päällä',
+      folder: 'Kansio',
+      thisComputer: 'Tämä kone',
+      lastSync: (time: string) => `Viimeksi synkronoitu ${time}`,
+      neverSynced: 'Ei vielä synkronoitu',
+      changes: (added: number, updated: number, removed: number) => {
+        const parts = [
+          added ? `${added} uutta` : '',
+          updated ? `${updated} päivitetty` : '',
+          removed ? `${removed} poistettu` : '',
+        ].filter(Boolean);
+        return parts.length ? `(${parts.join(', ')})` : '(ei muutoksia)';
+      },
+      computers: 'Koneet',
+      current: 'tämä kone',
+      grades: (n: number) => `${n} ${n === 1 ? 'arvio' : 'arviota'}`,
+      updated: (time: string) => `päivitetty ${time}`,
+      waiting: 'Toista konetta ei vielä näy. Ota synkronointi käyttöön myös toisella koneella samaan Google Driveen.',
+      syncNow: 'Synkronoi nyt',
+      syncing: 'Synkronoidaan…',
+      disable: 'Poista käytöstä',
+      tip: 'Anna Google Driven ladata muutokset ennen kuin suljet koneen (Driven kuvake tehtäväpalkissa näyttää, kun se on valmis).',
+      notSynced: 'API-avain (`.env`) ja virheraportit eivät synkronoidu: lisää avain kummallekin koneelle erikseen.',
+      failed: (reason: string) => `Synkronointi ei onnistunut: ${reason}`,
     },
     extension: {
       title: 'Selainlaajennus',

@@ -17,7 +17,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
 - `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
-  (T7, hand-written SVG). `components/SetupView.tsx`: the `#/setup` page (T10).
+  (T7, hand-written SVG). `components/SetupView.tsx`: the `#/setup` page (T10), with `SyncCard.tsx` (0.3.0, sync
+  between computers).
 - `components/LatexText.tsx`: model feedback as rich text (`@domain/richText`, T6); `rich={false}` for text that
   isn't markdown (the student's answer, the task, the HVP).
 - `utils/scoreTone.ts`: Tailwind classes for score badges.

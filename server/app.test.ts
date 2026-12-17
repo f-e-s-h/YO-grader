@@ -22,7 +22,8 @@ function tempStore(content?: string) {
 
 /** Starts the app on a free port; requests send Host localhost:3000 unless told otherwise. */
 async function start(options: AppOptions = {}) {
-  const app = createApp({ port: 3000, store: tempStore().store, ...options });
+  const syncStateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yo-grader-sync-state-')), 'sync.json');
+  const app = createApp({ port: 3000, store: tempStore().store, syncStateFile, ...options });
   const server = http.createServer(app);
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -382,4 +383,34 @@ test('0.2.1: bug-report without a note or with a bad source is a 400 and saves n
     assert.equal(res.json.success, false);
   }
   assert.ok(!fs.existsSync(reports));
+});
+
+test('0.3.0: sync routes: status, enable (400 for a missing folder), sync now and disable', async () => {
+  const request = await start();
+  const off = await request('GET', '/api/sync');
+  assert.equal(off.status, 200);
+  assert.equal(off.json.success, true);
+  assert.equal(off.json.status.enabled, false);
+  assert.ok(Array.isArray(off.json.status.candidates));
+
+  const missing = await request('POST', '/api/sync/enable', {
+    body: JSON.stringify({ folder: path.join(os.tmpdir(), 'yo-grader-no-such-folder', 'x') }),
+  });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.json.success, false);
+  assert.match(missing.json.error, /Folder not found/);
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'yo-grader-route-drive-'));
+  const on = await request('POST', '/api/sync/enable', { body: JSON.stringify({ folder }) });
+  assert.equal(on.status, 200);
+  assert.equal(on.json.status.enabled, true);
+  assert.equal(on.json.status.folder, path.join(folder, 'YO Grader'));
+  assert.equal(on.json.status.devices[0].current, true);
+
+  const now = await request('POST', '/api/sync/now');
+  assert.equal(now.status, 200);
+  assert.ok(now.json.status.lastSyncAt);
+
+  const disabled = await request('POST', '/api/sync/disable');
+  assert.equal(disabled.json.status.enabled, false);
 });

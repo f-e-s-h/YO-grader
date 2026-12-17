@@ -36,6 +36,7 @@ your own computer, grouped by exam, and adds up to a picture of which skills kee
 - [How grading works](#how-grading-works)
 - [Your data and privacy](#your-data-and-privacy)
 - [Sharing with friends](#sharing-with-friends)
+- [Using two computers](#using-two-computers)
 - [Reporting a problem](#reporting-a-problem)
 - [Troubleshooting](#troubleshooting)
 - [Project structure and scripts](#project-structure-and-scripts)
@@ -292,6 +293,31 @@ wrong.
 There are no accounts or logins, on purpose: each person runs their own copy with their own API key, and their
 grades stay on their own computer. To share, give a friend access to the repository and point them to the
 [Quick start](#quick-start): `npm install` and `npm run setup` do most of it.
+
+## Using two computers
+
+If you study on two computers (say, a school laptop and one at home), YO Grader can keep the same grades on both
+through **Google Drive**. You need the Google Drive app (Google Drive for desktop) on both computers, signed in to
+the **same** Google account.
+
+1. On the first computer, open YO Grader's **Setup** page (the stethoscope icon in the header). Under
+   **Synkronointi toiselle koneelle**, click **Käytä Google Drivea (G:\Oma Drive)**. YO Grader makes a `YO Grader`
+   folder in your Drive.
+2. Do the same on the other computer. After a minute, the grades of both computers are on both, and the card lists
+   both computers.
+
+From then on it runs by itself. A new or deleted grade is written to Drive a couple of seconds later, and YO Grader
+picks up the other computer's changes when it starts and once a minute while it runs. **Synkronoi nyt** syncs at
+once. Before you shut a computer, give Google Drive a moment to finish uploading (its taskbar icon shows when it is
+done).
+
+- A regrade on one computer replaces the earlier grade of that task on both, and the earlier score stays in the
+  attempt history. A grade deleted on one computer is deleted on the other too.
+- Your API key (`.env`) and problem reports don't sync: put your key in `.env` on each computer.
+- Each computer writes only its own file in `My Drive\YO Grader`, so the two never overwrite each other. Don't edit
+  those files. **Poista käytöstä** turns sync off on that computer and leaves the files where they are.
+- If Google Drive isn't found automatically, click **Toinen kansio** and type the folder's whole path, for example
+  `G:\Oma Drive`.
 
 ## Reporting a problem
 

@@ -281,3 +281,88 @@ export interface BugReportContext {
  * to the app folder. A bad body is a 400 `ApiErrorResponse` and nothing is saved.
  */
 export type BugReportResponse = { success: true; reportText: string; file: string } | ApiErrorResponse;
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0.3.0: sync between computers through a shared folder (Google Drive). Additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A grade deleted on one computer, so the other computers delete it too and it never comes back. */
+export interface SyncDeletion {
+  id: string;
+  /** When it was deleted (ISO 8601). */
+  deletedAt: string;
+  /**
+   * The deleted grade's own `createdAt`, `examKey` and task id, when it was a Valkolakki grade: older grades of the
+   * same task (folded into its attempts on this computer) are dropped on the other computers too.
+   */
+  createdAt?: string;
+  examKey?: string;
+  taskId?: string;
+}
+
+/**
+ * One computer's sync file, `<folder>/<name>_<id>.yograder-sync.json`. Each computer writes only its own file and
+ * reads the others', so the drive never sees two computers edit the same file.
+ */
+export interface SyncFile {
+  format: 1;
+  deviceId: string;
+  /** The computer's name (its hostname), shown on the other computer's Setup page. */
+  deviceName: string;
+  appVersion?: string;
+  /** When this file was written (ISO 8601). */
+  updatedAt: string;
+  /** Every grade on that computer, as in its `data/revisions.json`. */
+  revisions: RevisionGradingResult[];
+  deleted: SyncDeletion[];
+}
+
+/** A folder sync could use, found on this computer, e.g. `{ label: 'Google Drive', path: 'G:\\Oma Drive' }`. */
+export interface SyncFolderCandidate {
+  label: string;
+  path: string;
+}
+
+/** A computer that takes part in sync, read from its sync file. */
+export interface SyncDevice {
+  name: string;
+  updatedAt: string;
+  revisionCount: number;
+  /** True for this computer. */
+  current: boolean;
+}
+
+/** What the last sync changed in this computer's grades. */
+export interface SyncChangeCounts {
+  added: number;
+  updated: number;
+  removed: number;
+}
+
+/** Response body of `GET /api/sync` and the other sync routes: the Setup page's sync card. */
+export interface SyncStatus {
+  enabled: boolean;
+  /** The sync folder (the `YO Grader` folder inside the drive) when enabled. */
+  folder?: string;
+  /** This computer's name. */
+  deviceName: string;
+  /** When the last sync finished (ISO 8601). */
+  lastSyncAt?: string;
+  lastResult?: SyncChangeCounts;
+  /** Why the last sync failed, e.g. the folder is gone. */
+  error?: string;
+  /** Problems that didn't stop the sync, e.g. another computer's file couldn't be read yet. */
+  warnings?: string[];
+  /** This computer and the others found in the folder. */
+  devices: SyncDevice[];
+  /** Folders found on this computer that sync could use (Google Drive). */
+  candidates: SyncFolderCandidate[];
+}
+
+/** Body of `POST /api/sync/enable`: the folder to sync through, e.g. `G:\\Oma Drive`. */
+export interface SyncEnableRequest {
+  folder: string;
+}
+
+/** Response of `GET /api/sync`, `POST /api/sync/enable`, `/now` and `/disable`. */
+export type SyncResponse = { success: true; status: SyncStatus } | ApiErrorResponse;

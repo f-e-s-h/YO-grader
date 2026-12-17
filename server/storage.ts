@@ -38,7 +38,7 @@ function normalizeRevisions(revisions: RevisionGradingResult[]): RevisionGrading
 }
 
 /** True when both grades are for the same task of the same Valkolakki exam. */
-function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult): boolean {
+export function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult): boolean {
   return (
     a.source === 'valkolakki' &&
     b.source === 'valkolakki' &&
@@ -48,7 +48,8 @@ function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult
   );
 }
 
-const time = (iso: string) => {
+/** Milliseconds of an ISO date; 0 when it doesn't parse, so a bad date sorts as oldest. */
+export const time = (iso: string) => {
   const t = new Date(iso).getTime();
   return Number.isNaN(t) ? 0 : t;
 };
@@ -57,7 +58,7 @@ const time = (iso: string) => {
  * T2: the attempts to keep on a new grade that replaces `replaced` (earlier grades of the same task):
  * each replaced grade's own attempts and the grade itself, oldest first, the newest MAX_ATTEMPTS.
  */
-function carryAttempts(revision: RevisionGradingResult, replaced: RevisionGradingResult[]): RevisionAttempt[] {
+export function carryAttempts(revision: RevisionGradingResult, replaced: RevisionGradingResult[]): RevisionAttempt[] {
   const all: RevisionAttempt[] = [...(revision.attempts ?? [])];
   for (const r of replaced) {
     all.push(...(Array.isArray(r.attempts) ? r.attempts : []));
@@ -101,6 +102,13 @@ export interface RevisionStore {
   saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult>;
   deleteRevision(id: string): Promise<boolean>;
   importRevisions(revisions: RevisionGradingResult[]): Promise<ImportCounts>;
+  /**
+   * 0.3.0 (sync): one serialized read → `change` → write step. `change` gets the grades newest first and returns
+   * the new list, or null for no change (nothing is written). Resolves to what `change` returned.
+   */
+  update(
+    change: (revisions: RevisionGradingResult[]) => RevisionGradingResult[] | null
+  ): Promise<RevisionGradingResult[] | null>;
 }
 
 /**
@@ -224,7 +232,17 @@ export function createRevisionStore(filePath: string): RevisionStore {
     });
   }
 
-  return { getRevisions, saveRevision, deleteRevision, importRevisions };
+  function update(
+    change: (revisions: RevisionGradingResult[]) => RevisionGradingResult[] | null
+  ): Promise<RevisionGradingResult[] | null> {
+    return serialized(async () => {
+      const next = change(await getRevisions());
+      if (next) await writeAtomically([...next].sort((a, b) => time(b.createdAt) - time(a.createdAt)));
+      return next;
+    });
+  }
+
+  return { getRevisions, saveRevision, deleteRevision, importRevisions, update };
 }
 
 /** data/revisions.json, relative to the working directory (gitignored; created by the first save). */

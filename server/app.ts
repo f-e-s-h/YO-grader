@@ -9,6 +9,9 @@ import { gradeAnswerRouter } from './routes/gradeAnswer';
 import { revisionsRouter } from './routes/revisions';
 import { backupRouter } from './routes/backup';
 import { bugReportRouter } from './routes/bugReport';
+import { syncRouter } from './routes/sync';
+import { createSyncService, SYNC_STATE_FILE, type SyncService } from './sync/service';
+import { APP_VERSION } from './version';
 
 export const DEFAULT_PORT = 3000;
 
@@ -37,6 +40,37 @@ export interface AppOptions {
   env?: NodeJS.ProcessEnv;
   /** Where `POST /api/bug-report` appends reports; `data/bug-reports.txt` by default. */
   bugReportsFile?: string;
+  /** 0.3.0: sync between computers. index.ts passes the one it starts; otherwise one is made (not started). */
+  sync?: SyncService;
+  /** Where that made sync service keeps its settings; `data/sync.json` by default. */
+  syncStateFile?: string;
+}
+
+/**
+ * The store as the routes see it: every local change tells sync, which writes this computer's sync file soon, and a
+ * deletion is remembered so the other computers delete the grade too.
+ */
+export function withSync(store: RevisionStore, sync: SyncService): RevisionStore {
+  return {
+    ...store,
+    async saveRevision(revision) {
+      const saved = await store.saveRevision(revision);
+      sync.localChanged();
+      return saved;
+    },
+    async deleteRevision(id) {
+      const grade = (await store.getRevisions()).find((r) => r.id === id);
+      const deleted = await store.deleteRevision(id);
+      if (deleted && grade) await sync.recordDeletion(grade);
+      return deleted;
+    },
+    async importRevisions(revisions) {
+      await sync.forgetDeletions(revisions.map((r) => r.id));
+      const counts = await store.importRevisions(revisions);
+      if (counts.added + counts.replaced > 0) sync.localChanged();
+      return counts;
+    },
+  };
 }
 
 /**
@@ -45,7 +79,11 @@ export interface AppOptions {
  */
 export function createApp(options: AppOptions = {}): express.Express {
   const port = options.port ?? DEFAULT_PORT;
-  const store = options.store ?? createRevisionStore(REVISIONS_FILE);
+  const baseStore = options.store ?? createRevisionStore(REVISIONS_FILE);
+  const sync =
+    options.sync ??
+    createSyncService(baseStore, { stateFile: options.syncStateFile ?? SYNC_STATE_FILE, appVersion: APP_VERSION });
+  const store = withSync(baseStore, sync);
   const app = express();
 
   app.use(hostAllowlist(port));
@@ -62,6 +100,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use(revisionsRouter(store));
   app.use(backupRouter(store));
   app.use(bugReportRouter(store, options.bugReportsFile));
+  app.use(syncRouter(sync));
 
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
