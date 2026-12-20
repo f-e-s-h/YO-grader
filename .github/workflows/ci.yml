@@ -40,6 +40,9 @@ jobs:
     name: lane
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,9 +53,14 @@ jobs:
       - name: Check that the PR only changes its lane's paths
         env:
           # Read through env vars, never inlined into the script: the title is user input.
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The title as it is now, not as it was when the run started: after renaming a PR, "Re-run failed jobs"
+          # checks the new title (editing a title doesn't start a run by itself).
+          PR_TITLE="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title)" || PR_TITLE="$EVENT_TITLE"
           if [[ "$PR_TITLE" =~ ^\[([a-z]+(,[a-z]+)*)\] ]]; then
             lanes="${BASH_REMATCH[1]}"
           else

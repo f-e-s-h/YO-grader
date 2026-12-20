@@ -60,7 +60,7 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 | `npm test`                              | Unit tests: `**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/`, `tools/`.     |
 | `npm run test:extension`                | The extension's Playwright suite (needs `npx playwright install chromium` once).     |
 | `npm run build:extension`               | Builds the extension into `extension/dist/`.                                         |
-| `npm run build:portable`                | Portable Windows zip into `release/` (`tools/build-portable.mjs`; `release.yml` on `v*` tags). |
+| `npm run build:portable`                | Portable zips and `latest.json` into `release/` (`tools/build-portable.mjs`; CI publishes them, see "Releases"). |
 | `npm run format` / `npm run format:check` | Prettier: format / check.                                                          |
 | `npm run lane:check -- <lane>[,<lane>]` | Fails if the branch changes a path outside the lanes. `--base <ref>` for another base. |
 | `npm run eval`                          | Grading regression set (`prompts/eval/run.ts`) against a running server. Costs API credits. |
@@ -89,7 +89,8 @@ next start, and show an **Update now** bar for a new minor version, so:
 ## Pull requests
 
 Title: `[lane] Round N: summary`, for example `[server] Round 1: safe storage, truncation and grade checks`. With more
-than one lane: `[server,prompts] Round 1: …`.
+than one lane: `[server,prompts] Round 1: …`. GitHub may fill the title from the first commit, which names only that
+commit's lane: check that it lists every lane the branch touches. After renaming, re-run the failed `lane` job.
 
 Description template:
 
