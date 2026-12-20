@@ -13,6 +13,7 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
 | `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |
 | `errorClasses.ts`  | `errorClassLabel(code, 'fi' \| 'en')`, `toErrorClass(code)`, `ERROR_CLASS_LABELS`, type `LabelLanguage` (T4) |
+| `version.ts`       | `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind(current, latest)` → `'fix'` \| `'feature'` \| `'none'` (T11 self-update) |
 | `latexSegments.ts` | `parseLatexSegments(text)` → text / inline-math / display-math segments                                   |
 | `richText.ts`      | `parseRichText(text)` → `RichBlock[]` (markdown + math), types `RichBlock`, `RichInline`, `RichListItem`    |
 
