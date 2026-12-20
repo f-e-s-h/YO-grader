@@ -8,6 +8,7 @@ import { LoadError } from './components/LoadError';
 import { PageSkeleton } from './components/Skeleton';
 import { NotFound } from './components/NotFound';
 import { Toasts } from './components/Toasts';
+import { UpdateBanner } from './components/UpdateBanner';
 import { useGrades } from './hooks/useGrades';
 import { usePendingDeletes } from './hooks/usePendingDeletes';
 import { useI18n } from './i18n/I18nProvider';
@@ -80,6 +81,7 @@ export default function App() {
         currentPage={route.page === 'grade' ? 'answers' : route.page}
         answerCount={status === 'ready' ? visibleGrades.length : 0}
       />
+      <UpdateBanner />
 
       <main className="flex-1 pb-24 pt-8">
         <div className={`${PAGE_WIDTH} space-y-6`}>
