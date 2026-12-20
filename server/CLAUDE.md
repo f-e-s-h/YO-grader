@@ -13,7 +13,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `gradingService.ts`: `gradeTypedAnswer`: the model cascade (DeepSeek, then Gemini) under one deadline
   (`GRADING_DEADLINE_MS`, below the extension's 4-minute poll). The pieces are in `grading/`: `retry.ts`
   (status-based, Retry-After), `modelJson.ts` (`robustJsonParse`), `toGradingResult.ts` (coercion, clamping, sum
-  check), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
+  check, subtasks merged into one task), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
 - `providers/deepseek.ts`, `providers/gemini.ts`: the provider calls. They take an `AbortSignal`, throw
   `TruncatedOutputError` on an output-limit stop, and put `status` / `retryAfterMs` on HTTP errors.
 - `storage.ts`: `createRevisionStore(file)`; the default store is `data/revisions.json` (gitignored). Throws on an

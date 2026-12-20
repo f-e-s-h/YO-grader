@@ -185,3 +185,164 @@ test('T4: the error type agrees with the saved score, also after the criteria su
   // A real error type on a score that lost points is kept.
   assert.equal(errorOf({ score: 4, errorClassification: 'units_error' }), 'units_error');
 });
+
+/** The model's reply for a task with two subtasks (5.1 for 4 p., 5.2 for 8 p.), as in a real bug report. */
+function twoSubtasks(overrides: { first?: object; second?: object } = {}) {
+  return {
+    taskLabel: '5 Summan arviointi',
+    totalScore: 12,
+    maxScore: 12,
+    confidence: 'High',
+    tasks: [
+      {
+        taskId: '5.1',
+        taskTitle: 'Epäyhtälön todistus',
+        score: 4,
+        maxScore: 4,
+        skills: [
+          { skill: 'algebra', performance: 'strong' },
+          { skill: 'proof_and_reasoning', performance: 'strong' },
+        ],
+        criteriaChecklist: [criterion(1, 1), criterion(1, 1), criterion(2, 2)],
+        whatIsCorrect: 'Epäyhtälö todistettu.',
+        pointsLostExplanation: 'Täydet pisteet.',
+        errorClassification: 'None',
+        correctApproach: 'Kerrotaan nimittäjillä.',
+        alternativePaths: 'Arvioidaan termeittäin.',
+        ...overrides.first,
+      },
+      {
+        taskId: '5.2',
+        taskTitle: 'Summan arviointi',
+        score: 8,
+        maxScore: 8,
+        skills: [
+          { skill: 'algebra', performance: 'strong' },
+          { skill: 'proof_and_reasoning', performance: 'strong' },
+        ],
+        criteriaChecklist: [
+          criterion(2, 2),
+          criterion(1, 1),
+          criterion(1, 1),
+          criterion(2, 2),
+          criterion(1, 1),
+          criterion(1, 1),
+        ],
+        whatIsCorrect: 'Geometrinen summa laskettu oikein.',
+        pointsLostExplanation: 'Täydet pisteet.',
+        errorClassification: 'None',
+        correctApproach: 'Lasketaan geometrinen summa.',
+        ...overrides.second,
+      },
+    ],
+  };
+}
+
+const task5: GradeTypedAnswerParams = { ...params, questionId: '5', maxScore: 12 };
+
+test('every subtask counts: 5.1 (4/4) and 5.2 (8/8) save as 12/12, not 4/12', () => {
+  const result = toGradingResult(twoSubtasks(), task5, 'raw');
+  assert.equal(result.totalScore, 12);
+  assert.equal(result.maxScore, 12);
+  assert.equal(result.tasks.length, 1);
+  const [task] = result.tasks;
+  assert.equal(task.taskId, '5');
+  assert.equal(task.score, 12);
+  assert.equal(task.maxScore, 12);
+  assert.equal(task.errorClassification, 'None');
+  assert.equal(result.confidence, 'High');
+  assert.equal(result.confidenceNotes, undefined);
+  assert.equal(task.criteriaChecklist!.length, 9);
+  assert.deepEqual(
+    task.criteriaChecklist!.map((c) => c.criterion.split(':')[0]),
+    ['5.1', '5.1', '5.1', '5.2', '5.2', '5.2', '5.2', '5.2', '5.2']
+  );
+  assert.equal(task.taskTitle, 'Epäyhtälön todistus · Summan arviointi');
+  assert.equal(task.whatIsCorrect, '**5.1:** Epäyhtälö todistettu.\n\n**5.2:** Geometrinen summa laskettu oikein.');
+  assert.equal(task.correctApproach, '**5.1:** Kerrotaan nimittäjillä.\n\n**5.2:** Lasketaan geometrinen summa.');
+  assert.equal(task.alternativePaths, '**5.1:** Arvioidaan termeittäin.');
+  assert.deepEqual(
+    task.skills.map((s) => [s.skill, s.performance]),
+    [
+      ['algebra', 'strong'],
+      ['proof_and_reasoning', 'strong'],
+    ]
+  );
+});
+
+test('subtasks: the max points are their sum when the page sent none', () => {
+  const result = toGradingResult(twoSubtasks(), { ...task5, maxScore: undefined }, 'raw');
+  assert.equal(result.maxScore, 12);
+  assert.equal(result.totalScore, 12);
+});
+
+test('subtasks: points lost in one subtask, its error type and the weakest skill performance are kept', () => {
+  const result = toGradingResult(
+    twoSubtasks({
+      second: {
+        score: 5,
+        skills: [{ skill: 'algebra', performance: 'adequate' }],
+        criteriaChecklist: [
+          criterion(2, 2),
+          criterion(1, 1),
+          criterion(1, 1),
+          criterion(2, 0),
+          criterion(1, 1),
+          criterion(1, 0),
+        ],
+        pointsLostExplanation: 'Summakaavaan sijoitus puuttuu.',
+        errorClassification: 'incomplete',
+      },
+    }),
+    task5,
+    'raw'
+  );
+  assert.equal(result.totalScore, 9);
+  assert.equal(result.confidence, 'High');
+  const [task] = result.tasks;
+  assert.equal(task.errorClassification, 'incomplete');
+  assert.equal(task.pointsLostExplanation, '**5.1:** Täydet pisteet.\n\n**5.2:** Summakaavaan sijoitus puuttuu.');
+  assert.equal(task.skills.find((s) => s.skill === 'algebra')!.performance, 'adequate');
+});
+
+test('subtasks: the criteria check runs per subtask and the note gives the totals', () => {
+  // 5.2 says 8 but its criteria add up to 6: the saved score is 4 + 6.
+  const result = toGradingResult(
+    twoSubtasks({
+      second: {
+        criteriaChecklist: [
+          criterion(2, 2),
+          criterion(1, 1),
+          criterion(1, 1),
+          criterion(2, 0),
+          criterion(1, 1),
+          criterion(1, 1),
+        ],
+      },
+    }),
+    task5,
+    'raw'
+  );
+  assert.equal(result.totalScore, 10);
+  assert.equal(result.confidence, 'Medium');
+  assert.match(result.confidenceNotes!, /kriteerien pisteet ovat yhteensä 10, mutta malli antoi 12/);
+  assert.equal(result.tasks[0].errorClassification, 'other');
+});
+
+test('subtasks: a criterion that already names its subtask is not prefixed again, and the sum is clamped', () => {
+  const result = toGradingResult(
+    {
+      tasks: [
+        { taskId: '5.1', score: 4, criteriaChecklist: [{ ...criterion(4, 4), criterion: '5.1 Avaus' }] },
+        { score: 10, criteriaChecklist: [criterion(10, 10)] },
+      ],
+    },
+    task5,
+    'raw'
+  );
+  assert.equal(result.totalScore, 12);
+  assert.deepEqual(
+    result.tasks[0].criteriaChecklist!.map((c) => c.criterion),
+    ['5.1 Avaus', '5.2: c']
+  );
+});
