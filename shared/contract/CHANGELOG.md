@@ -3,6 +3,18 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.4.0 (self-update of the portable build, T11)
+
+- `InstallKind` (`'portable' | 'source'`) and `UpdateKind` (`'fix' | 'feature'`).
+- `LatestReleaseManifest` (`format: 1`, `version`, `publishedAt`, `notes?`, `node`, `update`, `full`) with
+  `ReleaseFile` (`file`, `size`, `sha256`): the `latest.json` attached to every release.
+- `UpdateStatus` (`current`, `installKind`, `state`, `latest?`, `staged?`, `lastCheckedAt?`, `error?`,
+  `autoInstallFixes`, `checkEnabled`, `releasesUrl?`, `previous?`, `justUpdated?`, `rolledBack?`) with `AvailableRelease`;
+  `UpdateSettings` (`autoInstallFixes`) and `UpdateResponse` (`{ success: true, status, restarting? }` or
+  `ApiErrorResponse`) for `GET /api/update`, `POST /api/update/check`, `/install`, `/rollback`, `/acknowledge` and
+  `PUT /api/update/settings`.
+- `HealthResponse.installKind?` and `HealthResponse.extensionVersion?` (the extension version on disk).
+
 ## 0.3.0 (sync between computers)
 
 - `SyncFile` (`format: 1`, `deviceId`, `deviceName`, `appVersion?`, `updatedAt`, `revisions`, `deleted`), the file
