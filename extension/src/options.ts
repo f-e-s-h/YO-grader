@@ -1,4 +1,5 @@
 import type { HealthResponse } from '@contract/types';
+import { isNewerVersion } from '@domain/version';
 import { DEFAULT_SETTINGS, Settings } from './messages';
 
 type Language = Settings['language'];
@@ -23,6 +24,8 @@ const TEXT = {
     oldServer: 'Palvelin ei kertonut versiotaan eikä avaimiaan (vanha YO Grader?).',
     unexpected: (status: number) => `Palvelin vastasi, mutta ei odotetusti (HTTP ${status}).`,
     noConnection: (url: string) => `Ei yhteyttä osoitteeseen ${url}.\nOnko YO Grader käynnissä (npm run dev)?`,
+    staleExtension: (running: string, onDisk: string) =>
+      `Tämä laajennus on versio ${running}, mutta YO Grader -kansiossasi on ${onDisk}. Chrome lataa laajennuksen toisesta kansiosta: avaa chrome://extensions, poista YO Grader for Valkolakki ja valitse Lataa pakkaamaton → YO Grader -kansion extension-kansio.`,
   },
   en: {
     title: 'YO Grader – options',
@@ -41,6 +44,8 @@ const TEXT = {
     oldServer: "The server didn't report its version or keys (an older YO Grader?).",
     unexpected: (status: number) => `The server answered, but not as expected (HTTP ${status}).`,
     noConnection: (url: string) => `Can't reach ${url}.\nIs YO Grader running (npm run dev)?`,
+    staleExtension: (running: string, onDisk: string) =>
+      `This extension is version ${running}, but your YO Grader folder has ${onDisk}. Chrome loads the extension from another folder: open chrome://extensions, remove YO Grader for Valkolakki, then Load unpacked → the extension folder inside your YO Grader folder.`,
   },
 } as const;
 
@@ -76,7 +81,8 @@ function showStatus(message: string, kind: 'ok' | 'error' | 'warn') {
 function describeHealth(
   serverUrl: string,
   health: Partial<HealthResponse>,
-  text: (typeof TEXT)[Language]
+  text: (typeof TEXT)[Language],
+  runningVersion?: string
 ): { message: string; kind: 'ok' | 'warn' } {
   const lines = [text.connected(serverUrl)];
   const providers = health.providers;
@@ -93,7 +99,11 @@ function describeHealth(
   );
   const anyKey = providers.deepseek === true || providers.gemini === true;
   if (!anyKey) lines.push(text.noKeys);
-  return { message: lines.join('\n'), kind: anyKey ? 'ok' : 'warn' };
+  // T11: the portable YO Grader updated the extension's files, but Chrome runs an older copy from another folder.
+  const onDisk = health.extensionVersion;
+  const stale = Boolean(runningVersion && onDisk && isNewerVersion(onDisk, runningVersion));
+  if (stale) lines.push(text.staleExtension(runningVersion!, onDisk!));
+  return { message: lines.join('\n'), kind: anyKey && !stale ? 'ok' : 'warn' };
 }
 
 function readForm(): Settings {
@@ -126,7 +136,7 @@ document.getElementById('test')!.addEventListener('click', async () => {
     const response = await fetch(`${serverUrl}/api/health`);
     const json = await response.json();
     if (response.ok && json?.status === 'ok') {
-      const { message, kind } = describeHealth(serverUrl, json, t());
+      const { message, kind } = describeHealth(serverUrl, json, t(), chrome.runtime.getManifest?.().version);
       showStatus(message, kind);
     } else showStatus(t().unexpected(response.status), 'error');
   } catch {

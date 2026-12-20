@@ -105,7 +105,17 @@ after(async () => {
  * `byTask` is the grade `GET /api/revisions/by-task` answers with (404 when absent); the fake checks the
  * path against the real ALLOWED_API_PATH source, like the background worker does.
  */
-function fakeChrome({ byTask, allowed, ...initial }: { language: 'fi' | 'en'; byTask?: unknown; allowed?: string }) {
+function fakeChrome({
+  byTask,
+  allowed,
+  manifestVersion = '0.4.0',
+  ...initial
+}: {
+  language: 'fi' | 'en';
+  byTask?: unknown;
+  allowed?: string;
+  manifestVersion?: string;
+}) {
   const w = window as any;
   const store: Record<string, unknown> = { serverUrl: 'http://localhost:3000', ...initial };
   const listeners: ((changes: any, area: string) => void)[] = [];
@@ -141,7 +151,10 @@ function fakeChrome({ byTask, allowed, ...initial }: { language: 'fi' | 'en'; by
       },
     },
     runtime: {
+      getManifest: () => ({ version: manifestVersion }),
       async sendMessage(message: any) {
+        // T11: after the extension reloads (an update), the page's old content script is cut off.
+        if (w.__yo.invalidated) throw new Error('Extension context invalidated.');
         if (message.type === 'cache-get') return session[message.key] ?? null;
         if (message.type === 'cache-set') return ((session[message.key] = message.value), true);
         const { method, path, body } = message.request;
@@ -588,6 +601,18 @@ test('an answer with an equation whose LaTeX cannot be read is not sent', async 
   await page.close();
 });
 
+test('T11: after the extension updated under the page, grading asks for a page reload', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await page.evaluate(() => ((window as any).__yo.invalidated = true));
+  await panel.locator('button.grade').click();
+  const error = panel.locator('.status.error');
+  await error.waitFor({ timeout: 15000 });
+  assert.match(await error.textContent(), /^YO Grader päivittyi\. Lataa tämä sivu uudelleen/);
+  await setLanguage(page, 'en');
+  assert.match(await error.textContent(), /^YO Grader was updated\. Reload this page/);
+  await page.close();
+});
+
 test('T3: a grade without grader info has no model line', async () => {
   const { page, panel } = await openChemistry('fi');
   await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
@@ -598,7 +623,11 @@ test('T3: a grade without grader info has no model line', async () => {
   await page.close();
 });
 
-async function testConnection(language: 'fi' | 'en', health: { status: number; json: unknown } | 'down') {
+async function testConnection(
+  language: 'fi' | 'en',
+  health: { status: number; json: unknown } | 'down',
+  manifestVersion?: string
+) {
   const html = readFileSync(path.join(here, '../options.html'), 'utf8').replace(
     '<script src="options.js"></script>',
     ''
@@ -615,7 +644,7 @@ async function testConnection(language: 'fi' | 'en', health: { status: number; j
         })
   );
   await page.setContent(html);
-  await page.evaluate(fakeChrome, { language });
+  await page.evaluate(fakeChrome, { language, manifestVersion });
   await page.addScriptTag({ content: optionsBundle });
   await page.waitForFunction((lang: string) => document.documentElement.lang === lang, language);
   await page.click('#test');
@@ -657,4 +686,17 @@ test('T10: "Test connection" shows the server version and which providers have a
   assert.match(old.text, /Connection works: .*\n.*older YO Grader/);
 
   assert.equal((await testConnection('en', 'down')).kind, 'error');
+});
+
+test('T11: "Test connection" says when the YO Grader folder has a newer extension than the one Chrome runs', async () => {
+  const health = {
+    status: 200,
+    json: { status: 'ok', version: '0.4.2', providers: { deepseek: true, gemini: false }, extensionVersion: '0.4.2' },
+  };
+  const stale = await testConnection('en', health, '0.4.1');
+  assert.equal(stale.kind, 'warn');
+  assert.match(stale.text, /This extension is version 0\.4\.1, but your YO Grader folder has 0\.4\.2/);
+  const fresh = await testConnection('fi', health, '0.4.2');
+  assert.equal(fresh.kind, 'ok');
+  assert.doesNotMatch(fresh.text, /0\.4\.1/);
 });

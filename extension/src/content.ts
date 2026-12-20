@@ -31,6 +31,7 @@ const MESSAGES = {
       `YO Grader -palvelin ei vastaa osoitteessa ${url}.\nKäynnistä se YO Grader -kansiossa komennolla: npm run dev\n(Osoitteen voi vaihtaa laajennuksen asetuksista.)`,
     unreadableEquations: (n: number) =>
       `Vastauksen kaavoja ei voitu lukea (lukematta: ${n}). Valkolakin sivu on ehkä muuttunut, joten vastausta ei lähetetty arvioitavaksi. Ilmoita ongelmasta alta.`,
+    reloaded: 'YO Grader päivittyi. Lataa tämä sivu uudelleen (F5), niin voit arvioida taas.',
   },
   en: {
     collecting: 'Collecting the answer…',
@@ -45,6 +46,7 @@ const MESSAGES = {
       `The YO Grader server is not responding at ${url}.\nStart it in the YO Grader folder with: npm run dev\n(The address can be changed in the extension options.)`,
     unreadableEquations: (n: number) =>
       `Some equations in the answer couldn't be read (${n} unread). Valkolakki's page may have changed, so the answer wasn't sent for grading. Use Report a problem below.`,
+    reloaded: 'YO Grader was updated. Reload this page (F5) to grade again.',
   },
 } as const;
 
@@ -67,8 +69,18 @@ function send<T>(message: ExtensionMessage): Promise<T> {
   return chrome.runtime.sendMessage<T>(message);
 }
 
-function api(request: ApiRequest): Promise<ApiResponse> {
-  return send<ApiResponse>({ type: 'api', request });
+/** T11: true when the extension reloaded (an update) under this page, so this old content script is cut off. */
+function isContextInvalidated(error: unknown): boolean {
+  return /extension context invalidated/i.test(String((error as { message?: unknown })?.message ?? error));
+}
+
+async function api(request: ApiRequest): Promise<ApiResponse> {
+  try {
+    return await send<ApiResponse>({ type: 'api', request });
+  } catch (error) {
+    if (!isContextInvalidated(error)) throw error;
+    return { ok: false, status: 0, json: {}, extensionReloaded: true, serverUrl: settings.serverUrl };
+  }
 }
 
 /** FNV-1a: a short, stable fingerprint of the graded input, for the result cache. */
@@ -117,6 +129,7 @@ const sendReport: ReportHandler = async ({ note, revisionId, error }) => {
     },
   };
   const res = await api({ method: 'POST', path: '/api/bug-report', body });
+  if (res.extensionReloaded) return { ok: false, error: msg('reloaded') };
   if (res.networkError) return { ok: false, error: serverDown(res.serverUrl) };
   if (!res.ok || !res.json?.success) return { ok: false, error: res.json?.error || `HTTP ${res.status}` };
   return { ok: true, reportText: String(res.json.reportText), file: String(res.json.file || 'data/bug-reports.txt') };
@@ -158,6 +171,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
     },
   });
   if (signal.aborted) return;
+  if (start.extensionReloaded) return panel.showError(msg('reloaded'));
   if (start.networkError) return panel.showError(serverDown(start.serverUrl));
   if (!start.ok || !start.json?.jobId) return panel.showError(start.json?.error || `HTTP ${start.status}`);
 
@@ -170,6 +184,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
       path: `/api/grade-answer/status/${encodeURIComponent(start.json.jobId)}`,
     });
     if (signal.aborted) return;
+    if (status.extensionReloaded) return panel.showError(msg('reloaded'));
     if (status.networkError) return panel.showError(serverDown(status.serverUrl));
     const job = status.json || {};
     if (job.status === 'completed' && job.revision) {

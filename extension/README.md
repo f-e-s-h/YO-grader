@@ -88,6 +88,13 @@ The extension's options (right-click its icon → Options, or the Details page i
   `/api/grade-answer/status/:jobId`; `/api/revisions/by-task?examKey=…&questionId=…` to restore a grade;
   `/api/health`; `POST /api/bug-report` for Report a problem). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
 
+- `src/selfUpdate.ts` (T11): in the portable YO Grader, the extension updates with the app. When `/api/health`
+  reports a newer `extensionVersion` (the `manifest.json` in the YO Grader folder) than the running one, the service
+  worker calls `chrome.runtime.reload()`, which re-reads the unpacked files. It waits until no grade has run for 60 s
+  and reloads at most once per version. A Valkolakki tab that was open before the reload says **YO Grader päivittyi.
+  Lataa tämä sivu uudelleen (F5)** when you grade; reload the tab. If the extension is still older afterwards, Chrome
+  loads it from another folder, and **Testaa yhteys** on the Options page says so.
+
 The extension only reads the page. It never calls Valkolakki's own API or changes your answers.
 
 ## When Valkolakki changes its page
@@ -114,7 +121,8 @@ To refresh a fixture:
 | `src/images.ts`        | Loads pasted screenshots and shrinks them (createImageBitmap + OffscreenCanvas)            |
 | `src/imagePlan.ts`     | Pure size and quality decisions for shrinking (node tests in `test/imagePlan.test.ts`)    |
 | `icons/`               | `icon.svg` and the 16/32/48/128 px PNGs; re-render the PNGs with `node extension/scripts/render-icons.mjs` |
-| `src/background.ts`    | Service worker: forwards API calls to the server (only paths matching `ALLOWED_API_PATH`) |
+| `src/background.ts`    | Service worker: forwards API calls to the server (only paths matching `ALLOWED_API_PATH`) and runs the self-update check |
+| `src/selfUpdate.ts`    | T11: `decideReload` (pure) and `checkForUpdatedFiles`: reloads the extension when the YO Grader folder has a newer version (node tests in `test/selfUpdate.test.ts`) |
 | `src/messages.ts`      | Message and settings types shared by the scripts                                          |
 | `build.mjs`            | esbuild bundle into `dist/` (`npm run build:extension`), copies the manifest, Options page and icons; resolves the `@domain` / `@contract` aliases from the root `tsconfig.json` |
-| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts` and `restore.test.ts` (node) |
+| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `restore.test.ts` and `selfUpdate.test.ts` (node) |
