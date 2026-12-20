@@ -61,3 +61,75 @@ jobs:
           fi
           echo "Lanes from the PR title: $lanes"
           node tools/check-lane.mjs "$lanes" --base "origin/$BASE_REF"
+
+  # T11: every push to main that passes verify and changes something that ships becomes a release: the next patch
+  # version (tools/next-version.mjs), the portable zip, the small update zip and latest.json. Running copies of the
+  # portable build read releases/latest/download/latest.json and update themselves. Merges that only change docs or
+  # tests release nothing. Infra bumps the minor version in package.json between rounds (features).
+  release:
+    name: release
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One release at a time, so two quick merges can't take the same number. A newer merge replaces one still
+    # waiting; it releases both merges' changes.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # every tag, for next-version and the changed-files check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Pick the version
+        id: version
+        run: |
+          version="$(node tools/next-version.mjs)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$version" ]; then echo "Releasing v$version"; fi
+      - if: steps.version.outputs.version != ''
+        run: npm ci
+      - name: Set the version (in this checkout only; nothing is committed)
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          node -e '
+            const fs = require("fs");
+            const file = "extension/manifest.json";
+            const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.version = process.env.VERSION;
+            fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+          '
+      - name: Release notes
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md
+          cat release-notes.md
+      - name: Build the portable zips
+        if: steps.version.outputs.version != ''
+        run: npm run build:portable -- --notes release-notes.md
+      - name: Publish the release
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # A draft left by a failed run has no tag yet: remove it so the release isn't listed twice.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id" |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+          # gh uploads the files to a draft and publishes it after the last one, so latest.json never points at a
+          # release whose zips are missing. Publishing creates the tag v$VERSION on this commit.
+          gh release create "v$VERSION" release/*.zip release/latest.json \
+            --target "$GITHUB_SHA" --title "YO Grader $VERSION" --notes-file release-notes.md --latest

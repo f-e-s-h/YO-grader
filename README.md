@@ -37,6 +37,7 @@ your own computer, grouped by exam, and adds up to a picture of which skills kee
 - [Your data and privacy](#your-data-and-privacy)
 - [Sharing with friends](#sharing-with-friends)
 - [Using two computers](#using-two-computers)
+- [Updates](#updates)
 - [Reporting a problem](#reporting-a-problem)
 - [Troubleshooting](#troubleshooting)
 - [Project structure and scripts](#project-structure-and-scripts)
@@ -153,13 +154,14 @@ brings its own Node.js, so you need no installer, no admin rights, no `git` and 
    close it to stop the app.
 4. Install the extension as in step 5, choosing the `extension` folder inside `YO Grader`.
 
-Your grades are in `app\data` and your key in `app\.env`. To update, extract the new zip to a new folder and copy
-those two into its `app` folder (or use **Vie** (Export) and **Tuo** (Import) on the **Vastaukset** page). If your school has turned
-off **Developer mode** in Chrome and Edge, the extension can't be installed there: use your own computer instead,
-and don't try to get around the school's settings.
+Your grades are in `app\data` and your key in `app\.env`. From version 0.4.0 on, the portable version
+[updates itself](#updates), extension included, and never touches those two. Keep the folder somewhere you can write
+to, such as `Documents` (not `Program Files`). If your school has turned off **Developer mode** in Chrome and Edge,
+the extension can't be installed there: use your own computer instead, and don't try to get around the school's
+settings.
 
-To build the zip yourself: `npm run build:portable` (it lands in `release/`). Pushing a `v*` tag builds it on
-GitHub and attaches it to that release.
+To build the zip yourself: `npm run build:portable` (it lands in `release/`). The releases on GitHub are built and
+published automatically (see [How releases work](#how-releases-work)).
 
 ## Tutorials
 
@@ -319,6 +321,77 @@ done).
 - If Google Drive isn't found automatically, click **Toinen kansio** and type the folder's whole path, for example
   `G:\Oma Drive`.
 
+## Updates
+
+### Portable version (Windows)
+
+From version 0.4.0 on, the portable YO Grader updates itself: no new zip to download and nothing to copy. It looks
+for a new version on GitHub 30 seconds after it starts and every 6 hours after that. There are two kinds of update:
+
+- **Fixes** (for example 0.4.1 → 0.4.2) download in the background and install the next time you start YO Grader.
+  A bar at the top of the app says **Korjaus 0.4.2 on ladattu**. Click **Käynnistä uudelleen nyt** to install it at
+  once, or just carry on.
+- **New versions with new features** (0.4.x → 0.5.0) wait for you. The bar says **YO Grader 0.5.0 on saatavilla**:
+  **Mitä uutta** shows what changed, and **Päivitä nyt** installs it. YO Grader restarts in the same black window and
+  the page reloads by itself after a few seconds. Keep the black window open meanwhile.
+
+An update never changes your grades (`app\data`) or your API key (`app\.env`). It can't start while a grade is
+running: wait until the grade is done. The browser extension updates too: Chrome reloads it from the `extension`
+folder within a couple of minutes. A Valkolakki tab that was open before that says **YO Grader päivittyi. Lataa tämä
+sivu uudelleen (F5)** when you grade: press F5.
+
+If a new version fails to start, YO Grader goes back to the version you had, by itself, and says so in an orange bar.
+It skips that version until a newer one comes out. Report it if you can (see [Reporting a problem](#reporting-a-problem)).
+
+The **Päivitykset** (Updates) card on the **Setup** page (the stethoscope icon) shows your version and when it last
+looked, and has:
+
+- **Tarkista nyt**: look for a new version now.
+- **Palaa versioon …**: go back to the version you had before the last update.
+- **Asenna korjaukset automaattisesti**: on by default. Turn it off and fixes wait for a click, like new features.
+
+To never contact GitHub, put `UPDATE_CHECK="off"` in `app\.env` and restart YO Grader.
+
+> [!IMPORTANT]
+> **Coming from 0.3.x:** versions before 0.4.0 can't update themselves, so move to 0.4.0 by hand once:
+>
+> 1. Download `YO-Grader-0.4.0-windows-x64-portable.zip` (or newer) from **Releases** and extract it to a new folder.
+> 2. Close the old YO Grader's black window. Copy `app\.env` and the `app\data` folder from the old folder into the
+>    new folder's `app` folder (replace the files there).
+> 3. Start the new **Start YO Grader.bat**.
+> 4. On `chrome://extensions`, click **Remove** on the old YO Grader for Valkolakki, then **Load unpacked** and choose
+>    the `extension` folder inside the new folder. The extension's ID stays the same, so `EXTENSION_ID` in `.env`
+>    still works.
+> 5. Check that your grades are there, then delete the old folder.
+>
+> Every update after that is automatic.
+
+### From source (git)
+
+A git checkout never updates itself (its Updates card says so). Update it with `git pull`, then `npm install`,
+restart `npm run dev`, run `npm run build:extension` and click the extension's reload button ↻ on
+`chrome://extensions`.
+
+### How releases work
+
+For the maintainer: every merge to `main` that passes CI is released automatically.
+
+- The `release` job in `.github/workflows/ci.yml` runs after the checks pass. `tools/next-version.mjs` picks the next
+  patch version (`0.4.0`, then `0.4.1`, `0.4.2`…), the job builds the portable zip, a small update zip (~2 MB, no
+  Node.js inside) and `latest.json`, and publishes them as the GitHub release `v<version>`, with the merged PRs'
+  titles as the notes. That is what **Mitä uutta** shows, so write PR titles a student can read.
+- A merge that only changes docs or tests releases nothing. A merge whose checks fail releases nothing.
+- `package.json` and `extension/manifest.json` hold `MAJOR.MINOR.0`; CI adds the patch number at release time and
+  never commits it. A new patch is a **fix** and installs by itself. To ship a **feature** update (the **Päivitä nyt**
+  bar), bump the minor version in both files (`0.4.0` → `0.5.0`) in the between-rounds infra PR; its merge is
+  released as `0.5.0`.
+- A bad release: merge a fix, and it goes out as the next patch. Copies where it failed to start have already gone
+  back by themselves.
+- The Node.js inside the zip is pinned (`NODE_VERSION` in `tools/build-portable.mjs`). Changing it makes every copy
+  download the full 40 MB zip once instead of the small one.
+- To try a build without releasing it, run `npm run build:portable`, or run the **Portable build** workflow by hand
+  from the Actions tab (it keeps the zips as a run artifact).
+
 ## Reporting a problem
 
 If a grade looks wrong (wrong max points, a missed criterion, a strange error), report it where you see it:
@@ -416,6 +489,19 @@ empty list and doesn't write over the file. Fix the JSON in `data/revisions.json
 </details>
 
 <details>
+<summary><b>An update doesn't install, or YO Grader went back to the earlier version</b></summary>
+
+- **"Päivitysten tarkistus ei onnistunut"** on the Setup page: YO Grader couldn't reach GitHub (no internet, or a
+  school network that blocks it). Nothing is broken; it tries again in 6 hours, or click **Tarkista nyt**.
+- The black window says **Päivitystä … ei voitu asentaa**: a file was in use (often antivirus or OneDrive scanning the
+  folder), and YO Grader started the version you had instead. It downloads the update again after it starts and
+  tries once more at the next start.
+- The orange bar says **Versio … ei käynnistynyt**: the new version crashed, so YO Grader went back by itself. Your
+  grades are safe. Report it (see [Reporting a problem](#reporting-a-problem)); the next fix installs as usual.
+- Still stuck: move to the newest version by hand, as in [Coming from 0.3.x](#portable-version-windows).
+</details>
+
+<details>
 <summary><b>A grade looks wrong</b></summary>
 
 Check the grade's confidence and its HVP checklist. Common causes are an answer that relies on a screenshot the
@@ -437,6 +523,7 @@ YO-grader/
 │   ├── grading/              Retries, JSON clean-up and checks that turn the model's reply into a grade
 │   ├── providers/            Calls DeepSeek (Pro for text, Flash for screenshots) and Gemini
 │   ├── security.ts           Host and origin checks
+│   ├── update/               Self-update of the portable build: check, download, install, launcher, rollback
 │   └── storage.ts            Reads and writes data/revisions.json safely (one grade per task)
 ├── prompts/                  Grading instructions: one .md file per text block, read by loader.ts
 │   └── eval/                 A small grading regression set (npm run eval)

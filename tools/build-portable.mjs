@@ -2,22 +2,27 @@
 /**
  * Builds the portable Windows version of YO Grader: one zip that runs without admin rights, git or npm.
  *
- *   node tools/build-portable.mjs [--node <version>] [--out <dir>] [--skip-build]
+ *   node tools/build-portable.mjs [--node <version>] [--out <dir>] [--skip-build] [--notes <file>]
  *
  * The zip holds:
- *   Start YO Grader.bat   double-click to start (first start: asks for the API key in Notepad)
+ *   Start YO Grader.bat   double-click to start (first start: asks for the API key in Notepad); runs launcher.cjs
  *   LUE MINUT.txt         short instructions, Finnish and English
- *   runtime/node.exe      the official Windows Node.js, checked against nodejs.org's SHA-256 list
- *   app/                  the server bundled into one file, the built web app, the prompt texts, .env.example;
- *                         the app keeps its data (data/, .env) here, as in a normal checkout
+ *   runtime/node.exe      the official Windows Node.js (NODE_VERSION), checked against nodejs.org's SHA-256 list
+ *   app/                  launcher.cjs (T11: installs updates, starts and restarts the server), the server bundled
+ *                         into server.cjs, install.json, the built web app, the prompt texts, .env.example; the app
+ *                         keeps its data (data/, .env) here, as in a normal checkout
  *   extension/            the built browser extension, for "Load unpacked"
+ *
+ * T11, next to the zip in --out (all three are attached to the GitHub release):
+ *   YO-Grader-<version>-update.zip   app/ and extension/ only (no node.exe): what a running copy downloads
+ *   latest.json                      version, Node.js version, notes (--notes), sizes and SHA-256 of both zips
  *
  * Builds on any OS (CI runs it on Linux): node.exe is downloaded, everything else is platform-independent.
  * Needs the `zip` and `unzip` commands.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -44,16 +49,35 @@ function run(cmd, args, options = {}) {
 /** Windows batch files need CRLF line endings. */
 const crlf = (text) => text.replace(/\r?\n/g, '\r\n');
 
-/** The newest LTS release of Node.js 22 or newer, unless --node pins one (e.g. --node 22.12.0). */
-async function nodeVersion() {
-  const pinned = arg('--node');
-  if (pinned) return pinned.replace(/^v/, '');
-  const releases = await (await fetch('https://nodejs.org/dist/index.json')).json();
-  const lts = releases.find(
-    (r) => r.lts && Number(r.version.slice(1).split('.')[0]) >= 22 && r.files.includes('win-x64-zip')
-  );
-  if (!lts) throw new Error('No Node.js LTS release with a win-x64 zip found on nodejs.org.');
-  return lts.version.slice(1);
+/**
+ * The Node.js in runtime/node.exe. Pinned (T11): a running copy updates with the small update zip as long as this
+ * stays the same, and downloads the full 40 MB zip only when it changes. Bump it on purpose, between rounds.
+ */
+const NODE_VERSION = '26.15.1';
+
+function nodeVersion() {
+  return (arg('--node') || NODE_VERSION).replace(/^v/, '');
+}
+
+/** `owner/name` of the GitHub repository the releases come from (written into install.json). */
+function repoSlug() {
+  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+  const remote = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' }).stdout || '';
+  const match = /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(remote.trim());
+  return match ? match[1] : 'f-e-s-h/yo-grader';
+}
+
+function gitCommit() {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  return (spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout || '').trim() || undefined;
+}
+
+function releaseFile(file) {
+  return {
+    file: path.basename(file),
+    size: statSync(file).size,
+    sha256: createHash('sha256').update(readFileSync(file)).digest('hex'),
+  };
 }
 
 /** Downloads node-v<version>-win-x64.zip (cached in release/.cache) and checks its SHA-256. */
@@ -89,7 +113,7 @@ async function nodeZip(nodeVer) {
  * The server as one CommonJS file with every dependency inside, so the zip needs no node_modules. Vite is only
  * used by the dev server (NODE_ENV !== 'production'), so it is replaced by a stub instead of being bundled.
  */
-async function bundleServer(outfile) {
+async function bundleServer(outfile, entry = 'server/index.ts') {
   const stubVite = {
     name: 'stub-vite',
     setup(b) {
@@ -102,7 +126,7 @@ async function bundleServer(outfile) {
     },
   };
   await build({
-    entryPoints: [path.join(root, 'server/index.ts')],
+    entryPoints: [path.join(root, entry)],
     outfile,
     bundle: true,
     platform: 'node',
@@ -136,7 +160,7 @@ echo  Starting YO Grader. Keep this window open while you practise; close it to 
 echo  YO Grader kaynnistyy. Pida tama ikkuna auki harjoitellessasi; sulje se, niin YO Grader pysahtyy.
 echo.
 start "" /b cmd /c "timeout /t 3 /nobreak >nul & start "" http://localhost:3000"
-"%~dp0runtime\\node.exe" server.cjs
+"%~dp0runtime\\node.exe" launcher.cjs
 
 echo.
 echo  YO Grader stopped. If it says "address already in use", YO Grader is already running in another window.
@@ -163,9 +187,15 @@ Ei vaadi järjestelmänvalvojan oikeuksia, gitiä eikä npm:ää. Kaikki on täs
 Pikakuvake: napsauta "Start YO Grader.bat" hiiren oikealla painikkeella -> Luo pikakuvake, ja siirrä
 pikakuvake työpöydälle.
 
-Päivitys uuteen versioon: pura uusi zip uuteen kansioon ja kopioi vanhasta kansiosta tiedosto app\\.env
-ja kansio app\\data samoihin paikkoihin uuteen kansioon. Lataa laajennus uudelleen: poista vanha
-chrome://extensions-sivulla ja valitse "Lataa pakkaamaton" uudesta kansiosta.
+Päivitykset: YO Grader päivittää itsensä. Korjaukset latautuvat taustalla ja asentuvat, kun käynnistät
+YO Graderin seuraavan kerran. Isommista päivityksistä tulee sovellukseen ilmoitus ja Päivitä nyt -painike.
+Arvosanasi (app\\data) ja API-avaimesi (app\\.env) säilyvät, ja laajennus päivittyy samalla. Jos uusi
+versio ei käynnisty, YO Grader palaa edelliseen versioon itsestään. Asetukset-sivun Päivitykset-kohdasta
+näet version ja voit palata edelliseen.
+
+Vanhasta versiosta (0.3 tai vanhempi) siirtyminen, kerran: pura tämä zip uuteen kansioon ja kopioi vanhasta
+kansiosta tiedosto app\\.env ja kansio app\\data samoihin paikkoihin uuteen kansioon. Lataa laajennus
+uudelleen: poista vanha chrome://extensions-sivulla ja valitse "Lataa pakkaamaton" uudesta kansiosta.
 
 Arvosanasi ovat tiedostossa app\\data\\revisions.json. Siirrä ne toiselle koneelle sovelluksen
 Vie- ja Tuo-painikkeilla.
@@ -189,9 +219,14 @@ No admin rights, git or npm needed. Everything is in this folder.
 
 Shortcut: right-click "Start YO Grader.bat" -> Create shortcut, and move it to your desktop.
 
-Updating: extract the new zip to a new folder and copy app\\.env and the app\\data folder from the old
-folder to the same places in the new one. Reload the extension (remove the old one in chrome://extensions,
-then "Load unpacked" from the new folder).
+Updates: YO Grader updates itself. Fixes download in the background and install the next time you start
+YO Grader. Bigger updates show a notice with an Update now button in the app. Your grades (app\\data) and
+API key (app\\.env) are kept, and the extension updates too. If a new version doesn't start, YO Grader goes
+back to the previous one by itself. The Updates card on the Setup page shows the version and can go back.
+
+Moving from an old version (0.3 or older), once: extract this zip to a new folder and copy app\\.env and the
+app\\data folder from the old folder to the same places in the new one. Reload the extension (remove the old
+one in chrome://extensions, then "Load unpacked" from the new folder).
 
 Your grades are in app\\data\\revisions.json. To move them to another computer, use Vie (Export) and Tuo (Import)
 in the app.
@@ -204,9 +239,19 @@ Includes Node.js ${nodeVer} (runtime\\node.exe, licence in runtime\\LICENSE) fro
 `;
 
 async function main() {
-  const nodeVer = await nodeVersion();
+  const nodeVer = nodeVersion();
   const zipName = `YO-Grader-${version}-windows-x64-portable.zip`;
+  const updateZipName = `YO-Grader-${version}-update.zip`;
   console.log(`Building ${zipName} with Node.js ${nodeVer}`);
+  const notesFile = arg('--notes');
+  const notes = notesFile ? readFileSync(path.resolve(notesFile), 'utf8').trim() : undefined;
+
+  // Old builds in --out would be uploaded with this release (release/*.zip): remove them.
+  if (existsSync(outDir)) {
+    for (const name of readdirSync(outDir)) {
+      if (/^YO-Grader-.*\.zip$/.test(name) || name === 'latest.json') rmSync(path.join(outDir, name));
+    }
+  }
 
   if (!skipBuild) {
     run(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build']);
@@ -215,14 +260,38 @@ async function main() {
   for (const needed of ['dist/index.html', 'extension/dist/manifest.json']) {
     if (!existsSync(path.join(root, needed))) throw new Error(`${needed} is missing: run without --skip-build.`);
   }
+  // T11: the extension reloads itself only when its manifest version goes up, so it must move with every release.
+  const extensionVersion = JSON.parse(readFileSync(path.join(root, 'extension/dist/manifest.json'), 'utf8')).version;
+  if (extensionVersion !== version) {
+    throw new Error(
+      `extension/manifest.json has version ${extensionVersion} but package.json has ${version}: set both to the same.`
+    );
+  }
 
   const stage = path.join(outDir, 'YO Grader');
   rmSync(stage, { recursive: true, force: true });
   const appDir = path.join(stage, 'app');
   mkdirSync(path.join(stage, 'runtime'), { recursive: true });
 
-  // app/: server bundle, web app, prompt texts (read at runtime from app/prompts), settings template.
+  // app/: launcher, server bundle, web app, prompt texts (read at runtime from app/prompts), settings template.
   await bundleServer(path.join(appDir, 'server.cjs'));
+  await bundleServer(path.join(appDir, 'launcher.cjs'), 'server/update/launcherMain.ts');
+  // T11: what the updater knows about this copy: that it updates itself, its version, and where releases are.
+  writeFileSync(
+    path.join(appDir, 'install.json'),
+    JSON.stringify(
+      {
+        kind: 'portable',
+        version,
+        repo: repoSlug(),
+        node: nodeVer,
+        commit: gitCommit(),
+        builtAt: new Date().toISOString(),
+      },
+      null,
+      2
+    ) + '\n'
+  );
   cpSync(path.join(root, 'dist'), path.join(appDir, 'dist'), {
     recursive: true,
     filter: (src) => !/\.(cjs|cjs\.map)$/.test(src), // dist/ may also hold `npm run build`'s own server bundle
@@ -253,7 +322,26 @@ async function main() {
   const zipFile = path.join(outDir, zipName);
   rmSync(zipFile, { force: true });
   run('zip', ['-q', '-r', '-9', zipFile, 'YO Grader'], { cwd: outDir });
+
+  // T11: the update zip (no runtime, .bat or readme; the updater only takes app/ and extension/ files anyway).
+  const updateZip = path.join(outDir, updateZipName);
+  run('zip', ['-q', '-r', '-9', updateZip, 'YO Grader/app', 'YO Grader/extension', '-x', 'YO Grader/app/data/*'], {
+    cwd: outDir,
+  });
+  const latest = {
+    format: 1,
+    version,
+    publishedAt: new Date().toISOString(),
+    ...(notes ? { notes: notes.slice(0, 4000) } : {}),
+    node: nodeVer,
+    update: releaseFile(updateZip),
+    full: releaseFile(zipFile),
+  };
+  writeFileSync(path.join(outDir, 'latest.json'), JSON.stringify(latest, null, 2) + '\n');
+
   console.log(`Done: ${path.relative(root, zipFile)}`);
+  console.log(`      ${path.relative(root, updateZip)} (${(latest.update.size / 1e6).toFixed(1)} MB)`);
+  console.log(`      ${path.relative(root, path.join(outDir, 'latest.json'))}`);
 }
 
 main().catch((error) => {
