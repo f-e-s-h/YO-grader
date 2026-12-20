@@ -23,9 +23,15 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `sync/`: sync between computers through a Google Drive folder (0.3.0). `service.ts` (pull, push, timer,
   `data/sync.json`), `merge.ts` (the pure merge rules), `detect.ts` (finding the Drive folder). `app.ts`'s `withSync`
   tells the service about every local change. Routes in `routes/sync.ts`.
-- `routes/`: `health.ts` (T10, `HealthResponse`), `revisions.ts` (list, by-task T5, delete), `backup.ts` (T9
-  export/import, validated by `parseExportFile.ts`), `gradeAnswer.ts` (jobs). Type response bodies with the
-  contract types.
+- `update/`: self-update of the portable build (T11, 0.4.0). `service.ts` (checks `latest.json`, downloads, stages;
+  does nothing in a source install), `download.ts` (GitHub hosts only, size cap, SHA-256), `unpack.ts` (zip-slip guard
+  and the target allowlist in `layout.ts`: never `app/.env` or `app/data/`), `apply.ts` (installs a staged update
+  with undo, and rolls back), `launcher.ts` (bundled as `app/launcher.cjs`: applies, starts `server.cjs` as a child,
+  restarts on exit 75, rolls back a crash on the first start). `testkit.ts` builds fake installs and releases for the
+  tests; `launcher.test.ts` runs real bundles end to end. Routes in `routes/update.ts`.
+- `routes/`: `health.ts` (T10, `HealthResponse`; T11 adds `installKind` and `extensionVersion`), `revisions.ts`
+  (list, by-task T5, delete), `backup.ts` (T9 export/import, validated by `parseExportFile.ts`), `gradeAnswer.ts`
+  (jobs), `update.ts` (T11). Type response bodies with the contract types.
 
 **Conventions**
 
@@ -34,6 +40,10 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - Prompt text comes from `prompts/loader.ts` (`getTypedAnswerSystemPrompt`, `buildTypedAnswerUserPrompt`); skill
   matching from `@domain/skills`. Use them, don't copy them.
 - No new dependencies inside a round (`Needs:` in the PR).
+- The updater must keep working for the copies already installed: a release that breaks `server/update/` (or the
+  `latest.json` and zip layout it reads) leaves them unable to update. The running launcher is the previous
+  version's until the user restarts the `.bat`, so keep exit code 75 (restart), 98 (port in use) and the IPC
+  `{ type: 'ready' }` message.
 - Tests: `server/**/*.test.ts`, run by `npm test`. Don't call real AI APIs in tests (stub `fetch` or pass
   `attempts`), and never read `data/`: use a temp file with `createRevisionStore`, or fixtures such as
   `shared/domain/__fixtures__/`.

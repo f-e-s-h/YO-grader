@@ -243,6 +243,13 @@ export interface HealthResponse {
   providers: { deepseek: boolean; gemini: boolean };
   /** Server time (ISO 8601). Sent before contract 0.2.0 and may still be. */
   timestamp?: string;
+  /** 0.4.0: how YO Grader was installed. */
+  installKind?: InstallKind;
+  /**
+   * 0.4.0: the version in `extension/manifest.json` on disk (portable only). The extension reloads itself when this
+   * is newer than the version it runs.
+   */
+  extensionVersion?: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -366,3 +373,92 @@ export interface SyncEnableRequest {
 
 /** Response of `GET /api/sync`, `POST /api/sync/enable`, `/now` and `/disable`. */
 export type SyncResponse = { success: true; status: SyncStatus } | ApiErrorResponse;
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0.4.0: self-update of the portable build (T11). Additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** How YO Grader was installed: the portable Windows zip (updates itself) or a git checkout (`git pull`). */
+export type InstallKind = 'portable' | 'source';
+
+/** `fix`: same major and minor version, higher patch (0.4.1 → 0.4.2). `feature`: higher minor or major. */
+export type UpdateKind = 'fix' | 'feature';
+
+/** One file of a release, as listed in `latest.json`. */
+export interface ReleaseFile {
+  /** The asset's file name on the GitHub release. */
+  file: string;
+  size: number;
+  /** Lowercase hex SHA-256 of the file. */
+  sha256: string;
+}
+
+/**
+ * `latest.json`, attached to every GitHub release by `tools/build-portable.mjs` and read by the portable server at
+ * `https://github.com/<repo>/releases/latest/download/latest.json`.
+ */
+export interface LatestReleaseManifest {
+  format: 1;
+  /** The release's version, without the `v`, e.g. `0.4.2`. */
+  version: string;
+  /** ISO 8601. */
+  publishedAt: string;
+  /** Short release notes (plain text or markdown). */
+  notes?: string;
+  /** The Node.js version in the release's `runtime\node.exe`, e.g. `22.12.0`. */
+  node: string;
+  /** The small update zip: the app, prompts and extension, no runtime. */
+  update: ReleaseFile;
+  /** The full portable zip, for new installs and for a Node.js change. */
+  full: ReleaseFile;
+}
+
+/** The newest release the server found. */
+export interface AvailableRelease {
+  version: string;
+  kind: UpdateKind;
+  notes?: string;
+  publishedAt?: string;
+  /** The release page on GitHub. */
+  url: string;
+}
+
+/** Body of `GET /api/update` and the other update routes: the update banner and the Setup page's Updates card. */
+export interface UpdateStatus {
+  /** The running version. */
+  current: string;
+  installKind: InstallKind;
+  /** `staged`: an update is downloaded and checked, ready to install. */
+  state: 'idle' | 'checking' | 'downloading' | 'staged' | 'error';
+  /** A release newer than `current`, when one was found. */
+  latest?: AvailableRelease;
+  /** The update that is ready. `appliesOnStart`: it installs the next time YO Grader starts, with no click. */
+  staged?: { version: string; kind: UpdateKind; appliesOnStart: boolean };
+  /** When the last check finished (ISO 8601). */
+  lastCheckedAt?: string;
+  /** Why the last check or download failed. */
+  error?: string;
+  /** Fixes install by themselves (default true). Feature updates always wait for the Update button. */
+  autoInstallFixes: boolean;
+  /** False when the check is turned off (`UPDATE_CHECK=off` in `.env`). */
+  checkEnabled: boolean;
+  /** The GitHub releases page, e.g. `https://github.com/f-e-s-h/yo-grader/releases` (portable only). */
+  releasesUrl?: string;
+  /** The version before the last update, for "Go back". */
+  previous?: string;
+  /** Set once after an update installed, until the app acknowledges it. */
+  justUpdated?: { from: string; to: string };
+  /** Set when an update didn't start and YO Grader went back to `to`. */
+  rolledBack?: { from: string; to: string; at: string };
+}
+
+/** Body of `PUT /api/update/settings`. */
+export interface UpdateSettings {
+  autoInstallFixes: boolean;
+}
+
+/**
+ * Response of `GET /api/update`, `POST /api/update/check`, `/install`, `/rollback`, `/acknowledge` and
+ * `PUT /api/update/settings`. `restarting`: the server stops in a moment and the launcher starts the new version.
+ */
+export type UpdateResponse = { success: true; status: UpdateStatus; restarting?: boolean } | ApiErrorResponse;

@@ -45,7 +45,9 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 7. **Docs per lane.** A lane edits only its own `README.md` and `CLAUDE.md`. The root README is the user tutorial and
    only infra edits it. A lane lists its user-facing changes under `README changes:` in its PR description, and infra
    folds them in between rounds.
-8. **Version bumps** (`extension/manifest.json` version, `package.json` version) happen only in infra.
+8. **Version bumps** (`extension/manifest.json` version, `package.json` version) happen only in infra, and only the
+   minor or major part: both files hold `MAJOR.MINOR.0`, and infra bumps MINOR between rounds when features land.
+   The patch number is set by CI at release time and never committed (T11, see "Releases" below).
 
 ## Commands
 
@@ -58,19 +60,37 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 | `npm test`                              | Unit tests: `**/*.test.ts` in `app/`, `server/`, `shared/`, `prompts/`, `tools/`.     |
 | `npm run test:extension`                | The extension's Playwright suite (needs `npx playwright install chromium` once).     |
 | `npm run build:extension`               | Builds the extension into `extension/dist/`.                                         |
-| `npm run build:portable`                | Portable Windows zip into `release/` (`tools/build-portable.mjs`; `release.yml` on `v*` tags). |
+| `npm run build:portable`                | Portable zips and `latest.json` into `release/` (`tools/build-portable.mjs`; CI publishes them, see "Releases"). |
 | `npm run format` / `npm run format:check` | Prettier: format / check.                                                          |
 | `npm run lane:check -- <lane>[,<lane>]` | Fails if the branch changes a path outside the lanes. `--base <ref>` for another base. |
 | `npm run eval`                          | Grading regression set (`prompts/eval/run.ts`) against a running server. Costs API credits. |
 | `npm run verify`                        | format:check, lint, test, build, build:extension, test:extension, in that order.     |
+| `node tools/next-version.mjs`           | The version the next release gets, or nothing when no shipped file changed (T11).    |
 
 Snapshot tests (`__snapshots__/`) are updated with `UPDATE_SNAPSHOTS=1 npm test`, only on purpose. `data/` is runtime
 data and is gitignored; tests use `shared/domain/__fixtures__/` instead.
 
+## Releases
+
+Every push to `main` that passes `verify` is released by the `release` job in `.github/workflows/ci.yml` (T11):
+`tools/next-version.mjs` picks the next patch version (`0.4.0`, then `0.4.1`, `0.4.2`…), the job sets it in its own
+checkout, builds the portable zip, the update zip and `latest.json` (`npm run build:portable`) and publishes them as
+release `v<version>` with GitHub's generated notes. Merges that only change docs or tests (see `SHIPPED_PATHS` and
+`NOT_SHIPPED` in `tools/next-version.mjs`) release nothing. Portable copies install a new patch by themselves at their
+next start, and show an **Update now** bar for a new minor version, so:
+
+- A PR title becomes a line of the release notes that users can open from the app: keep it readable.
+- `server/update/` (the updater) must keep reading old installs: a release that can't update the copies already out
+  there strands them. The running `launcher.cjs` stays the old one until the user next starts YO Grader from the
+  `.bat`, so a new version's server must still work under the previous launcher.
+- `tools/build-portable.mjs` pins Node.js (`NODE_VERSION`). Changing it makes every copy download the full zip once.
+- `.github/workflows/release.yml` only builds the zips as a run artifact (manual run); it never publishes.
+
 ## Pull requests
 
 Title: `[lane] Round N: summary`, for example `[server] Round 1: safe storage, truncation and grade checks`. With more
-than one lane: `[server,prompts] Round 1: …`.
+than one lane: `[server,prompts] Round 1: …`. GitHub may fill the title from the first commit, which names only that
+commit's lane: check that it lists every lane the branch touches. After renaming, re-run the failed `lane` job.
 
 Description template:
 

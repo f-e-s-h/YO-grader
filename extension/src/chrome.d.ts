@@ -17,6 +17,8 @@ declare namespace chrome {
     };
     function openOptionsPage(): Promise<void>;
     function getManifest(): { version: string };
+    /** Reloads the extension; an unpacked one re-reads its files from disk (T11). */
+    function reload(): void;
   }
 
   namespace storage {
@@ -26,6 +28,7 @@ declare namespace chrome {
     }
     const sync: StorageArea;
     const session: StorageArea;
+    const local: StorageArea;
 
     interface StorageChange {
       oldValue?: any;

@@ -21,7 +21,11 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `src/images.ts` / `src/imagePlan.ts`: screenshot shrinking before sending; keep the decisions in the pure
   `imagePlan.ts` (node-tested).
 - `src/background.ts`: forwards API calls (`ALLOWED_API_PATH` in `src/messages.ts`; keep it exact, with any query
-  string spelled out, as for `revisions/by-task`).
+  string spelled out, as for `revisions/by-task`). T11: after each API reply and at worker start it runs
+  `src/selfUpdate.ts`, which calls `chrome.runtime.reload()` when `/api/health`'s `extensionVersion` (the portable
+  folder's `manifest.json`) is newer than the running version, no grade ran in the last 60 s, and it hasn't already
+  reloaded for that version. `content.ts` turns "Extension context invalidated" (a page opened before the reload)
+  into "YO Grader was updated: reload this page"; Options warns when Chrome loads the extension from another folder.
 - `options.html`, `src/options.ts`: server address and language; the page's own labels follow the language (fi/en).
   "Test connection" shows `HealthResponse`'s version and providers.
 - `manifest.json` `key`: the public key that pins the extension ID (L6). The ID is in `README.md` and checked by

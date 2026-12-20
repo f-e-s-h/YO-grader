@@ -1,9 +1,21 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, HelpCircle, RefreshCw, Server, KeyRound, Puzzle, Info, Cloud } from 'lucide-react';
+import {
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  RefreshCw,
+  Server,
+  KeyRound,
+  Puzzle,
+  Info,
+  Cloud,
+  Download,
+} from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { HealthSummary, readHealth } from '../lib/health';
 import { InlineText } from './InlineText';
 import { SyncCard } from './SyncCard';
+import { UpdatesCard } from './UpdatesCard';
 
 type Check = { state: 'checking' } | { state: 'down' } | { state: 'ok'; health: HealthSummary };
 
@@ -55,7 +67,8 @@ function KeyStatus({ value }: { value: boolean | null }) {
 
 /**
  * T10: the #/setup "Setup check" page: is the server answering (and which version), which providers have an API
- * key (yes / no only, from GET /api/health), syncing with another computer (0.3.0, `SyncCard`), and how to connect
+ * key (yes / no only, from GET /api/health), updates (T11, `UpdatesCard`), syncing with another computer (0.3.0,
+ * `SyncCard`), and how to connect
  * the browser extension. Works while the grades fail
  * to load, which is when it is needed most.
  */
@@ -136,6 +149,12 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
             </div>
           )}
         </Card>
+
+        {check.state === 'ok' && (
+          <Card icon={<Download className="w-4 h-4 text-indigo-600" />} title={s.updates.title}>
+            <UpdatesCard />
+          </Card>
+        )}
 
         {check.state === 'ok' && (
           <Card icon={<Cloud className="w-4 h-4 text-indigo-600" />} title={s.sync.title}>

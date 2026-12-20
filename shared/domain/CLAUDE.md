@@ -17,6 +17,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   once). `progress.ts`: `progressSeries`, `subjectProgress`, `computeSkillTrends`, `TREND_RULE` (T7).
   `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:
   `formatDebugInfo` (the Report a problem / Copy debug info text) and `modelMaxScore`.
+- `version.ts`: `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind` (T11 self-update: fix vs feature).
 - `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.

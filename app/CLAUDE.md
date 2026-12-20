@@ -18,7 +18,10 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
 - `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
   (T7, hand-written SVG). `components/SetupView.tsx`: the `#/setup` page (T10), with `SyncCard.tsx` (0.3.0, sync
-  between computers).
+  between computers) and `UpdatesCard.tsx` (T11).
+- T11 self-update: `components/UpdateBanner.tsx` (the bar under the header, in `App.tsx`), `hooks/useUpdater.ts`
+  (status, install and go back, waiting for the restart) and `lib/update.ts` (pure: `bannerFor`, `waitForVersion`).
+  Install and go back restart the server, so the page must survive the server being away for a few seconds.
 - `components/LatexText.tsx`: model feedback as rich text (`@domain/richText`, T6); `rich={false}` for text that
   isn't markdown (the student's answer, the task, the HVP).
 - `utils/scoreTone.ts`: Tailwind classes for score badges.

@@ -151,6 +151,32 @@ export const fi = {
       notSynced: 'API-avain (`.env`) ja virheraportit eivät synkronoidu: lisää avain kummallekin koneelle erikseen.',
       failed: (reason: string) => `Synkronointi ei onnistunut: ${reason}`,
     },
+    updates: {
+      title: 'Päivitykset',
+      version: 'Versio',
+      lastChecked: 'Tarkistettu viimeksi',
+      never: 'ei vielä',
+      checking: 'Etsitään päivityksiä…',
+      downloading: (v: string) => `Ladataan versiota ${v}…`,
+      upToDate: 'Sinulla on uusin versio.',
+      fixReady: (v: string) => `Korjaus ${v} on valmiina. Se asentuu, kun käynnistät YO Graderin seuraavan kerran.`,
+      readyToInstall: (v: string) => `Versio ${v} on valmiina asennettavaksi.`,
+      available: (v: string) => `Versio ${v} on saatavilla.`,
+      checkOff: 'Päivitysten tarkistus on pois päältä (`UPDATE_CHECK=off` tiedostossa `.env`).',
+      checkNow: 'Tarkista nyt',
+      installNow: (v: string) => `Asenna ${v} nyt`,
+      autoFixes: 'Asenna korjaukset automaattisesti',
+      autoFixesHelp:
+        'Korjaukset (esim. 0.4.1 → 0.4.2) latautuvat taustalla ja asentuvat, kun YO Grader käynnistyy seuraavan kerran. Isommat päivitykset kysyvät aina ensin.',
+      goBack: (v: string) => `Palaa versioon ${v}`,
+      confirmGoBack: (v: string) => `Palataanko versioon ${v}? YO Grader käynnistyy uudelleen, ja arvosanasi säilyvät.`,
+      whatsNew: (v: string) => `Mitä uutta versiossa ${v}`,
+      releasePage: 'Julkaisusivu GitHubissa',
+      safe: 'Päivitys ei koskaan muuta arvosanojasi (`app\\data`) eikä API-avaintasi (`app\\.env`).',
+      source: 'Tämä kopio ajetaan lähdekoodista (git). Päivitä se komennoilla `git pull` ja `npm install`.',
+      unsupported: 'Palvelin ei tue päivityksiä (vanhempi YO Grader).',
+      failed: (reason: string) => `Päivitysten tarkistus ei onnistunut: ${reason}`,
+    },
     extension: {
       title: 'Selainlaajennus',
       steps: [
@@ -164,6 +190,23 @@ export const fi = {
       rebuild:
         'Uuden koodin jälkeen: `npm run build:extension` ja laajennuksen päivityspainike ↻ sivulla `chrome://extensions`.',
     },
+  },
+  update: {
+    available: (v: string) => `YO Grader ${v} on saatavilla.`,
+    fixAvailable: (v: string) => `Korjaus ${v} on saatavilla.`,
+    fixReady: (v: string) => `Korjaus ${v} on ladattu. Se asentuu, kun käynnistät YO Graderin seuraavan kerran.`,
+    updateNow: 'Päivitä nyt',
+    restartNow: 'Käynnistä uudelleen nyt',
+    whatsNew: 'Mitä uutta',
+    dismiss: 'Piilota',
+    updated: (v: string) => `YO Grader päivitettiin versioon ${v}.`,
+    rolledBack: (from: string, to: string) =>
+      `Versio ${from} ei käynnistynyt, joten YO Grader palasi versioon ${to}. Arvosanasi ovat tallessa.`,
+    installing: (v: string) => `Päivitetään versioon ${v}… Pidä musta ikkuna auki. Sivu latautuu uudelleen itsestään.`,
+    goingBack: (v: string) => `Palataan versioon ${v}… Pidä musta ikkuna auki.`,
+    timeout:
+      'Päivitys kestää tavallista kauemmin. Katso mustaa ikkunaa: jos se sulkeutui, käynnistä YO Grader uudelleen (**Start YO Grader.bat**).',
+    failed: (reason: string) => `Päivitys ei onnistunut: ${reason}`,
   },
   toast: {
     deleted: (title: string) => `${title} poistettu.`,

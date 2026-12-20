@@ -16,9 +16,14 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
 | `GET /api/sync`, `POST /api/sync/enable` / `now` / `disable` | Sync between computers (`SyncResponse`); `enable` takes `{ folder }`, 400 when it is missing |
 | `POST /api/bug-report`                               | Body: `BugReportRequest`. Appends the note and the grade's debug info to `data/bug-reports.txt`; replies `{ success, reportText, file }` |
+| `GET /api/update`, `POST /api/update/check`          | Self-update status (`UpdateResponse`); `check` asks GitHub now (T11)                      |
+| `POST /api/update/install` / `rollback`              | Restarts into the downloaded version, or back to the previous one. `409` while a grade is running, `400` when there is nothing to install or go back to |
+| `PUT /api/update/settings`, `POST /api/update/acknowledge` | `{ autoInstallFixes }`; `acknowledge` hides the "updated" / "rolled back" notice     |
 
 `providers` in the health reply says which API keys are set, never their values; `version` is the `package.json`
-version. An import adds new ids and replaces a saved grade only when the imported one is newer (`createdAt`); a file
+version (in the portable build, the release version from `app/install.json`). T11 adds `installKind` (`portable` or
+`source`) and, in the portable build, `extensionVersion`: the version in the folder's `extension/manifest.json`, which
+the extension compares with its own to reload itself. An import adds new ids and replaces a saved grade only when the imported one is newer (`createdAt`); a file
 that fails validation (wrong version, a grade without an id, date, scores, confidence or tasks, duplicate ids, or a
 text field, `submission`, `grader` or criteria list of the wrong type) is a `400` that names the grade, and nothing is
 imported.
@@ -116,6 +121,37 @@ earlier grade's `{ createdAt, totalScore, maxScore }`, together with its own `at
 - A file that doesn't parse (still downloading) is skipped with a warning; a missing folder (Drive not running) is an
   error on the status, never a crash.
 
+## Self-update of the portable build (T11, 0.4.0)
+
+Only a copy whose `app/install.json` says `"kind": "portable"` updates itself; a git checkout reports `source` and
+never downloads or writes anything (`git pull` updates it). `UPDATE_CHECK=off` in `.env` turns checking off.
+
+- **Check** (`update/service.ts`): 30 s after start, every 6 h and on `POST /api/update/check`, it reads
+  `https://github.com/<repo>/releases/latest/download/latest.json` (`LatestReleaseManifest`; `repo` from
+  `install.json`). No token and no API rate limit. A failed check only sets `error` on the status.
+- **Download** (`update/download.ts`): redirects are followed by hand and only to `github.com` and
+  `*.githubusercontent.com` over HTTPS; the size and SHA-256 must match `latest.json`. It takes the update zip (app and
+  extension only, ~2 MB), or the full zip when `latest.json` names another Node.js than `install.json`.
+- **Stage** (`update/unpack.ts`): the zip is unpacked into `<install>/update/staged/` (fflate). An entry with `..`, an
+  absolute path or a drive letter rejects the whole zip; an entry outside the allowlist in `update/layout.ts` is
+  skipped, so `app/.env`, `app/data/` and the `.bat` are never written. `staged.json` is written last.
+- **Fix or feature** (`updateKind` from `@domain/version`): a new patch is staged with `appliesOnStart` when
+  **Install fixes automatically** is on (the default, `update/settings.json`), so it installs at the next start. A new
+  minor or major version waits for **Update now** (`POST /api/update/install`).
+- **Install** (`update/apply.ts`, run by the launcher while the server is stopped): each unit (`app/server.cjs`,
+  `app/dist/`, `app/prompts/`, … and `app/install.json` last) is moved to `update/previous/` and the staged one into
+  place; `extension/` is synced file by file, since Chrome has that folder loaded. Renames retry on
+  `EBUSY`/`EPERM`/`EACCES` (antivirus, OneDrive). A failure partway undoes the steps already done.
+- **Launcher** (`update/launcher.ts` → `app/launcher.cjs`, what `Start YO Grader.bat` runs): takes
+  `update/launcher.lock`, installs a staged update that `appliesOnStart`, and starts `server.cjs` as a child with an
+  IPC channel. Exit code 75 means "restart" (Update now, Restart now, Go back); 98 means the port is in use. If the
+  new version exits with an error before it says `ready`, or within 20 s after, the launcher restores
+  `update/previous/`, marks that version bad (it is skipped until a newer one comes out) and starts again; the app
+  then shows `rolledBack`.
+
+State lives in `<install>/update/` (`state.json`, `settings.json`, `staged/`, `previous/`), next to `app/`, never in
+`app/data/`. `YO_UPDATE_TEST_RELEASES` (a local URL) and `YO_GRADER_PORT` are for `update/launcher.test.ts` only.
+
 ## Layout
 
 `index.ts` loads `.env`, creates the app (`app.ts`: security checks, `routes/*.ts`, JSON errors) and adds Vite (dev)
@@ -127,4 +163,5 @@ version from `package.json` (bundled in by esbuild).
 
 - `npm run dev`: `tsx server/index.ts`, with the app served through Vite middleware.
 - `npm run build && npm start`: bundles the server to `dist/server.cjs` with esbuild and serves the built app.
-- Keys come from `.env` (see `.env.example`): `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and optionally `EXTENSION_ID`.
+- Keys come from `.env` (see `.env.example`): `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and optionally `EXTENSION_ID`
+  and `UPDATE_CHECK`.

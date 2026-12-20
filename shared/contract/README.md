@@ -18,6 +18,8 @@ panel. Import it as `@contract/types`.
 | `RevisionByTaskQuery`, `RevisionByTaskResponse` | `GET /api/revisions/by-task` (T5)                       |
 | `ProgressPoint`, `SkillTrend`, `SubjectProgress`, `TrendDirection` | Progress over time (T7)              |
 | `ExportFile`, `ImportResponse` | Backup file and `POST /api/import` result (T9)                           |
-| `HealthResponse`        | `GET /api/health`: version and which API keys are set (T10)                     |
+| `HealthResponse`        | `GET /api/health`: version and which API keys are set (T10); `installKind` and `extensionVersion` (T11) |
+| `LatestReleaseManifest`, `ReleaseFile` | `latest.json`, attached to every GitHub release (T11)            |
+| `UpdateStatus`, `UpdateResponse`, `UpdateSettings`, `AvailableRelease`, `InstallKind`, `UpdateKind` | `/api/update*`: self-update of the portable build (T11) |
 
 Changes are additive and happen only between rounds; see `CLAUDE.md`. What changed when is in `CHANGELOG.md`.

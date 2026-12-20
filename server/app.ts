@@ -10,8 +10,11 @@ import { revisionsRouter } from './routes/revisions';
 import { backupRouter } from './routes/backup';
 import { bugReportRouter } from './routes/bugReport';
 import { syncRouter } from './routes/sync';
+import { updateRouter } from './routes/update';
 import { createSyncService, SYNC_STATE_FILE, type SyncService } from './sync/service';
 import { APP_VERSION } from './version';
+import { createUpdateService, type UpdateService } from './update/service';
+import { RESTART_EXIT_CODE } from './update/layout';
 
 export const DEFAULT_PORT = 3000;
 
@@ -44,6 +47,12 @@ export interface AppOptions {
   sync?: SyncService;
   /** Where that made sync service keeps its settings; `data/sync.json` by default. */
   syncStateFile?: string;
+  /** T11: the self-update. index.ts passes the one it starts; otherwise a source-install one is made (inactive). */
+  update?: UpdateService;
+  /** T11: stops the server so the launcher restarts it. Default: flush sync, exit with `RESTART_EXIT_CODE`. */
+  restart?: () => void;
+  /** The version `GET /api/health` reports; `APP_VERSION` by default. */
+  version?: string;
 }
 
 /**
@@ -84,7 +93,27 @@ export function createApp(options: AppOptions = {}): express.Express {
     options.sync ??
     createSyncService(baseStore, { stateFile: options.syncStateFile ?? SYNC_STATE_FILE, appVersion: APP_VERSION });
   const store = withSync(baseStore, sync);
+  const update =
+    options.update ??
+    createUpdateService({
+      appDir: process.cwd(),
+      install: { kind: 'source', version: APP_VERSION },
+      currentVersion: APP_VERSION,
+    });
+  const restart = options.restart ?? (() => void sync.flush().finally(() => process.exit(RESTART_EXIT_CODE)));
   const app = express();
+
+  // T11: an update restarts the server, so it waits while an answer is being graded.
+  let runningGrades = 0;
+  const baseGrade = options.grade ?? ((params: GradeTypedAnswerParams) => gradeTypedAnswer(params));
+  const grade = async (params: GradeTypedAnswerParams) => {
+    runningGrades++;
+    try {
+      return await baseGrade(params);
+    } finally {
+      runningGrades--;
+    }
+  };
 
   app.use(hostAllowlist(port));
   app.use('/api', originCheck(port, options.extensionId));
@@ -93,14 +122,19 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use('/api/import', express.json({ limit: importLimit }));
   app.use(express.json({ limit: options.jsonLimit ?? JSON_BODY_LIMIT }));
 
-  app.use(healthRouter(options.env));
   app.use(
-    gradeAnswerRouter({ grade: options.grade ?? ((params) => gradeTypedAnswer(params)), save: store.saveRevision })
+    healthRouter(options.env, {
+      version: options.version ?? APP_VERSION,
+      installKind: update.installKind,
+      extensionVersion: () => update.extensionVersion(),
+    })
   );
+  app.use(gradeAnswerRouter({ grade, save: store.saveRevision }));
   app.use(revisionsRouter(store));
   app.use(backupRouter(store));
   app.use(bugReportRouter(store, options.bugReportsFile));
   app.use(syncRouter(sync));
+  app.use(updateRouter({ update, hasRunningJobs: () => runningGrades > 0, restart }));
 
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

@@ -31,6 +31,8 @@ export interface ApiResponse {
   json: any;
   /** True when the server could not be reached at all (not running, wrong address). */
   networkError?: boolean;
+  /** T11: the extension was reloaded (updated) under this page, so the page's old script can't reach it. */
+  extensionReloaded?: boolean;
   serverUrl: string;
 }
 
