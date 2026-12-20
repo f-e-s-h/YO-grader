@@ -37,6 +37,11 @@ const grade: RevisionGradingResult = {
 test('modelMaxScore: reads the fenced JSON reply, string numbers too', () => {
   assert.equal(modelMaxScore(grade.rawReport), 4);
   assert.equal(modelMaxScore('{"maxScore": 12}'), 12);
+  // A task graded as subtasks: every entry counts, not just the first.
+  assert.equal(modelMaxScore('{"maxScore": 12, "tasks": [{"maxScore": 4}, {"maxScore": "8"}]}'), 12);
+  assert.equal(modelMaxScore('{"tasks": [{"maxScore": 4}, {"maxScore": 8}]}'), 12);
+  // A subtask without max points: the reply's own maxScore.
+  assert.equal(modelMaxScore('{"maxScore": 12, "tasks": [{"maxScore": 4}, {}]}'), 12);
   assert.equal(modelMaxScore('not json {'), undefined);
   assert.equal(modelMaxScore(undefined), undefined);
 });

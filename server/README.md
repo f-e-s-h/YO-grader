@@ -62,6 +62,10 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 - **Validation.** `toGradingResult` coerces numbers, clamps each criterion's `pointsEarned` to
   `0..pointsAllocated`, and when the criteria don't add up to the score uses their sum (clamped to `maxScore`),
   lowers the confidence to at most Medium and adds a note to `confidenceNotes`.
+- **Subtasks.** A grade holds one task, but the model may return a task's subtasks (5.1, 5.2) as separate entries of
+  `tasks`. Every entry counts: their scores are added up (the criteria check runs per subtask), their criteria are
+  listed together with the subtask in front (`5.1: …`), their texts are joined under `**5.1:**` headings, and the max
+  points, when the page sent none, are the subtasks' sum.
 - **Error types (T4).** `errorClassification` is one of `ERROR_CLASSES` (`grading/errorClass.ts`,
   `normalizeErrorClass`): case, spaces and hyphens are forgiven, anything else becomes `other`. It follows the saved
   score, which the criteria sum may have changed: `None` at full points, and never `None` when points were lost (a

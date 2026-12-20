@@ -15,7 +15,8 @@ export interface DebugInfoExtra {
 
 /**
  * The max points in the model's own JSON reply (`rawReport`), which may be wrapped in a ```json fence or have
- * text around it. Undefined when the reply has none or doesn't parse.
+ * text around it: the sum over its `tasks` (a task graded as subtasks 5.1 and 5.2 has one entry each), else the
+ * reply's own `maxScore`. Undefined when the reply has none or doesn't parse.
  */
 export function modelMaxScore(rawReport?: string): number | undefined {
   if (!rawReport) return undefined;
@@ -28,9 +29,14 @@ export function modelMaxScore(rawReport?: string): number | undefined {
   } catch {
     return undefined;
   }
-  const task = Array.isArray(parsed?.tasks) ? parsed.tasks[0] : parsed;
-  const raw = task?.maxScore ?? parsed?.maxScore;
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : NaN;
+  const toN = (raw: unknown) =>
+    typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw.replace(',', '.')) : NaN;
+  const tasks: unknown[] = Array.isArray(parsed?.tasks) ? parsed.tasks : [];
+  const taskMaxes = tasks.map((t: any) => toN(t?.maxScore));
+  if (taskMaxes.length > 0 && taskMaxes.every(Number.isFinite)) {
+    return Math.round(taskMaxes.reduce((sum, n) => sum + n, 0) * 1000) / 1000;
+  }
+  const n = toN(parsed?.maxScore);
   return Number.isFinite(n) ? n : undefined;
 }
 

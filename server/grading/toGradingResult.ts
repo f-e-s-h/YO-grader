@@ -49,6 +49,48 @@ function scoreMismatchNote(language: GradeTypedAnswerParams['language'], criteri
     : `Pisteet korjattu: kriteerien pisteet ovat yhteensä ${criteriaSum}, mutta malli antoi ${modelScore}.`;
 }
 
+/** One entry of the model's `tasks`: a subtask such as 5.1 when the model graded the parts separately. */
+interface ModelPart {
+  /** "5.1": the model's taskId, else its title, else the exam task number and the entry's position. */
+  label: string;
+  raw: any;
+  /** The model's score for this part, clamped to 0..the task's max points. */
+  modelScore: number;
+  /** The part's max points, when the model gave a positive number. */
+  maxScore?: number;
+  criteria?: RevisionCriterionItem[];
+  /** The part's points after the criteria check: the criteria sum when they don't add up to the model's score. */
+  score: number;
+}
+
+/**
+ * The task entries of the model's reply: every object in `tasks` (a task with subtasks such as 5.1 and 5.2 may come
+ * back as one entry per subtask), or the reply itself when it has no `tasks` array.
+ */
+function modelTaskEntries(parsed: any): any[] {
+  if (!Array.isArray(parsed?.tasks)) return [parsed && typeof parsed === 'object' ? parsed : {}];
+  const entries = parsed.tasks.filter((t: unknown) => t && typeof t === 'object');
+  return entries.length > 0 ? entries : [{}];
+}
+
+/** Text from the model: a non-empty string (trimmed) or a number, else undefined. */
+function nonEmpty(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+/** One text field of every part: the part's own text when there is one part, else each labelled ("**5.1:** …"). */
+function mergedText(parts: ModelPart[], field: string): string | undefined {
+  if (parts.length === 1) return nonEmpty(parts[0].raw[field]);
+  const texts = parts.flatMap((p) => {
+    const text = nonEmpty(p.raw[field]);
+    return text ? [`**${p.label}:** ${text}`] : [];
+  });
+  return texts.length > 0 ? texts.join('\n\n') : undefined;
+}
+
+const PERFORMANCE_RANK: Record<TaskSkill['performance'], number> = { weak: 0, adequate: 1, strong: 2 };
+
 /**
  * Turns the model's JSON for one graded answer into a RevisionGradingResult: the task id is the
  * exam's task number, numbers are coerced, each criterion is clamped to its allocated points and
@@ -58,6 +100,10 @@ function scoreMismatchNote(language: GradeTypedAnswerParams['language'], criteri
  * `ERROR_CLASSES` (T4). The graded answer, task text and HVP are kept as `submission` (T1; images only counted),
  * with the max points the page sent as `pageMaxScore` (0.2.1), and `grader` says which model graded (T3) when the
  * caller knows.
+ *
+ * A grade holds one task (the exam's task number), but the model may grade a task's subtasks as separate entries
+ * of `tasks` (5.1 for 4 p. and 5.2 for 8 p.). All entries count: their scores are added up, their criteria are
+ * listed together with the subtask in front ("5.1: …"), and their texts are joined, each under its subtask.
  */
 export function toGradingResult(
   parsed: any,
@@ -65,42 +111,85 @@ export function toGradingResult(
   responseText: string,
   grader?: GraderInfo
 ): RevisionGradingResult {
-  const t = (Array.isArray(parsed?.tasks) ? parsed.tasks[0] : parsed) || {};
-  const maxScore = params.maxScore || (toNumber(t.maxScore) ?? 0) || 12;
-  const modelScore = clamp(toNumber(t.score) ?? 0, 0, maxScore);
+  const entries = modelTaskEntries(parsed);
+  const partMaxes = entries.map((t) => {
+    const n = toNumber(t.maxScore);
+    return n !== undefined && n > 0 ? n : undefined;
+  });
+  const partMaxSum = partMaxes.every((n) => n !== undefined)
+    ? tidy(partMaxes.reduce((sum: number, n) => sum + n!, 0))
+    : undefined;
+  const maxScore = params.maxScore || partMaxSum || (toNumber(parsed?.maxScore) ?? 0) || 12;
 
-  const criteriaChecklist = Array.isArray(t.criteriaChecklist) ? t.criteriaChecklist.map(toCriterion) : undefined;
+  const multi = entries.length > 1;
+  const parts: ModelPart[] = entries.map((raw, i) => {
+    const label = nonEmpty(raw.taskId) ?? nonEmpty(raw.taskTitle) ?? `${params.questionId}.${i + 1}`;
+    const modelScore = clamp(toNumber(raw.score) ?? 0, 0, maxScore);
+    const criteria = Array.isArray(raw.criteriaChecklist)
+      ? raw.criteriaChecklist.map((item: any) => {
+          const c = toCriterion(item);
+          // Several subtasks: say which one each criterion belongs to, unless the model already did.
+          return multi && !c.criterion.startsWith(label) ? { ...c, criterion: `${label}: ${c.criterion}` } : c;
+        })
+      : undefined;
+    const score =
+      criteria && criteria.length > 0 ? tidy(criteria.reduce((sum, c) => sum + c.pointsEarned, 0)) : modelScore;
+    return { label, raw, modelScore, maxScore: partMaxes[i], criteria, score };
+  });
+
+  const hasChecklist = parts.some((p) => p.criteria !== undefined);
+  const criteriaChecklist = hasChecklist ? parts.flatMap((p) => p.criteria ?? []) : undefined;
+  const modelScore = clamp(tidy(parts.reduce((sum, p) => sum + p.modelScore, 0)), 0, maxScore);
   let score = modelScore;
   let confidence: RevisionGradingResult['confidence'] =
     parsed?.confidence === 'Low' ? 'Low' : parsed?.confidence === 'Medium' ? 'Medium' : 'High';
   let confidenceNotes: string | undefined =
     typeof parsed?.confidenceNotes === 'string' ? parsed.confidenceNotes : undefined;
 
-  if (criteriaChecklist && criteriaChecklist.length > 0) {
-    const criteriaSum = tidy(criteriaChecklist.reduce((sum, c) => sum + c.pointsEarned, 0));
-    if (criteriaSum !== tidy(modelScore)) {
-      score = clamp(criteriaSum, 0, maxScore);
-      if (confidence === 'High') confidence = 'Medium';
-      const note = scoreMismatchNote(params.language, criteriaSum, tidy(modelScore));
-      confidenceNotes = confidenceNotes?.trim() ? `${confidenceNotes.trim()} ${note}` : note;
-    }
+  if (parts.some((p) => p.score !== tidy(p.modelScore))) {
+    const criteriaSum = tidy(parts.reduce((sum, p) => sum + p.score, 0));
+    score = clamp(criteriaSum, 0, maxScore);
+    if (confidence === 'High') confidence = 'Medium';
+    const note = scoreMismatchNote(params.language, criteriaSum, tidy(parts.reduce((sum, p) => sum + p.modelScore, 0)));
+    confidenceNotes = confidenceNotes?.trim() ? `${confidenceNotes.trim()} ${note}` : note;
   }
   const performance = performanceFromScore(score, maxScore);
+  const whatIsCorrect = mergedText(parts, 'whatIsCorrect');
+  const pointsLostExplanation = mergedText(parts, 'pointsLostExplanation');
+  const correctApproach = mergedText(parts, 'correctApproach');
+  const alternativePaths = mergedText(parts, 'alternativePaths');
+  const titles = [...new Set(parts.map((p) => nonEmpty(p.raw.taskTitle)).filter((x): x is string => !!x))];
+  const taskTitle = titles.length > 0 ? titles.join(' · ') : undefined;
 
+  // A skill tagged in several subtasks keeps its weakest performance.
   const skills: TaskSkill[] = [];
-  for (const sk of Array.isArray(t.skills) ? t.skills : []) {
+  for (const sk of parts.flatMap((p) => (Array.isArray(p.raw.skills) ? p.raw.skills : []))) {
     const skill = canonicalizeSkill(typeof sk === 'string' ? sk : sk?.skill, params.subject);
-    if (skill && !skills.some((s) => s.skill === skill)) {
-      skills.push({ skill, performance: SKILL_PERFORMANCES.includes(sk?.performance) ? sk.performance : performance });
-    }
+    if (!skill) continue;
+    const skillPerformance: TaskSkill['performance'] = SKILL_PERFORMANCES.includes(sk?.performance)
+      ? sk.performance
+      : performance;
+    const known = skills.find((s) => s.skill === skill);
+    if (!known) skills.push({ skill, performance: skillPerformance });
+    else if (PERFORMANCE_RANK[skillPerformance] < PERFORMANCE_RANK[known.performance])
+      known.performance = skillPerformance;
   }
-  if (skills.length === 0) skills.push({ skill: inferTaskSkill(t, params.subject), performance });
+  if (skills.length === 0) {
+    skills.push({
+      skill: inferTaskSkill({ taskTitle, whatIsCorrect, correctApproach, pointsLostExplanation }, params.subject),
+      performance,
+    });
+  }
 
   const fullPoints = score === maxScore;
   // T4: `None` means no points were lost, so the type follows the saved score, which the criteria sum may have
   // changed: None at full points, and never None when points were lost (`other` when the model gave no real type).
-  const modelErrorClass = t.errorClassification ? normalizeErrorClass(t.errorClassification) : 'None';
-  const errorClassification = fullPoints ? 'None' : modelErrorClass === 'None' ? 'other' : modelErrorClass;
+  // With subtasks, the type of the first one that lost points, else of the first that has one.
+  const lostPoints = (p: ModelPart) => p.maxScore === undefined || p.score < p.maxScore;
+  const partClasses = [...parts.filter(lostPoints), ...parts]
+    .map((p) => (p.raw.errorClassification ? normalizeErrorClass(p.raw.errorClassification) : 'None'))
+    .filter((c) => c !== 'None');
+  const errorClassification = fullPoints ? 'None' : (partClasses[0] ?? 'other');
   return {
     id: 'rev_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
     createdAt: new Date().toISOString(),
@@ -115,20 +204,18 @@ export function toGradingResult(
     tasks: [
       {
         taskId: params.questionId,
-        taskTitle: t.taskTitle || undefined,
+        taskTitle,
         score,
         maxScore,
         status: score > 0 ? 'completed' : 'incomplete',
         skills,
         criteriaChecklist,
-        whatIsCorrect: String(t.whatIsCorrect || 'Steps and calculations verified against HVP.'),
-        pointsLostExplanation: String(
-          t.pointsLostExplanation ||
-            (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.')
-        ),
+        whatIsCorrect: whatIsCorrect ?? 'Steps and calculations verified against HVP.',
+        pointsLostExplanation:
+          pointsLostExplanation ?? (fullPoints ? 'None. All criteria fulfilled.' : 'Deductions per YTL marking guide.'),
         errorClassification,
-        correctApproach: String(t.correctApproach || ''),
-        alternativePaths: t.alternativePaths ? String(t.alternativePaths) : undefined,
+        correctApproach: correctApproach ?? '',
+        alternativePaths,
       },
     ],
     rawReport: responseText,
