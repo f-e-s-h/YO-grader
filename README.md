@@ -379,7 +379,8 @@ For the maintainer: every merge to `main` that passes CI is released automatical
 - The `release` job in `.github/workflows/ci.yml` runs after the checks pass. `tools/next-version.mjs` picks the next
   patch version (`0.4.0`, then `0.4.1`, `0.4.2`…), the job builds the portable zip, a small update zip (~2 MB, no
   Node.js inside) and `latest.json`, and publishes them as the GitHub release `v<version>`, with the merged PRs'
-  titles as the notes. That is what **Mitä uutta** shows, so write PR titles a student can read.
+  titles as the notes. That is what **Mitä uutta** shows, so write PR titles a student can read. The release page
+  also says which zip to download for a new install.
 - A merge that only changes docs or tests releases nothing. A merge whose checks fail releases nothing.
 - `package.json` and `extension/manifest.json` hold `MAJOR.MINOR.0`; CI adds the patch number at release time and
   never commits it. A new patch is a **fix** and installs by itself. To ship a **feature** update (the **Päivitä nyt**
