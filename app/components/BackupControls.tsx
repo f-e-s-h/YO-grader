@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { CheckCircle2, AlertTriangle, Download, Upload, X } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { backupFileName, readBackupFile, readImportResponse } from '../lib/backup';
 import { InlineText } from './InlineText';
+import { Notice } from './Notice';
+import { BUTTON_SM } from './ui';
 
 interface BackupControlsProps {
   /** Whether there is anything to export. */
@@ -13,9 +15,6 @@ interface BackupControlsProps {
 
 type Busy = 'export' | 'import' | null;
 type Notice = { kind: 'ok' | 'error'; text: string } | null;
-
-const buttonClass =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-lg shadow-xs hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-indigo-500';
 
 /** T9: Export (GET /api/export, saved as a file) and Import (POST /api/import) on the Answers page. */
 export function BackupControls({ canExport, onImported }: BackupControlsProps) {
@@ -80,16 +79,16 @@ export function BackupControls({ canExport, onImported }: BackupControlsProps) {
   };
 
   return (
-    <div className="flex flex-col items-start sm:items-end gap-2">
+    <div className="flex flex-col items-end gap-2">
       <div role="group" aria-label={b.label} className="flex items-center gap-2">
         <button
           type="button"
           onClick={exportAll}
           disabled={!canExport || busy !== null}
           title={b.exportTitle}
-          className={buttonClass}
+          className={BUTTON_SM}
         >
-          <Download className="w-3.5 h-3.5" />
+          <Download className="h-4 w-4" aria-hidden="true" />
           {busy === 'export' ? b.exporting : b.export}
         </button>
         <button
@@ -97,9 +96,9 @@ export function BackupControls({ canExport, onImported }: BackupControlsProps) {
           onClick={() => fileInput.current?.click()}
           disabled={busy !== null}
           title={b.importTitle}
-          className={buttonClass}
+          className={BUTTON_SM}
         >
-          <Upload className="w-3.5 h-3.5" />
+          <Upload className="h-4 w-4" aria-hidden="true" />
           {busy === 'import' ? b.importing : b.import}
         </button>
         <input
@@ -117,31 +116,9 @@ export function BackupControls({ canExport, onImported }: BackupControlsProps) {
       </div>
 
       {notice && (
-        <div
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={`flex items-start gap-2 max-w-md rounded-lg border px-3 py-2 text-xs ${
-            notice.kind === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-rose-200 bg-rose-50 text-rose-900'
-          }`}
-        >
-          {notice.kind === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-          ) : (
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-          )}
-          <span className="flex-1">
-            <InlineText text={notice.text} strongClassName="font-semibold" />
-          </span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label={b.dismiss}
-            className="p-0.5 rounded hover:bg-black/5"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <Notice kind={notice.kind} dismissLabel={b.dismiss} onDismiss={() => setNotice(null)} className="max-w-md">
+          <InlineText text={notice.text} strongClassName="font-semibold" />
+        </Notice>
       )}
     </div>
   );

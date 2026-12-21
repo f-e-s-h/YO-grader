@@ -5,10 +5,11 @@ refresh work):
 
 | Route            | Page                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------- |
-| `#/answers`      | **Answers** (the default): every saved grade, grouped by Valkolakki exam, newest exam first. Search box, subject chips and a "low confidence only" toggle. Delete hides a grade at once and sends the DELETE after 6 s unless Undo is pressed. **Export** downloads every grade as a backup file (`GET /api/export`); **Import** sends one back (`POST /api/import`) and shows how many grades were added, replaced and kept. |
-| `#/answers/<id>` | One grade: the HVP checklist, what was correct, where points were lost (with a readable error type) and the model approach. Grades made from Round 2 on also show collapsible **Your answer**, **Task** and **HVP** sections, a badge with the model that graded, and, after a regrade, "Attempt N" with the points history and a sparkline. An unknown id shows "Grade not found". |
+| `#/practice`     | **Harjoittele / Practice** (the default): what to practise next, as one queue, most needed first (`practiceQueue` from `@domain/practiceQueue`): grades under 70 % to retry, low-confidence grades to check, and weak skills (average under 65 % over two or more grades) with the retries they cover. The first card is open with the grade's point blocks and the one orange button (open the exam on Valkolakki); the rest have a quick link. A grade that arrived since the last visit lands in a strip at the top first. Beside the queue: **Hallussa / Mastered** (90 % or more), **Aineittain / By subject** (average of the last five grades) and **Viimeksi arvioitu / Recently graded**. |
+| `#/answers`      | **Answers**: every saved grade, grouped by Valkolakki exam, newest exam first. Search box, subject chips and a "low confidence only" toggle. Delete hides a grade at once and sends the DELETE after 6 s unless Undo is pressed. **Export** downloads every grade as a backup file (`GET /api/export`); **Import** sends one back (`POST /api/import`) and shows how many grades were added, replaced and kept. |
+| `#/answers/<id>` | One grade: the score as a number and point blocks (one square per point, grouped by HVP criterion), the HVP checklist, what was correct, where points were lost (with a readable error type) and the model approach. Grades made from Round 2 on also show collapsible **Your answer**, **Task** and **HVP** sections, a badge with the model that graded, and, after a regrade, "Attempt N" with the points history and a sparkline. An unknown id shows "Grade not found". |
 | `#/skills`       | **Skills**: a progress chart per subject (each grade's result and a rolling average) and per-subject skill statistics computed from the grades' skill tags, with a trend arrow per skill. Skills without data are behind "Show N skills without data". |
-| `#/setup`        | **Setup check** (the stethoscope icon in the header, also linked from the empty state and the load error): the server's version, which AI providers have a key (yes / no only, from `GET /api/health`), **Updates** (T11), sync, and how to connect the extension. Works even when the grades fail to load. |
+| `#/setup`        | **Setup check** (the **Asennus** / Setup link in the header, also linked from the empty state and the load error): the server's version, which AI providers have a key (yes / no only, from `GET /api/health`), **Updates** (T11), sync, how to connect the extension and the **Liike / Motion** setting. Works even when the grades fail to load. |
 
 **Updates (T11, portable build only).** A bar under the header (`UpdateBanner`) shows one of: a new version is
 available (**Päivitä nyt** / Update now, **Mitä uutta** / What's new), a fix is downloaded and installs at the next
@@ -18,6 +19,18 @@ YO Grader went back. Update now calls `POST /api/update/install`, shows "Updatin
 that version until the tab is closed. The Setup page's **Updates** card has the version, Check now, Go back to the
 previous version and the **Install fixes automatically** switch. A source install (git) shows only how to update with
 `git pull`.
+
+**Look.** Graphite on white in Finlandica (bundled in `fonts/`, SIL OFL 1.1, see `fonts/OFL.txt`), roomy, desktop
+only. Burnt orange (`accent`) is only for the one main action of a page (`CTA` in `components/ui.ts`); everything
+else is graphite, and meaning never rests on colour alone (an icon or a word goes with it). Scores are point blocks
+(`components/PointBlocks.tsx`, layout from `@domain/pointBlocks`): full, half or empty squares, grouped by criterion
+when the criteria add up. The tokens (`ink`, `ink-2`, `muted`, `faint`, `line`, `tint`, `accent`) are in `index.css`.
+
+**Motion.** A new grade's blocks land one by one, criterion by criterion, and its number counts up (signature); a
+grade shown again fills quickly (subtle). The practice queue folds cards in and out, bars grow and new rows flash;
+pages fade in; the tab bar slides; a dot grid with a slow light sits behind the header. The Setup page's **Liike**
+setting (Kaikki / Hillitty / Pois, `localStorage` `yo-grader.motion`) picks full, subtle or none, and the system's
+Reduce motion setting always turns it off (`data-motion` on `<html>`, `hooks/useMotion.tsx`, `lib/motion.ts`).
 
 The UI is in Finnish by default; the FI/EN switch in the header is kept in `localStorage` (`yo-grader.language`).
 Model feedback is shown as the model wrote it. If `GET /api/revisions` fails, the page shows an error with Retry
@@ -41,11 +54,18 @@ only (`<LatexText rich={false}>`).
 | ----------------------------- | --------------------------------------------------------------- |
 | `index.html`, `main.tsx`      | Page shell and React entry (wraps the app in `I18nProvider`)    |
 | `App.tsx`                     | Picks the page for the route; load, error and Undo-delete state |
-| `router.ts`                   | Hash router: `parseHash`, `routeHash`, `navigate`, `useHashRoute` (`answers`, `grade`, `skills`, `setup`) |
+| `router.ts`                   | Hash router: `parseHash`, `routeHash`, `navigate`, `useHashRoute` (`practice`, `answers`, `grade`, `skills`, `setup`); `DEFAULT_ROUTE` is practice |
 | `i18n/fi.ts`, `i18n/en.ts`    | Every UI string (Finnish is the default); `I18nProvider`, `useI18n` |
 | `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus   |
 | `hooks/usePendingDeletes.ts`  | Delete with Undo (DELETE after `UNDO_DELAY_MS`)                 |
-| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`) |
+| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`), names of grades, exams and skills in the UI language (`names.ts`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`) |
+| `hooks/useMotion.tsx`         | `MotionProvider` and `useMotion`: the motion setting, the system's Reduce motion, `data-motion` on `<html>` |
+| `hooks/useAnimatedList.ts`    | Keeps leaving rows for their fold-out; `useDelayedValue` (the queue waits for a landing) |
+| `components/PracticeView.tsx` | The practice page: just-graded strip, the queue, Mastered, By subject, Recently graded |
+| `components/PointBlocks.tsx`  | Point blocks with their landing, and `ScoreNumber` (counts up with the blocks) |
+| `components/ui.ts`            | The shared class lists: page title and lead, `CTA`, buttons, links, cards, tags, inputs |
+| `components/Notice.tsx`, `EmptyState.tsx` | A short ok / info / error message; the no-grades-yet steps |
+| `fonts/`                      | Finlandica (latin and latin-ext, variable weight) and its licence |
 | `components/LoadError.tsx`, `Skeleton.tsx`, `NotFound.tsx`, `Toasts.tsx` | Page states and toasts |
 | `components/AnswersView.tsx`  | Grades by exam                                                  |
 | `components/GradeDetail.tsx`  | One grade in full: submission sections, attempts, grader badge  |
@@ -60,9 +80,8 @@ only (`<LatexText rich={false}>`).
 | `hooks/useUpdater.ts`         | T11: update status, polling while busy, install / go back with the wait for the restart |
 | `lib/update.ts`               | T11: reading `UpdateResponse`, `bannerFor` (which bar to show), `waitForVersion`, `shortNotes` |
 | `components/LatexText.tsx`    | Rich text (markdown + `$…$` / `$$…$$` math through KaTeX)       |
-| `components/Navigation.tsx`   | Header and page tabs                                            |
-| `utils/scoreTone.ts`          | Tailwind badge colours for a score                              |
-| `index.css`                   | Tailwind import and KaTeX tweaks                                |
+| `components/Navigation.tsx`   | Header: wordmark, the three page tabs with their sliding bar, Setup and FI / EN |
+| `index.css`                   | Tailwind import, the font and colour tokens, point blocks, motion (landing, folds, page change, ambient) and KaTeX tweaks |
 
 Shared logic (exam grouping, point formatting, skill lists and statistics, LaTeX parsing) lives in `shared/domain/`
 and is imported as `@domain/...`.
@@ -70,7 +89,7 @@ and is imported as `@domain/...`.
 ## Tests
 
 Put unit tests next to the code as `*.test.ts`; `npm test` finds them. Today: `router.test.ts`, `lib/*.test.ts`
-and `i18n/language.test.ts` (which also checks that fi and en have the same keys).
+(including `names`, `motion` and `animatedList`) and `i18n/language.test.ts` (which also checks that fi and en have the same keys).
 
 The repo has no `@types/react`, so JSX props are type-checked loosely and a `key` on one of our own components is a
 type error: wrap the component in `<Fragment key=…>`, or call a render function, as `LatexText.tsx` does.

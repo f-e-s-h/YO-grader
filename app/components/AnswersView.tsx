@@ -1,20 +1,11 @@
-import { useMemo } from 'react';
-import {
-  ExternalLink,
-  Trash2,
-  ChevronRight,
-  Puzzle,
-  AlertTriangle,
-  Search,
-  X,
-  FilterX,
-  Stethoscope,
-} from 'lucide-react';
+import { Fragment, useMemo } from 'react';
+import { AlertTriangle, ArrowUpRight, Search, Trash2, X } from 'lucide-react';
 import { RevisionGradingResult, Subject } from '@contract/types';
-import { formatPoints, groupByExam } from '@domain/grades';
+import { ExamGroup, formatPoints, groupByExam } from '@domain/grades';
+import { gradePointBlocks } from '@domain/pointBlocks';
 import { SUBJECTS } from '@domain/skills';
-import { scoreToneClass } from '../utils/scoreTone';
 import { useI18n } from '../i18n/I18nProvider';
+import type { Messages } from '../i18n/fi';
 import {
   AnswersFilter,
   EMPTY_FILTER,
@@ -23,9 +14,13 @@ import {
   gradeSubject,
   isFilterActive,
 } from '../lib/grades';
+import { examPeriod, gradeName, subjectName } from '../lib/names';
 import { routeHash } from '../router';
 import { InlineText } from './InlineText';
 import { BackupControls } from './BackupControls';
+import { EmptyState } from './EmptyState';
+import { PointBlocks } from './PointBlocks';
+import { CARD, INPUT, LINK, PAGE_LEAD, PAGE_TITLE } from './ui';
 
 interface AnswersViewProps {
   grades: RevisionGradingResult[];
@@ -39,42 +34,18 @@ interface AnswersViewProps {
 /** groupByExam's key for grades without an exam (not exported by @domain/grades). */
 const OTHER_GROUP_KEY = '__other__';
 
-function EmptyState() {
-  const { t } = useI18n();
-  return (
-    <div className="bg-white border border-zinc-200 rounded-xl p-8 shadow-sm max-w-2xl">
-      <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-        <Puzzle className="w-4 h-4 text-indigo-600" />
-        {t.empty.title}
-      </div>
-      <p className="mt-2 text-sm text-zinc-600">{t.empty.intro}</p>
-      <ol className="mt-3 space-y-1.5 text-sm text-zinc-700 list-decimal list-inside">
-        {t.empty.steps.map((step, i) => (
-          <li key={i}>
-            <InlineText text={step} strongClassName="font-semibold" />
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3 text-xs text-zinc-500">{t.empty.more}</p>
-      <a
-        href={routeHash({ page: 'setup' })}
-        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:text-indigo-900"
-      >
-        <Stethoscope className="w-4 h-4" />
-        {t.empty.setupLink}
-      </a>
-    </div>
-  );
-}
-
-const chipClass = (active: boolean, tone: 'dark' | 'rose' = 'dark') =>
-  `inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-    active
-      ? tone === 'rose'
-        ? 'bg-rose-600 text-white border-rose-600'
-        : 'bg-zinc-900 text-white border-zinc-900'
-      : 'bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-50'
+const chipClass = (active: boolean) =>
+  `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[15px] cursor-pointer ${
+    active ? 'border-ink bg-ink text-white font-semibold' : 'border-line bg-white text-ink hover:bg-tint'
   }`;
+
+/** "Fysiikka, syksy 2025" when the exam key says the period; else the exam's own title. */
+function groupTitle(group: ExamGroup, t: Messages): string {
+  if (group.key === OTHER_GROUP_KEY) return t.grade.otherGrades;
+  const first = group.grades[0];
+  const period = examPeriod(first?.examKey, t);
+  return first && period ? `${subjectName(first, t)}, ${period}` : group.title;
+}
 
 function FilterBar({
   grades,
@@ -94,25 +65,28 @@ function FilterBar({
   const lowCount = grades.filter((g) => g.confidence === 'Low').length;
 
   return (
-    <div role="search" aria-label={t.filters.label} className="flex flex-col gap-3">
+    <div role="search" aria-label={t.filters.label} className="flex flex-col gap-4">
       <div className="relative max-w-xl">
-        <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted"
+          aria-hidden="true"
+        />
         <input
           type="search"
           value={filter.query}
           onChange={(e) => onChange({ ...filter, query: e.target.value })}
           placeholder={t.filters.searchPlaceholder}
           aria-label={t.filters.searchLabel}
-          className="w-full pl-9 pr-9 py-2 text-sm bg-white border border-zinc-300 rounded-lg shadow-xs placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 [&::-webkit-search-cancel-button]:hidden"
+          className={`${INPUT} w-full pl-10 pr-10 [&::-webkit-search-cancel-button]:hidden`}
         />
         {filter.query && (
           <button
             type="button"
             onClick={() => onChange({ ...filter, query: '' })}
             aria-label={t.filters.clearSearch}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 rounded"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted hover:text-ink"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -127,22 +101,66 @@ function FilterBar({
             className={chipClass(filter.subject === subject)}
           >
             {subject === 'all' ? t.filters.allSubjects : t.subjects[subject]}
-            <span className="tabular-nums opacity-70">{counts[subject]}</span>
+            <span className="opacity-75">{counts[subject]}</span>
           </button>
         ))}
-        <span className="w-px h-5 bg-zinc-300 mx-1" aria-hidden="true" />
+        <span className="mx-2 h-6 w-px bg-line" aria-hidden="true" />
         <button
           type="button"
           aria-pressed={filter.lowConfidenceOnly}
           onClick={() => onChange({ ...filter, lowConfidenceOnly: !filter.lowConfidenceOnly })}
-          className={chipClass(filter.lowConfidenceOnly, 'rose')}
+          className={chipClass(filter.lowConfidenceOnly)}
         >
-          <AlertTriangle className="w-3.5 h-3.5" />
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
           {t.filters.lowOnly}
-          <span className="tabular-nums opacity-70">{lowCount}</span>
+          <span className="opacity-75">{lowCount}</span>
         </button>
       </div>
     </div>
+  );
+}
+
+function GradeRow({ grade, onDelete }: { grade: RevisionGradingResult; onDelete: () => void }) {
+  const { t } = useI18n();
+  const name = gradeName(grade, t);
+  const numbered = gradeDisplayTitle(grade, t);
+  const layout = useMemo(() => gradePointBlocks(grade), [grade]);
+  const date = new Date(grade.createdAt).toLocaleDateString(t.locale);
+  return (
+    <li className="flex items-center gap-2 border-t border-line first:border-t-0">
+      <a
+        href={routeHash({ page: 'grade', id: grade.id })}
+        className="flex min-w-0 flex-1 items-center justify-between gap-6 rounded-[10px] px-4 py-3.5 text-ink no-underline hover:bg-tint"
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[19px] font-semibold">{name}</span>
+          <span className="flex items-center gap-2 text-[15px] text-muted">
+            {name !== numbered ? `${numbered}, ${date}` : date}
+            {grade.confidence === 'Low' && (
+              <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                {t.answers.lowConfidence}
+              </span>
+            )}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-4">
+          {layout && <PointBlocks layout={layout} size="sm" />}
+          <span className="min-w-[88px] whitespace-nowrap text-right font-semibold">
+            {formatPoints(grade.totalScore)} / {formatPoints(grade.maxScore)} p
+          </span>
+        </span>
+      </a>
+      <button
+        type="button"
+        onClick={onDelete}
+        title={t.answers.deleteTitle}
+        aria-label={t.answers.deleteLabel(gradeDisplayTitle(grade, t))}
+        className="cursor-pointer rounded-lg p-2 text-muted hover:bg-tint hover:text-ink"
+      >
+        <Trash2 className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+    </li>
   );
 }
 
@@ -154,11 +172,11 @@ export function AnswersView({ grades, filter, onFilterChange, onDelete, onReload
   const filterActive = isFilterActive(filter);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">{t.answers.heading}</h2>
-          <p className="text-sm text-zinc-600 mt-1 max-w-3xl">
+    <div className="flex flex-col gap-8">
+      <div className="flex items-start justify-between gap-8">
+        <div className="flex max-w-3xl flex-col gap-2">
+          <h1 className={PAGE_TITLE}>{t.answers.heading}</h1>
+          <p className={PAGE_LEAD}>
             <InlineText text={t.answers.intro} />
           </p>
         </div>
@@ -172,106 +190,48 @@ export function AnswersView({ grades, filter, onFilterChange, onDelete, onReload
           <FilterBar grades={grades} filter={filter} onChange={onFilterChange} />
 
           {filterActive && (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600" aria-live="polite">
+            <div className="flex flex-wrap items-center gap-4 text-[15px] text-ink-2" aria-live="polite">
               <span>{t.filters.showing(filtered.length, grades.length)}</span>
-              <button
-                type="button"
-                onClick={() => onFilterChange(EMPTY_FILTER)}
-                className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900"
-              >
-                <FilterX className="w-3.5 h-3.5" />
+              <button type="button" onClick={() => onFilterChange(EMPTY_FILTER)} className={LINK}>
                 {t.filters.clear}
               </button>
             </div>
           )}
 
-          {filtered.length === 0 && (
-            <div className="bg-white border border-zinc-200 rounded-xl p-6 text-sm text-zinc-600 shadow-sm">
-              {t.filters.noMatches}
-            </div>
-          )}
+          {filtered.length === 0 && <div className={`${CARD} px-7 py-6 text-ink-2`}>{t.filters.noMatches}</div>}
         </>
       )}
 
       {groups.map((group) => (
-        <section key={group.key} className="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden">
-          <header className="px-5 py-4 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-zinc-900 truncate">
-                  {group.key === OTHER_GROUP_KEY ? t.grade.otherGrades : group.title}
-                </h3>
-                {group.subject && (
-                  <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 font-medium uppercase">
-                    {t.subjects[group.subject]}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                {t.answers.tasksGraded(group.grades.length)} ·{' '}
-                <span className="font-semibold text-zinc-700">
-                  {formatPoints(group.totalScore)} / {formatPoints(group.maxScore)} p
-                </span>
+        <section key={group.key} className="flex flex-col gap-2">
+          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 className="m-0 truncate text-[24px] font-bold">{groupTitle(group, t)}</h2>
+              <p className="m-0 text-[15px] text-muted">
+                {t.answers.tasksGraded(group.grades.length)}, {formatPoints(group.totalScore)} /{' '}
+                {formatPoints(group.maxScore)} p
               </p>
             </div>
             {group.url && (
               <a
                 href={group.url}
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                rel="noopener noreferrer"
+                className={`${LINK} inline-flex items-center gap-1`}
               >
                 {t.answers.openOnValkolakki}
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{t.practice.external}</span>
               </a>
             )}
           </header>
 
-          <ul className="divide-y divide-zinc-100">
-            {group.grades.map((grade) => {
-              const title = titleOf(grade);
-              const taskTitle = grade.tasks.length === 1 ? grade.tasks[0].taskTitle : undefined;
-              return (
-                <li key={grade.id} className="flex items-center gap-1 pr-2 hover:bg-zinc-50">
-                  <a
-                    href={routeHash({ page: 'grade', id: grade.id })}
-                    className="flex-1 min-w-0 flex items-center justify-between gap-4 px-5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-zinc-900 truncate">
-                        {title}
-                        {taskTitle && <span className="font-normal text-zinc-500"> · {taskTitle}</span>}
-                      </div>
-                      <div className="text-xs text-zinc-500 mt-0.5 flex items-center gap-1.5">
-                        {new Date(grade.createdAt).toLocaleDateString(t.locale)}
-                        {grade.confidence === 'Low' && (
-                          <span className="inline-flex items-center gap-0.5 text-rose-700">
-                            <AlertTriangle className="w-3 h-3" /> {t.answers.lowConfidence}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-xs font-bold px-2.5 py-1 rounded-md ${scoreToneClass(grade.totalScore, grade.maxScore)}`}
-                      >
-                        {formatPoints(grade.totalScore)} / {formatPoints(grade.maxScore)} p
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-zinc-400" />
-                    </div>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(grade)}
-                    title={t.answers.deleteTitle}
-                    aria-label={t.answers.deleteLabel(title)}
-                    className="p-2 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-md focus-visible:outline-2 focus-visible:outline-rose-500"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="m-0 list-none p-0">
+            {group.grades.map((grade) => (
+              <Fragment key={grade.id}>
+                <GradeRow grade={grade} onDelete={() => onDelete(grade)} />
+              </Fragment>
+            ))}
           </ul>
         </section>
       ))}

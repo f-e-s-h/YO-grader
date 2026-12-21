@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Cloud, Laptop, RefreshCw, AlertTriangle, Info } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Cloud, Laptop, RefreshCw } from 'lucide-react';
 import { SyncStatus } from '@contract/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { callSync, sortDevices } from '../lib/sync';
 import { InlineText } from './InlineText';
-
-const BUTTON =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border shadow-sm disabled:opacity-60 disabled:cursor-wait';
-const PRIMARY = `${BUTTON} bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700`;
-const SECONDARY = `${BUTTON} bg-white border-zinc-300 text-zinc-800 hover:bg-zinc-50`;
+import { Notice } from './Notice';
+import { BUTTON, BUTTON_SM as SECONDARY, BUTTON_SM_DARK as PRIMARY, FACTS, HELP, INPUT } from './ui';
 
 type Busy = null | 'loading' | 'enabling' | 'syncing' | 'disabling';
 
@@ -47,20 +44,12 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
 
   const time = (iso: string) => new Date(iso).toLocaleString(t.locale, { dateStyle: 'short', timeStyle: 'short' });
 
-  const errorBox = (message: string) => (
-    <p
-      role="alert"
-      className="flex items-start gap-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-2.5"
-    >
-      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-      {message}
-    </p>
-  );
+  const errorBox = (message: string) => <Notice kind="error">{message}</Notice>;
 
   if (!status) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm text-zinc-500">{t.setup.checking}</p>
+      <div className="flex flex-col gap-3">
+        <p className={HELP}>{t.setup.checking}</p>
         {error && errorBox(s.failed(error))}
       </div>
     );
@@ -75,25 +64,25 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
           if (path.trim()) run('enabling', 'enable', path.trim());
         }}
       >
-        <label className="flex-1 min-w-56 text-xs font-medium text-zinc-600">
+        <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-[15px] font-semibold text-ink-2">
           {s.pathLabel}
           <input
             value={path}
             onChange={(e) => setPath(e.target.value)}
             placeholder={s.pathPlaceholder}
-            className="mt-1 w-full px-2.5 py-1.5 text-sm font-mono bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+            className={`${INPUT} w-full font-mono text-[15px] font-normal`}
           />
         </label>
-        <button type="submit" disabled={!path.trim() || busy !== null} className={SECONDARY}>
+        <button type="submit" disabled={!path.trim() || busy !== null} className={BUTTON}>
           {busy === 'enabling' ? s.enabling : s.useThisFolder}
         </button>
       </form>
     );
     return (
-      <div className="space-y-3">
-        <p className="text-sm text-zinc-700">{s.intro}</p>
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-ink-2">{s.intro}</p>
         {status.candidates.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {status.candidates.map((c) => (
               <button
                 key={c.path}
@@ -102,7 +91,7 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
                 onClick={() => run('enabling', 'enable', c.path)}
                 className={PRIMARY}
               >
-                <Cloud className="w-4 h-4" />
+                <Cloud className="h-4 w-4" aria-hidden="true" />
                 {busy === 'enabling' ? s.enabling : s.useFolder(c.path)}
               </button>
             ))}
@@ -113,11 +102,11 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
             )}
           </div>
         ) : (
-          <p className="text-xs text-zinc-600">{s.noneFound}</p>
+          <p className={HELP}>{s.noneFound}</p>
         )}
         {(status.candidates.length === 0 || showPath) && pathForm}
         {error && errorBox(s.failed(error))}
-        <p className="text-xs text-zinc-500">
+        <p className={HELP}>
           <InlineText text={s.notSynced} />
         </p>
       </div>
@@ -128,54 +117,52 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
   const others = devices.filter((d) => !d.current);
   const r = status.lastResult;
   return (
-    <div className="space-y-3">
-      <p className="flex items-center gap-2 text-sm text-emerald-800">
-        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-        <span className="font-semibold">{s.on}</span>
-        <span className="text-zinc-600">
-          · {status.lastSyncAt ? s.lastSync(time(status.lastSyncAt)) : s.neverSynced}
+    <div className="flex flex-col gap-4">
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CheckCircle2 className="h-4 w-4 text-ink" aria-hidden="true" />
+        <span className="font-semibold text-ink">{s.on}</span>
+        <span className="text-muted">
+          {status.lastSyncAt ? s.lastSync(time(status.lastSyncAt)) : s.neverSynced}
           {r && ` ${s.changes(r.added, r.updated, r.removed)}`}
         </span>
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-zinc-500">{s.folder}</dt>
-        <dd className="font-mono text-xs text-zinc-900 break-all self-center">{status.folder}</dd>
-        <dt className="text-zinc-500">{s.thisComputer}</dt>
-        <dd className="text-zinc-900">{status.deviceName}</dd>
+      <dl className={FACTS}>
+        <dt>{s.folder}</dt>
+        <dd className="self-center break-all font-mono text-[14px]">{status.folder}</dd>
+        <dt>{s.thisComputer}</dt>
+        <dd>{status.deviceName}</dd>
       </dl>
       {devices.length > 0 && (
-        <div>
-          <h4 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">{s.computers}</h4>
-          <ul className="divide-y divide-zinc-100 border border-zinc-200 rounded-lg">
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-[15px] font-semibold text-ink-2">{s.computers}</h3>
+          <ul className="m-0 flex list-none flex-col p-0">
             {devices.map((d) => (
-              <li key={`${d.name}|${d.current}`} className="flex flex-wrap items-center gap-x-2 px-3 py-2 text-sm">
-                <Laptop className="w-4 h-4 text-zinc-400" />
-                <span className="font-medium text-zinc-800">{d.name}</span>
-                {d.current && <span className="text-xs text-indigo-700">({s.current})</span>}
-                <span className="ml-auto text-xs text-zinc-600">
-                  {s.grades(d.revisionCount)} · {s.updated(time(d.updatedAt))}
+              <li
+                key={`${d.name}|${d.current}`}
+                className="flex flex-wrap items-center gap-x-2.5 border-b border-line py-2.5 first:border-t"
+              >
+                <Laptop className="h-4 w-4 text-muted" aria-hidden="true" />
+                <span className="font-semibold text-ink">{d.name}</span>
+                {d.current && <span className="text-[15px] text-muted">({s.current})</span>}
+                <span className="ml-auto text-[15px] text-muted">
+                  {s.grades(d.revisionCount)}, {s.updated(time(d.updatedAt))}
                 </span>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {others.length === 0 && (
-        <p className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-          <Info className="w-4 h-4 shrink-0 text-amber-600" />
-          {s.waiting}
-        </p>
-      )}
+      {others.length === 0 && <Notice kind="info">{s.waiting}</Notice>}
       {status.error && errorBox(status.error)}
       {status.warnings?.map((w) => (
-        <p key={w} className="text-xs text-amber-800">
-          {w}
-        </p>
+        <Fragment key={w}>
+          <Notice kind="info">{w}</Notice>
+        </Fragment>
       ))}
       {error && errorBox(s.failed(error))}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2.5">
         <button type="button" disabled={busy !== null} onClick={() => run('syncing', 'now')} className={PRIMARY}>
-          <RefreshCw className={`w-4 h-4 ${busy === 'syncing' ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${busy === 'syncing' ? 'animate-spin' : ''}`} aria-hidden="true" />
           {busy === 'syncing' ? s.syncing : s.syncNow}
         </button>
         <button
@@ -187,8 +174,8 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
           {s.disable}
         </button>
       </div>
-      <p className="text-xs text-zinc-500">{s.tip}</p>
-      <p className="text-xs text-zinc-500">
+      <p className={HELP}>{s.tip}</p>
+      <p className={HELP}>
         <InlineText text={s.notSynced} />
       </p>
     </div>

@@ -1,5 +1,7 @@
 import type { HealthResponse } from '@contract/types';
 import { isNewerVersion } from '@domain/version';
+import { registerFont } from './font';
+import { MOTION_LEVELS } from './landing';
 import { DEFAULT_SETTINGS, Settings } from './messages';
 
 type Language = Settings['language'];
@@ -11,9 +13,15 @@ const TEXT = {
     serverLabel: 'YO Grader -palvelimen osoite',
     serverHint: 'Käynnistä palvelin YO Grader -kansiossa:',
     languageLabel: 'Kieli (palaute ja paneeli)',
+    motionLabel: 'Liike paneelissa',
+    motionFull: 'Kaikki',
+    motionSubtle: 'Hillitty',
+    motionOff: 'Pois',
+    motionHint:
+      'Pisteet laskeutuvat paikoilleen, kun arvio valmistuu. Järjestelmän Vähennä liikettä -asetus pysäyttää ne aina.',
     save: 'Tallenna',
     test: 'Testaa yhteys',
-    saved: 'Tallennettu. Avoimet paneelit vaihtavat kielen heti; seuraava arvio tulee valitulla kielellä.',
+    saved: 'Tallennettu. Avoimet paneelit päivittyvät heti; seuraava arvio tulee valitulla kielellä.',
     connected: (url: string) => `Yhteys toimii: ${url}`,
     version: (version: string) => `YO Grader -versio: ${version}`,
     keys: 'API-avaimet (.env):',
@@ -32,9 +40,14 @@ const TEXT = {
     serverLabel: 'YO Grader server address',
     serverHint: 'Start the server in the YO Grader folder:',
     languageLabel: 'Language (feedback and panel)',
+    motionLabel: 'Motion in the panel',
+    motionFull: 'All',
+    motionSubtle: 'Subtle',
+    motionOff: 'Off',
+    motionHint: "The points land in place when a grade is ready. The system's Reduce motion setting always stops them.",
     save: 'Save',
     test: 'Test connection',
-    saved: 'Saved. Open panels switch language right away; the next grade comes in the chosen language.',
+    saved: 'Saved. Open panels update right away; the next grade comes in the chosen language.',
     connected: (url: string) => `Connection works: ${url}`,
     version: (version: string) => `YO Grader version: ${version}`,
     keys: 'API keys (.env):',
@@ -49,10 +62,21 @@ const TEXT = {
   },
 } as const;
 
-type StaticKey = 'serverLabel' | 'serverHint' | 'languageLabel' | 'save' | 'test';
+type StaticKey =
+  | 'serverLabel'
+  | 'serverHint'
+  | 'languageLabel'
+  | 'motionLabel'
+  | 'motionFull'
+  | 'motionSubtle'
+  | 'motionOff'
+  | 'motionHint'
+  | 'save'
+  | 'test';
 
 const serverInput = document.getElementById('serverUrl') as HTMLInputElement;
 const languageSelect = document.getElementById('language') as HTMLSelectElement;
+const motionSelect = document.getElementById('motion') as HTMLSelectElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
 
 const selectedLanguage = (): Language => (languageSelect.value === 'en' ? 'en' : 'fi');
@@ -110,6 +134,7 @@ function readForm(): Settings {
   return {
     serverUrl: serverInput.value.trim().replace(/\/+$/, '') || DEFAULT_SETTINGS.serverUrl,
     language: selectedLanguage(),
+    motion: MOTION_LEVELS.find((level) => level === motionSelect.value) ?? DEFAULT_SETTINGS.motion,
   };
 }
 
@@ -117,6 +142,7 @@ async function load() {
   const settings = (await chrome.storage.sync.get(DEFAULT_SETTINGS)) as Settings;
   serverInput.value = settings.serverUrl;
   languageSelect.value = settings.language;
+  motionSelect.value = MOTION_LEVELS.includes(settings.motion) ? settings.motion : DEFAULT_SETTINGS.motion;
   applyLanguage();
 }
 
@@ -144,4 +170,5 @@ document.getElementById('test')!.addEventListener('click', async () => {
   }
 });
 
+registerFont(document);
 load();

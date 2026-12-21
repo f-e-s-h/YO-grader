@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseHash, routeHash, Route } from './router';
+import { DEFAULT_ROUTE, parseHash, routeHash, Route } from './router';
 
-test('parseHash: the four routes', () => {
+test('parseHash: the five routes', () => {
+  assert.deepEqual(parseHash('#/practice'), { page: 'practice' });
   assert.deepEqual(parseHash('#/answers'), { page: 'answers' });
   assert.deepEqual(parseHash('#/skills'), { page: 'skills' });
   assert.deepEqual(parseHash('#/setup'), { page: 'setup' });
@@ -10,7 +11,7 @@ test('parseHash: the four routes', () => {
   assert.deepEqual(parseHash('#/answers/'), { page: 'answers' }, 'a trailing slash is ignored');
 });
 
-test('parseHash: empty or unknown hashes return null (the app redirects to #/answers)', () => {
+test('parseHash: empty or unknown hashes return null (the app redirects to #/practice)', () => {
   for (const hash of ['', '#', '#/', '#/nope', '#answers', '#/answers/a/b', '#/answers/%E0%A4%A']) {
     assert.equal(parseHash(hash), null, hash);
   }
@@ -18,6 +19,7 @@ test('parseHash: empty or unknown hashes return null (the app redirects to #/ans
 
 test('routeHash and parseHash round-trip, ids with special characters included', () => {
   const routes: Route[] = [
+    { page: 'practice' },
     { page: 'answers' },
     { page: 'skills' },
     { page: 'setup' },
@@ -26,4 +28,8 @@ test('routeHash and parseHash round-trip, ids with special characters included',
   ];
   for (const route of routes) assert.deepEqual(parseHash(routeHash(route)), route);
   assert.equal(routeHash({ page: 'grade', id: 'a b' }), '#/answers/a%20b');
+});
+
+test('the home page is the practice queue', () => {
+  assert.deepEqual(DEFAULT_ROUTE, { page: 'practice' });
 });

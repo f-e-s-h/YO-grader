@@ -393,6 +393,46 @@ test('X1 + E1: result sections collapse, criteria open; a language switch keeps 
   await page.close();
 });
 
+test('point blocks: a waiting wave while grading, a new grade lands block by block; Options can turn motion off', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await panel.locator('button.grade').click();
+  // While grading: empty blocks breathing in a wave next to the stage, hidden from screen readers.
+  await panel.locator('.status .pb.wait').first().waitFor({ timeout: 15000 });
+  assert.equal(await panel.locator('.status .pb-row').getAttribute('aria-hidden'), 'true');
+  await page.waitForFunction(() => (window as any).__yo.polls >= 1, null, { timeout: 15000 });
+  assert.match(await panel.locator('.status').textContent(), /\(3 s\)$/);
+
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await panel.locator('.status .pb').count(), 0, 'the wave is gone');
+  // 7 / 10 as blocks grouped by criterion (3 + 2 + 5); the seven filled ones land, then the score pops.
+  const groups = await panel
+    .locator('.hero .blocks .pb-group')
+    .evaluateAll((all: Element[]) =>
+      all.map((g) => [...g.children].map((b) => (b.classList.contains('full') ? 1 : 0)))
+    );
+  assert.deepEqual(groups, [
+    [1, 1, 1],
+    [1, 0],
+    [1, 1, 1, 0, 0],
+  ]);
+  assert.equal(await panel.locator('.hero .blocks').getAttribute('aria-hidden'), 'true');
+  assert.equal(await panel.locator('.hero .pb.land-signature').count(), 7);
+  assert.equal(await panel.locator('.score.score-pop').count(), 1);
+  assert.equal(await panel.locator('ul.criteria li .pts .pb').count(), 10, 'each criterion has its own blocks');
+
+  // A language switch re-renders the grade without landing it again.
+  await setLanguage(page, 'en');
+  assert.equal(await panel.locator('.hero .pb.land-signature').count(), 0);
+  assert.equal(await panel.locator('.score.score-pop').count(), 0);
+
+  // Motion from Options reaches the open panel.
+  assert.equal(await panel.locator('.card').getAttribute('data-motion'), 'full');
+  await page.evaluate(() => (window as any).chrome.storage.sync.set({ motion: 'off' }));
+  assert.equal(await panel.locator('.card').getAttribute('data-motion'), 'off');
+  await page.close();
+});
+
 test('E3: a screenshot that already fits is sent unchanged', async () => {
   const page = await newPage();
   await page.addScriptTag({ content: imagesBundle });

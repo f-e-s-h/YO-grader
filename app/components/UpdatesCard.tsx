@@ -1,23 +1,12 @@
-import { AlertTriangle, CheckCircle2, Download, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Download, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { useUpdater } from '../hooks/useUpdater';
 import { InlineText } from './InlineText';
-
-const BUTTON =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border shadow-sm disabled:opacity-60 disabled:cursor-wait';
-const PRIMARY = `${BUTTON} bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700`;
-const SECONDARY = `${BUTTON} bg-white border-zinc-300 text-zinc-800 hover:bg-zinc-50`;
+import { Notice } from './Notice';
+import { BUTTON_SM as SECONDARY, BUTTON_SM_DARK as PRIMARY, FACTS, HELP, LINK } from './ui';
 
 function ErrorBox({ message }: { message: string }) {
-  return (
-    <p
-      role="alert"
-      className="flex items-start gap-2 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-2.5"
-    >
-      <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-      {message}
-    </p>
-  );
+  return <Notice kind="error">{message}</Notice>;
 }
 
 /**
@@ -31,18 +20,18 @@ export function UpdatesCard() {
   const { status, error, busy, phase, check, setAutoInstallFixes, install, rollback } = useUpdater();
 
   if (!status) {
-    if (busy === 'loading') return <p className="text-sm text-zinc-500">{t.setup.checking}</p>;
+    if (busy === 'loading') return <p className={HELP}>{t.setup.checking}</p>;
     return <ErrorBox message={error?.httpStatus === 404 ? s.unsupported : s.failed(error?.message ?? '')} />;
   }
 
   if (status.installKind !== 'portable') {
     return (
-      <div className="space-y-2">
-        <dl className="flex items-center gap-2 text-sm">
-          <dt className="text-zinc-500">{s.version}</dt>
-          <dd className="font-mono font-semibold text-zinc-900">{status.current}</dd>
+      <div className="flex flex-col gap-3">
+        <dl className={FACTS}>
+          <dt>{s.version}</dt>
+          <dd className="font-semibold">{status.current}</dd>
         </dl>
-        <p className="text-sm text-zinc-700">
+        <p className="m-0 text-ink-2">
           <InlineText text={s.source} />
         </p>
       </div>
@@ -62,40 +51,35 @@ export function UpdatesCard() {
   else if (status.lastCheckedAt && status.state !== 'error') line = { text: s.upToDate, icon: 'ok' };
 
   return (
-    <div className="space-y-3">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-zinc-500">{s.version}</dt>
-        <dd className="font-mono font-semibold text-zinc-900">{status.current}</dd>
-        <dt className="text-zinc-500">{s.lastChecked}</dt>
-        <dd className="text-zinc-900">{status.lastCheckedAt ? time(status.lastCheckedAt) : s.never}</dd>
+    <div className="flex flex-col gap-4">
+      <dl className={FACTS}>
+        <dt>{s.version}</dt>
+        <dd className="font-semibold">{status.current}</dd>
+        <dt>{s.lastChecked}</dt>
+        <dd>{status.lastCheckedAt ? time(status.lastCheckedAt) : s.never}</dd>
       </dl>
 
       {!status.checkEnabled && (
-        <p className="text-xs text-zinc-600">
+        <p className={HELP}>
           <InlineText text={s.checkOff} />
         </p>
       )}
       {line && (
-        <p className="flex items-center gap-2 text-sm text-zinc-800">
-          {line.icon === 'spin' && <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}
-          {line.icon === 'ok' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-          {line.icon === 'new' && <Download className="w-4 h-4 text-indigo-600" />}
+        <p className={`m-0 flex items-center gap-2 text-ink ${line.icon === 'new' ? 'font-semibold' : ''}`}>
+          {line.icon === 'spin' && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          {line.icon === 'ok' && <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+          {line.icon === 'new' && <Download className="h-4 w-4" aria-hidden="true" />}
           {line.text}
         </p>
       )}
       {status.error && <ErrorBox message={s.failed(status.error)} />}
 
       {latest?.notes && (
-        <details className="text-sm border border-zinc-200 rounded-lg">
-          <summary className="cursor-pointer px-3 py-2 font-medium text-zinc-800">{s.whatsNew(latest.version)}</summary>
-          <div className="px-3 pb-3 space-y-2">
-            <pre className="whitespace-pre-wrap font-sans text-xs text-zinc-700">{latest.notes}</pre>
-            <a
-              href={latest.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs text-indigo-700 underline underline-offset-2"
-            >
+        <details className="rounded-[10px] border border-line">
+          <summary className="cursor-pointer px-4 py-2.5 font-semibold text-ink">{s.whatsNew(latest.version)}</summary>
+          <div className="flex flex-col items-start gap-2 px-4 pb-4">
+            <pre className="m-0 whitespace-pre-wrap font-sans text-[15px] text-ink-2">{latest.notes}</pre>
+            <a href={latest.url} target="_blank" rel="noreferrer" className={`${LINK} text-[15px]`}>
               {s.releasePage}
             </a>
           </div>
@@ -103,22 +87,22 @@ export function UpdatesCard() {
       )}
 
       {phase.kind === 'working' && (
-        <p className="flex items-center gap-2 text-sm text-indigo-900">
-          <Loader2 className="w-4 h-4 animate-spin" />
+        <p className="m-0 flex items-center gap-2 font-semibold text-ink">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           {phase.action === 'install' ? u.installing(phase.target) : u.goingBack(phase.target)}
         </p>
       )}
       {phase.kind === 'timeout' && (
-        <p className="text-sm text-amber-800">
+        <Notice kind="info">
           <InlineText text={u.timeout} />
-        </p>
+        </Notice>
       )}
       {error && error.httpStatus !== 404 && <ErrorBox message={u.failed(error.message)} />}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2.5">
         {latest && (
           <button type="button" disabled={restarting} onClick={install} className={PRIMARY}>
-            <Download className="w-4 h-4" />
+            <Download className="h-4 w-4" aria-hidden="true" />
             {s.installNow(latest.version)}
           </button>
         )}
@@ -129,7 +113,7 @@ export function UpdatesCard() {
             onClick={check}
             className={SECONDARY}
           >
-            <RefreshCw className={`w-4 h-4 ${busy === 'checking' ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${busy === 'checking' ? 'animate-spin' : ''}`} aria-hidden="true" />
             {s.checkNow}
           </button>
         )}
@@ -140,27 +124,27 @@ export function UpdatesCard() {
             onClick={() => window.confirm(s.confirmGoBack(status.previous!)) && rollback()}
             className={SECONDARY}
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {s.goBack(status.previous)}
           </button>
         )}
       </div>
 
-      <label className="flex items-start gap-2 text-sm text-zinc-800">
+      <label className="flex cursor-pointer items-start gap-3 text-ink">
         <input
           type="checkbox"
           checked={status.autoInstallFixes}
           disabled={busy === 'settings'}
           onChange={(e) => setAutoInstallFixes(e.target.checked)}
-          className="mt-0.5 w-4 h-4 accent-indigo-600"
+          className="mt-1 h-4 w-4 accent-ink"
         />
         <span>
-          <span className="font-medium">{s.autoFixes}</span>
-          <span className="block text-xs text-zinc-500">{s.autoFixesHelp}</span>
+          <span className="font-semibold">{s.autoFixes}</span>
+          <span className="block text-[15px] text-muted">{s.autoFixesHelp}</span>
         </span>
       </label>
 
-      <p className="text-xs text-zinc-500">
+      <p className={HELP}>
         <InlineText text={s.safe} />
       </p>
     </div>

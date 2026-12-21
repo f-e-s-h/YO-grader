@@ -145,7 +145,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   if (task.unreadableEquations > 0) return panel.showError(unreadableEquations(task.unreadableEquations));
   if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
 
-  panel.showLoading(msg('collecting'));
+  panel.showLoading(msg('collecting'), undefined, task.maxScore);
   const answerImages = await loadImages(task.imageSrcs, signal);
   if (signal.aborted) return;
 
@@ -193,10 +193,10 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
       await send({ type: 'cache-set', key: keys.exact, value: revision });
       await send({ type: 'cache-set', key: keys.latest, value: revision });
       if (signal.aborted) return;
-      return panel.showResult(revision);
+      return panel.showResult(revision, { landing: 'signature' });
     }
     if (job.status === 'failed' || !status.ok) return panel.showError(job.error || `HTTP ${status.status}`);
-    panel.showLoading(msg('grading'), job.elapsedSeconds);
+    panel.showLoading(msg('grading'), job.elapsedSeconds, task.maxScore);
   }
   panel.showError(msg('timeout'));
 }
@@ -255,7 +255,7 @@ function attach(gradingInstruction: Element) {
     running.delete(panel);
     panel.showNote(msg(sent ? 'cancelledAfterSend' : 'cancelled'));
   };
-  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl, sendReport);
+  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl, sendReport, settings.motion);
   gradingInstruction.after(panel.host);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});
@@ -296,12 +296,16 @@ function scheduleScan() {
   }, 150);
 }
 
-/** E1: a language change in Options switches every open panel at once, without a reload. */
+/** E1: a language (or address, or motion) change in Options reaches every open panel at once, without a reload. */
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string) {
   if (areaName !== 'sync') return;
   if (changes.serverUrl && typeof changes.serverUrl.newValue === 'string') {
     settings.serverUrl = changes.serverUrl.newValue;
     for (const panel of panels.values()) panel.setServerUrl(settings.serverUrl);
+  }
+  if (changes.motion && typeof changes.motion.newValue === 'string') {
+    settings.motion = changes.motion.newValue as Settings['motion'];
+    for (const panel of panels.values()) panel.setMotion(settings.motion);
   }
   const language = changes.language?.newValue;
   if (language !== 'fi' && language !== 'en') return;

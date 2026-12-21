@@ -4,14 +4,15 @@ import type { Messages } from './fi';
 export const en: Messages = {
   locale: 'en-GB',
   app: {
-    tagline: 'Valkolakki answers graded against the HVP',
-    footer: 'YO Grader · Practice grading for the Finnish matriculation exam · Estimates, not official grades',
+    footer: 'Practice grading for the Finnish matriculation exam. Estimates, not official grades.',
     languageLabel: 'Language',
   },
   nav: {
+    label: 'Main menu',
+    practice: 'Practice',
     answers: 'Answers',
     skills: 'Skills',
-    setup: 'Setup check',
+    setup: 'Setup',
   },
   load: {
     loading: 'Loading grades…',
@@ -26,6 +27,39 @@ export const en: Messages = {
     math: 'Math',
     physics: 'Physics',
     chemistry: 'Chemistry',
+    mathLong: 'Advanced math',
+    mathShort: 'Basic math',
+  },
+  exam: {
+    spring: (year: string) => `spring ${year}`,
+    autumn: (year: string) => `autumn ${year}`,
+    task: (id: string) => `task ${id}`,
+  },
+  practice: {
+    heading: 'Practise next',
+    count: (n: number) => `${n} ${n === 1 ? 'grade' : 'grades'}, most needed first.`,
+    queueLabel: 'Practice queue',
+    more: (n: number) => `${n} more in the queue.`,
+    empty: (percent: number) => `Every task at ${percent} % or more.`,
+    newTask: 'Pick a new task on Valkolakki',
+    justGraded: 'Just graded',
+    openGrade: 'Open grade',
+    previousGrade: 'Previous grade',
+    openExam: 'Open the exam on Valkolakki',
+    pickTask: 'Pick a task on Valkolakki',
+    pickTaskShort: 'Pick a task',
+    openSkills: 'Open Skills',
+    checkTitle: (name: string) => `${name}: check the grade`,
+    unsure: 'low confidence',
+    latest: (score: string) => `Last ${score}.`,
+    skillMeta: (subject: string, average: number, n: number) =>
+      `${subject}. Average ${average} %, ${n} ${n === 1 ? 'grade' : 'grades'}.`,
+    mastered: 'Mastered',
+    bySubject: 'By subject',
+    bySubjectNote: (n: number) => `Average of the last ${n} grades.`,
+    recent: 'Recently graded',
+    today: 'today',
+    external: '(opens in a new tab)',
   },
   grade: {
     task: (id: string) => `Task ${id}`,
@@ -93,6 +127,21 @@ export const en: Messages = {
     intro:
       'Whether YO Grader is ready to grade: is the server answering, is an API key set, how to connect the extension, and syncing grades with your other computer.',
     recheck: 'Check again',
+    motion: {
+      title: 'Motion',
+      intro: 'Points land in place, the queue updates, pages change and the background light drifts slowly.',
+      levels: {
+        full: 'All',
+        subtle: 'Subtle',
+        off: 'Off',
+      },
+      help: {
+        full: 'A new grade lands one criterion at a time, and the background light drifts.',
+        subtle: 'Short transitions. No background motion.',
+        off: 'No animations.',
+      },
+      system: 'Your system asks to *reduce motion*, so animations are off.',
+    },
     checking: 'Checking…',
     server: {
       title: 'Server',
@@ -216,15 +265,19 @@ export const en: Messages = {
     back: 'Back to answers',
   },
   detail: {
-    back: 'All answers',
     graded: (date: string) => `Graded ${date}`,
     showRaw: 'Show grader output',
     hideRaw: 'Hide grader output',
     rawHeading: 'Grader output',
     delete: 'Delete',
-    score: 'Score',
-    taskHeading: (id: string, points: string) => `Task ${id} · ${points}`,
     criteria: 'Scoring by the HVP',
+    columns: {
+      criterion: 'Criterion',
+      points: 'Points',
+      note: 'Note',
+      total: 'Total',
+    },
+    submissionHeading: 'What was graded',
     criterionStatus: {
       passed: 'met',
       partial: 'partly met',
@@ -246,7 +299,7 @@ export const en: Messages = {
       empty: '(empty)',
     },
     attempts: {
-      attempt: (n: number) => `Attempt ${n}`,
+      line: (n: number, trail: string) => `Attempt ${n}: ${trail}`,
       history: 'Points per attempt',
       chartLabel: (points: string) => `Points per attempt: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Attempt ${n}, ${date}: ${points}`,

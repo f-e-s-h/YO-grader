@@ -7,13 +7,17 @@ import {
   Server,
   KeyRound,
   Puzzle,
-  Info,
   Cloud,
   Download,
+  Sparkles,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
+import { useMotion } from '../hooks/useMotion';
 import { HealthSummary, readHealth } from '../lib/health';
+import { MOTION_LEVELS } from '../lib/motion';
 import { InlineText } from './InlineText';
+import { Notice } from './Notice';
+import { BUTTON_SM, FACTS, HELP, PAGE_LEAD, PAGE_TITLE, PANEL } from './ui';
 import { SyncCard } from './SyncCard';
 import { UpdatesCard } from './UpdatesCard';
 
@@ -31,11 +35,13 @@ async function fetchHealth(): Promise<HealthSummary | null> {
 
 function Card({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <section className="bg-white border border-zinc-200 rounded-xl p-5 shadow-xs space-y-3">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-        {icon}
+    <section className={PANEL}>
+      <h2 className="m-0 flex items-center gap-2.5 text-xl font-semibold text-ink">
+        <span className="text-muted" aria-hidden="true">
+          {icon}
+        </span>
         {title}
-      </h3>
+      </h2>
       {children}
     </section>
   );
@@ -45,32 +51,68 @@ function Card({ icon, title, children }: { icon: ReactNode; title: string; child
 function KeyStatus({ value }: { value: boolean | null }) {
   const { t } = useI18n();
   const p = t.setup.providers;
-  if (value === null)
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500">
-        <HelpCircle className="w-4 h-4" />
-        {p.unknown}
-      </span>
-    );
-  return value ? (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-      <CheckCircle2 className="w-4 h-4" />
-      {p.yes}
+  const [Icon, label, strong] =
+    value === null ? [HelpCircle, p.unknown, false] : value ? [CheckCircle2, p.yes, true] : [XCircle, p.no, false];
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${strong ? 'font-semibold text-ink' : 'text-muted'}`}>
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {label}
     </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600">
-      <XCircle className="w-4 h-4 text-zinc-400" />
-      {p.no}
-    </span>
+  );
+}
+
+/** The motion setting: three choices, saved in this browser. The system's Reduce motion setting wins. */
+function MotionCard() {
+  const { t } = useI18n();
+  const m = t.setup.motion;
+  const { saved, systemReduce, setMotion } = useMotion();
+  return (
+    <Card icon={<Sparkles className="h-5 w-5" />} title={m.title}>
+      <p className="m-0 text-ink-2">{m.intro}</p>
+      <div role="radiogroup" aria-label={m.title} className="grid grid-cols-3 gap-3">
+        {MOTION_LEVELS.map((level) => {
+          const on = saved === level;
+          return (
+            <button
+              key={level}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setMotion(level)}
+              className={`flex cursor-pointer flex-col items-start gap-1 rounded-[10px] border px-4 py-3 text-left ${
+                on ? 'border-ink bg-tint' : 'border-line bg-white hover:bg-tint'
+              }`}
+            >
+              <span className="flex items-center gap-2 font-semibold text-ink">
+                <span
+                  className={`flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] ${
+                    on ? 'border-ink' : 'border-faint'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+                </span>
+                {m.levels[level]}
+              </span>
+              <span className="text-[15px] text-muted">{m.help[level]}</span>
+            </button>
+          );
+        })}
+      </div>
+      {systemReduce && (
+        <Notice kind="info">
+          <InlineText text={m.system} />
+        </Notice>
+      )}
+    </Card>
   );
 }
 
 /**
  * T10: the #/setup "Setup check" page: is the server answering (and which version), which providers have an API
  * key (yes / no only, from GET /api/health), updates (T11, `UpdatesCard`), syncing with another computer (0.3.0,
- * `SyncCard`), and how to connect
- * the browser extension. Works while the grades fail
- * to load, which is when it is needed most.
+ * `SyncCard`), how to connect the browser extension, and the motion setting. Works while the grades fail to load,
+ * which is when it is needed most.
  */
 export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
   const { t } = useI18n();
@@ -102,104 +144,105 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">{s.heading}</h2>
-          <p className="text-sm text-zinc-600 mt-1">{s.intro}</p>
+    <div className="flex max-w-[820px] flex-col gap-10">
+      <div className="flex items-start justify-between gap-8">
+        <div className="flex flex-col gap-2">
+          <h1 className={PAGE_TITLE}>{s.heading}</h1>
+          <p className={PAGE_LEAD}>{s.intro}</p>
         </div>
         <button
           type="button"
           onClick={run}
           disabled={check.state === 'checking'}
-          className="self-start shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg bg-white border border-zinc-300 text-zinc-800 shadow-sm hover:bg-zinc-50 disabled:opacity-60 disabled:cursor-wait"
+          className={`${BUTTON_SM} mt-2 shrink-0 whitespace-nowrap`}
         >
-          <RefreshCw className={`w-4 h-4 ${check.state === 'checking' ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${check.state === 'checking' ? 'animate-spin' : ''}`} aria-hidden="true" />
           {check.state === 'checking' ? s.checking : s.recheck}
         </button>
       </div>
 
-      <div aria-live="polite" aria-busy={check.state === 'checking'} className="space-y-4">
-        <Card icon={<Server className="w-4 h-4 text-indigo-600" />} title={s.server.title}>
+      <div aria-live="polite" aria-busy={check.state === 'checking'} className="flex flex-col gap-5">
+        <Card icon={<Server className="h-5 w-5" />} title={s.server.title}>
           {check.state === 'checking' ? (
-            <p className="text-sm text-zinc-500">{s.checking}</p>
+            <p className={HELP}>{s.checking}</p>
           ) : check.state === 'down' ? (
-            <p className="flex items-start gap-2 text-sm text-rose-800">
-              <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <span>
-                <InlineText text={s.server.down} />
-              </span>
-            </p>
+            <Notice kind="error">
+              <InlineText text={s.server.down} />
+            </Notice>
           ) : (
-            <div className="space-y-2">
-              <p className="flex items-center gap-2 text-sm text-emerald-800">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div className="flex flex-col gap-3">
+              <p className="m-0 flex items-center gap-2 font-semibold text-ink">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 {s.server.ok}
               </p>
-              <dl className="flex items-center gap-2 text-sm">
-                <dt className="text-zinc-500">{s.server.version}</dt>
-                <dd className="font-mono font-semibold text-zinc-900">{health?.version ?? s.server.unknownVersion}</dd>
+              <dl className={FACTS}>
+                <dt>{s.server.version}</dt>
+                <dd className="font-semibold">{health?.version ?? s.server.unknownVersion}</dd>
               </dl>
-              {!providers && (
-                <p className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-                  <Info className="w-4 h-4 shrink-0 text-amber-600" />
-                  {s.server.oldServer}
-                </p>
-              )}
+              {!providers && <Notice kind="info">{s.server.oldServer}</Notice>}
             </div>
           )}
         </Card>
 
         {check.state === 'ok' && (
-          <Card icon={<Download className="w-4 h-4 text-indigo-600" />} title={s.updates.title}>
+          <Card icon={<Download className="h-5 w-5" />} title={s.updates.title}>
             <UpdatesCard />
           </Card>
         )}
 
         {check.state === 'ok' && (
-          <Card icon={<Cloud className="w-4 h-4 text-indigo-600" />} title={s.sync.title}>
+          <Card icon={<Cloud className="h-5 w-5" />} title={s.sync.title}>
             <SyncCard onSynced={onSynced} />
           </Card>
         )}
 
-        <Card icon={<KeyRound className="w-4 h-4 text-indigo-600" />} title={s.providers.title}>
-          <p className="text-xs text-zinc-500">{s.providers.intro}</p>
-          <ul className="divide-y divide-zinc-100 border border-zinc-200 rounded-lg">
+        <Card icon={<KeyRound className="h-5 w-5" />} title={s.providers.title}>
+          <p className={HELP}>{s.providers.intro}</p>
+          <ul className="m-0 flex list-none flex-col p-0">
             {providerRows.map((row) => (
-              <li key={row.name} className="flex items-center justify-between px-3 py-2 text-sm">
-                <span className="font-medium text-zinc-800">{row.name}</span>
-                {check.state === 'ok' ? (
-                  <KeyStatus value={row.value} />
-                ) : (
-                  <span className="text-xs text-zinc-400">—</span>
-                )}
+              <li
+                key={row.name}
+                className="flex items-center justify-between border-b border-line py-2.5 first:border-t"
+              >
+                <span className="font-semibold text-ink">{row.name}</span>
+                {check.state === 'ok' ? <KeyStatus value={row.value} /> : <span className="text-faint">–</span>}
               </li>
             ))}
           </ul>
-          {providerNote && (
-            <p
-              className={`text-xs ${providers && !providers.deepseek && !providers.gemini ? 'text-rose-800' : 'text-zinc-600'}`}
-            >
-              <InlineText text={providerNote} />
-            </p>
-          )}
+          {providerNote &&
+            (providers && !providers.deepseek && !providers.gemini ? (
+              <Notice kind="error">
+                <InlineText text={providerNote} />
+              </Notice>
+            ) : (
+              <p className={HELP}>
+                <InlineText text={providerNote} />
+              </p>
+            ))}
         </Card>
 
-        <Card icon={<Puzzle className="w-4 h-4 text-indigo-600" />} title={s.extension.title}>
-          <ol className="space-y-1.5 text-sm text-zinc-700 list-decimal list-inside">
+        <Card icon={<Puzzle className="h-5 w-5" />} title={s.extension.title}>
+          <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
             {s.extension.steps.map((step, i) => (
-              <li key={i}>
-                <InlineText text={step} strongClassName="font-semibold" />
+              <li key={i} className="flex items-start gap-3 text-ink-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ink text-[14px] font-bold text-ink">
+                  {i + 1}
+                </span>
+                <span className="pt-px">
+                  <InlineText text={step} strongClassName="font-semibold text-ink" />
+                </span>
               </li>
             ))}
           </ol>
-          <p className="text-xs text-zinc-600">
+          <p className={HELP}>
             <InlineText text={s.extension.idNote} />
           </p>
-          <p className="text-xs text-zinc-500">
+          <p className={HELP}>
             <InlineText text={s.extension.rebuild} />
           </p>
         </Card>
+
+        <MotionCard />
       </div>
     </div>
   );

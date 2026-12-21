@@ -2,18 +2,22 @@
 
 Read the root `CLAUDE.md` first (lanes, rules, PR format).
 
-**Owns:** everything under `app/`: the Answers and Skills pages, grade details, navigation, styles and `index.html`.
+**Owns:** everything under `app/`: the Practice, Answers and Skills pages, grade details, navigation, styles and
+`index.html`.
 
 **Key files**
 
 - `main.tsx`, `App.tsx`: entry point; App picks the page for the route and holds the load and Undo-delete state.
-- `router.ts`: hash routes `#/answers`, `#/answers/<id>`, `#/skills`, `#/setup` (no router library).
+- `router.ts`: hash routes `#/practice` (the default, `DEFAULT_ROUTE`), `#/answers`, `#/answers/<id>`, `#/skills`,
+  `#/setup` (no router library).
 - `i18n/fi.ts`, `i18n/en.ts`: every UI string. Finnish is the default. Never hard-code UI text in a component; model
   feedback is never translated.
 - `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
 - `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
   `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`). Progress and trends come from `@domain/progress`, the
   attempt history from `@domain/attempts` and error-type labels from `@domain/errorClasses`.
+- `components/PracticeView.tsx`: the home page, one practice queue from `@domain/practiceQueue` (retry / check /
+  weak skill), the just-graded strip, Mastered, By subject and Recently graded. Grades named with `lib/names.ts`.
 - `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
 - `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
@@ -24,12 +28,23 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   Install and go back restart the server, so the page must survive the server being away for a few seconds.
 - `components/LatexText.tsx`: model feedback as rich text (`@domain/richText`, T6); `rich={false}` for text that
   isn't markdown (the student's answer, the task, the HVP).
-- `utils/scoreTone.ts`: Tailwind classes for score badges.
+- Look: `index.css` has the tokens (`ink`, `ink-2`, `muted`, `faint`, `line`, `tint`, `accent`) and Finlandica
+  (`fonts/`); `components/ui.ts` the shared class lists. Scores are point blocks: `components/PointBlocks.tsx`
+  (layout from `@domain/pointBlocks`, `ScoreNumber` for the number).
+- Motion: `lib/motion.ts` (levels, `landingSchedule`), `hooks/useMotion.tsx` (`data-motion` on `<html>`),
+  `lib/animatedList.ts` + `hooks/useAnimatedList.ts` (rows folding in and out). The CSS lives in `index.css`.
 - `index.css`, `index.html`: Tailwind entry and the page shell (Vite root is `app/`).
 
 **Conventions**
 
 - Style with Tailwind utility classes (Tailwind 4 via `@tailwindcss/vite`); icons from `lucide-react`.
+- Graphite only. The orange `accent` is for the one main action of a page (`CTA`); a card's own main button is
+  `BUTTON_SM_DARK`. No other colours (no red / green for scores): meaning goes with an icon or a word. Points are
+  shown as point blocks next to the number.
+- Anything that moves is in `index.css` under `[data-motion='full']` / `[data-motion='subtle']`, so the Setup
+  page's setting and the system's Reduce motion stop it. Timing that JS needs comes from `lib/motion.ts`.
+- Finlandica's digits are proportional and look spaced out as tabular figures: use `tabular` only where a number
+  changes in place (a count-up).
 - No new dependencies inside a round: write `Needs: <package> (why)` in the PR instead.
 - Logic that the server or extension could also use belongs in `shared/domain/`. Until the domain lane exports it,
   put a temporary stand-in in `app/lib/pending-domain.ts` and say so under "Notes for other lanes".

@@ -16,6 +16,6 @@ export function renderKatexHtml(
     return render(math, { displayMode, throwOnError: false, output: 'htmlAndMathml', strict: false });
   } catch (err) {
     console.warn('KaTeX rendering error:', err);
-    return `<span class="text-rose-600 font-mono">${escapeHtml(math)}</span>`;
+    return `<span class="font-mono text-ink-2">${escapeHtml(math)}</span>`;
   }
 }

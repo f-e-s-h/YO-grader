@@ -30,17 +30,17 @@ export function Sparkline({ values, titles, label, width = 96, height = 28 }: Sp
         x2={width - box.padding}
         y1={height - box.padding}
         y2={height - box.padding}
-        className="stroke-zinc-200"
+        className="stroke-line"
         strokeWidth={1}
       />
-      <path d={linePath(points)} fill="none" className="stroke-indigo-500" strokeWidth={2} strokeLinejoin="round" />
+      <path d={linePath(points)} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" />
       {points.map((p, i) => (
         <circle
           key={i}
           cx={p.x}
           cy={p.y}
           r={i === last ? 4 : 3}
-          className={i === last ? 'fill-indigo-600 stroke-white' : 'fill-white stroke-indigo-500'}
+          className={i === last ? 'fill-ink stroke-white' : 'fill-white stroke-ink'}
           strokeWidth={i === last ? 2 : 1.5}
         >
           <title>{titles[i]}</title>

@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, PAGE_WIDTH } from './components/Navigation';
 import { AnswersView } from './components/AnswersView';
+import { PracticeView } from './components/PracticeView';
 import { GradeDetail } from './components/GradeDetail';
 import { SkillsView } from './components/SkillsView';
 import { SetupView } from './components/SetupView';
@@ -28,6 +29,17 @@ function useScrollRestore(route: Route) {
   }, [route]);
 }
 
+type ListRoute = Extract<Route, { page: 'practice' | 'answers' | 'skills' }>;
+
+/** The last list page visited (home, Answers or Skills): where a grade's back link goes. */
+function useListRoute(route: Route): ListRoute {
+  const [list, setList] = useState<ListRoute>({ page: 'answers' });
+  useLayoutEffect(() => {
+    if (route.page === 'practice' || route.page === 'answers' || route.page === 'skills') setList(route);
+  }, [route]);
+  return list;
+}
+
 export default function App() {
   const { t } = useI18n();
   const route = useHashRoute();
@@ -35,6 +47,7 @@ export default function App() {
   const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
   const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
   useScrollRestore(route);
+  const listRoute = useListRoute(route);
 
   // A grade waiting for its DELETE is already gone as far as every page is concerned.
   const visibleGrades = useMemo(() => {
@@ -60,9 +73,11 @@ export default function App() {
     content = <LoadError retrying={retrying} onRetry={retry} />;
   } else if (route.page === 'grade') {
     const grade = visibleGrades.find((g) => g.id === route.id);
-    content = grade ? <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} /> : <NotFound />;
+    content = grade ? <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} back={listRoute} /> : <NotFound />;
   } else if (route.page === 'skills') {
     content = <SkillsView revisions={visibleGrades} />;
+  } else if (route.page === 'practice') {
+    content = <PracticeView grades={visibleGrades} />;
   } else {
     content = (
       <AnswersView
@@ -75,25 +90,31 @@ export default function App() {
     );
   }
 
+  // The page rises in when the route changes (index.css `.page-view`); a different grade counts as a new page.
+  const pageKey = route.page === 'grade' ? `grade:${route.id}` : route.page;
+
   return (
-    <div className="min-h-screen bg-zinc-100/60 text-zinc-900 flex flex-col font-sans">
-      <Navigation
-        currentPage={route.page === 'grade' ? 'answers' : route.page}
-        answerCount={status === 'ready' ? visibleGrades.length : 0}
-      />
+    <div className="relative min-h-screen bg-white text-ink flex flex-col font-sans">
+      <div className="ambient" aria-hidden="true">
+        <div className="ambient-dots" />
+        <div className="ambient-veil" />
+      </div>
+      <Navigation currentPage={route.page === 'grade' ? 'answers' : route.page} />
       <UpdateBanner />
 
-      <main className="flex-1 pb-24 pt-8">
-        <div className={`${PAGE_WIDTH} space-y-6`}>
+      <main className="relative z-[1] flex-1 pb-24 pt-12">
+        <div className={`${PAGE_WIDTH} flex flex-col gap-7`}>
           {status === 'ready' && refreshFailed && route.page !== 'setup' && (
             <LoadError stale retrying={retrying} onRetry={retry} />
           )}
-          {content}
+          <div key={pageKey} className="page-view">
+            {content}
+          </div>
         </div>
       </main>
 
-      <footer className="border-t border-zinc-200 bg-white py-4 text-center text-xs text-zinc-500 px-4">
-        <p>{t.app.footer}</p>
+      <footer className="relative z-[1] border-t border-line py-5 px-10 text-center text-[14px] text-muted">
+        <p className="m-0">{t.app.footer}</p>
       </footer>
 
       <Toasts pending={pending} failed={failed} onUndo={undo} onDismissFailure={dismissFailure} />

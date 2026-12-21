@@ -5,6 +5,7 @@ import { useUpdater } from '../hooks/useUpdater';
 import { bannerFor, shortNotes } from '../lib/update';
 import { InlineText } from './InlineText';
 import { PAGE_WIDTH } from './Navigation';
+import { BUTTON_SM as SECONDARY, BUTTON_SM_DARK as PRIMARY, LINK_PLAIN } from './ui';
 
 const DISMISSED_KEY = 'yo-grader-update-dismissed';
 
@@ -16,15 +17,12 @@ function readDismissed(): Set<string> {
   }
 }
 
+/** Graphite only: the icon says which kind of bar it is; a warning gets the dark rule under it. */
 const TONES = {
-  info: 'bg-indigo-50 border-indigo-200 text-indigo-950',
-  success: 'bg-emerald-50 border-emerald-200 text-emerald-950',
-  warning: 'bg-amber-50 border-amber-200 text-amber-950',
+  info: 'bg-tint border-line text-ink',
+  success: 'bg-tint border-line text-ink',
+  warning: 'bg-white border-ink text-ink',
 };
-
-const BUTTON = 'inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium rounded-lg border shadow-sm';
-const PRIMARY = `${BUTTON} bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700`;
-const SECONDARY = `${BUTTON} bg-white border-zinc-300 text-zinc-800 hover:bg-zinc-50`;
 
 function Bar({
   tone,
@@ -41,8 +39,10 @@ function Bar({
 }) {
   return (
     <div role="status" className={`border-b ${TONES[tone]}`}>
-      <div className={`${PAGE_WIDTH} py-2 flex items-center gap-3 text-sm`}>
-        <span className="shrink-0">{icon}</span>
+      <div className={`${PAGE_WIDTH} flex items-center gap-3 py-2.5 text-[15px]`}>
+        <span className="shrink-0" aria-hidden="true">
+          {icon}
+        </span>
         <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1.5">{children}</div>
         {onClose && (
           <button
@@ -50,9 +50,9 @@ function Bar({
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className="shrink-0 p-1 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-white/70"
+            className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-black/5 hover:text-ink"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -83,14 +83,14 @@ export function UpdateBanner() {
 
   if (phase.kind === 'working') {
     return (
-      <Bar tone="info" icon={<Loader2 className="w-4 h-4 animate-spin text-indigo-600" />}>
+      <Bar tone="info" icon={<Loader2 className="h-4 w-4 animate-spin" />}>
         <span>{phase.action === 'install' ? u.installing(phase.target) : u.goingBack(phase.target)}</span>
       </Bar>
     );
   }
   if (phase.kind === 'timeout') {
     return (
-      <Bar tone="warning" icon={<AlertTriangle className="w-4 h-4 text-amber-600" />}>
+      <Bar tone="warning" icon={<AlertTriangle className="h-4 w-4" />}>
         <span>
           <InlineText text={u.timeout} />
         </span>
@@ -101,10 +101,15 @@ export function UpdateBanner() {
   const banner = bannerFor(status, dismissed);
   // Errors of the status poll (an older server, a restart) aren't worth a bar; errors of Update now are.
   const actionError = error && status && error.httpStatus !== 404 ? u.failed(error.message) : null;
-  const errorLine = actionError && <span className="text-rose-700 font-medium">{actionError}</span>;
+  const errorLine = actionError && (
+    <span className="inline-flex items-center gap-1.5 font-semibold">
+      <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+      {actionError}
+    </span>
+  );
   const whatsNew = (url?: string) =>
     url && (
-      <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:no-underline">
+      <a href={url} target="_blank" rel="noreferrer" className={LINK_PLAIN}>
         {u.whatsNew}
       </a>
     );
@@ -115,14 +120,14 @@ export function UpdateBanner() {
       return (
         <Bar
           tone="info"
-          icon={<Download className="w-4 h-4 text-indigo-600" />}
+          icon={<Download className="h-4 w-4" />}
           onClose={() => dismiss(banner.version)}
           closeLabel={u.dismiss}
         >
           <span className="font-semibold">
             {banner.updateKind === 'feature' ? u.available(banner.version) : u.fixAvailable(banner.version)}
           </span>
-          {note && <span className="text-indigo-900/70 truncate max-w-md">{note}</span>}
+          {note && <span className="max-w-md truncate text-muted">{note}</span>}
           {whatsNew(banner.url)}
           <button type="button" onClick={install} className={PRIMARY}>
             {u.updateNow}
@@ -135,7 +140,7 @@ export function UpdateBanner() {
       return (
         <Bar
           tone="info"
-          icon={<Sparkles className="w-4 h-4 text-indigo-600" />}
+          icon={<Sparkles className="h-4 w-4" />}
           onClose={() => dismiss(banner.version)}
           closeLabel={u.dismiss}
         >
@@ -149,24 +154,14 @@ export function UpdateBanner() {
       );
     case 'justUpdated':
       return (
-        <Bar
-          tone="success"
-          icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-          onClose={acknowledge}
-          closeLabel={u.dismiss}
-        >
+        <Bar tone="success" icon={<CheckCircle2 className="h-4 w-4" />} onClose={acknowledge} closeLabel={u.dismiss}>
           <span className="font-semibold">{u.updated(banner.to)}</span>
           {whatsNew(banner.url)}
         </Bar>
       );
     case 'rolledBack':
       return (
-        <Bar
-          tone="warning"
-          icon={<AlertTriangle className="w-4 h-4 text-amber-600" />}
-          onClose={acknowledge}
-          closeLabel={u.dismiss}
-        >
+        <Bar tone="warning" icon={<AlertTriangle className="h-4 w-4" />} onClose={acknowledge} closeLabel={u.dismiss}>
           <span>{u.rolledBack(banner.from, banner.to)}</span>
         </Bar>
       );

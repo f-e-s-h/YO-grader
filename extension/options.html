@@ -4,72 +4,115 @@
     <meta charset="utf-8" />
     <title>YO Grader – asetukset</title>
     <style>
+      /* The YO Grader app's look: Finlandica (registered by options.ts), graphite, burnt orange only on Save. */
       body {
         font:
-          14px/1.5 system-ui,
+          16px/1.5 'YO Grader Finlandica',
+          system-ui,
           -apple-system,
           'Segoe UI',
           Roboto,
           sans-serif;
-        color: #1f2937;
-        margin: 16px;
-        min-width: 360px;
+        color: #26262b;
+        margin: 20px 22px;
+        min-width: 380px;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        margin: 0 0 4px;
       }
       label {
         display: block;
         font-weight: 600;
-        margin: 12px 0 4px;
+        margin: 18px 0 6px;
       }
       input,
       select {
         font: inherit;
-        padding: 6px 8px;
-        border: 1px solid #9ca3af;
-        border-radius: 6px;
+        color: inherit;
+        padding: 9px 12px;
+        border: 1px solid #e6e6e8;
+        border-radius: 10px;
+        background: #fff;
         width: 100%;
         box-sizing: border-box;
       }
+      input:focus-visible,
+      select:focus-visible,
+      button:focus-visible {
+        outline: 2px solid #26262b;
+        outline-offset: 2px;
+      }
+      code {
+        font-size: 14px;
+        background: #f4f4f5;
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
       .row {
         display: flex;
-        gap: 8px;
-        margin-top: 16px;
+        gap: 10px;
+        margin-top: 22px;
       }
       button {
         font: inherit;
         font-weight: 600;
-        padding: 6px 12px;
-        border-radius: 6px;
-        border: 1px solid #1e40af;
-        background: #1e40af;
+        padding: 9px 18px;
+        border-radius: 10px;
+        border: 1px solid #b8500f;
+        background: #b8500f;
         color: #fff;
         cursor: pointer;
       }
+      button:hover {
+        background: #9a430c;
+        border-color: #9a430c;
+      }
       button.secondary {
         background: #fff;
-        color: #1e40af;
+        color: #26262b;
+        border-color: #e6e6e8;
+      }
+      button.secondary:hover {
+        background: #f4f4f5;
       }
       #status {
-        margin-top: 12px;
+        margin-top: 16px;
         min-height: 1.5em;
         white-space: pre-wrap;
+        font-size: 15px;
+      }
+      #status:empty {
+        min-height: 0;
       }
       .ok {
-        color: #15803d;
+        color: #45474d;
+      }
+      .error,
+      .warn {
+        color: #26262b;
+        border-radius: 10px;
+        padding: 10px 12px;
       }
       .error {
-        color: #b91c1c;
+        font-weight: 600;
+        border: 1.5px solid #26262b;
       }
       .warn {
-        color: #92400e;
+        background: #f4f4f5;
+        border: 1px solid #e6e6e8;
       }
       p.hint {
-        color: #6b7280;
-        font-size: 13px;
-        margin: 4px 0 0;
+        color: #5f626a;
+        font-size: 14px;
+        margin: 6px 0 0;
       }
     </style>
   </head>
   <body>
+    <p class="brand">YO Grader</p>
     <!-- Labels are Finnish until options.ts applies the saved language (data-i18n keys in options.ts). -->
     <label for="serverUrl" data-i18n="serverLabel">YO Grader -palvelimen osoite</label>
     <input id="serverUrl" type="url" placeholder="http://localhost:3000" />
@@ -82,6 +125,16 @@
       <option value="fi">suomi</option>
       <option value="en">English</option>
     </select>
+
+    <label for="motion" data-i18n="motionLabel">Liike paneelissa</label>
+    <select id="motion">
+      <option value="full" data-i18n="motionFull">Kaikki</option>
+      <option value="subtle" data-i18n="motionSubtle">Hillitty</option>
+      <option value="off" data-i18n="motionOff">Pois</option>
+    </select>
+    <p class="hint" data-i18n="motionHint">
+      Pisteet laskeutuvat paikoilleen, kun arvio valmistuu. Järjestelmän Vähennä liikettä -asetus pysäyttää ne aina.
+    </p>
 
     <div class="row">
       <button id="save" type="button" data-i18n="save">Tallenna</button>

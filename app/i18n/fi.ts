@@ -6,14 +6,15 @@
 export const fi = {
   locale: 'fi-FI',
   app: {
-    tagline: 'Valkolakin vastaukset arvioituna HVP:n mukaan',
-    footer: 'YO Grader · Harjoitusarviointi ylioppilaskokeeseen · Arviot ovat suuntaa antavia, eivät virallisia',
+    footer: 'Harjoitusarviointi ylioppilaskokeeseen. Arviot ovat suuntaa antavia, eivät virallisia.',
     languageLabel: 'Kieli',
   },
   nav: {
+    label: 'Päävalikko',
+    practice: 'Harjoittele',
     answers: 'Vastaukset',
     skills: 'Taidot',
-    setup: 'Asennuksen tarkistus',
+    setup: 'Asennus',
   },
   load: {
     loading: 'Ladataan arvioita…',
@@ -28,6 +29,39 @@ export const fi = {
     math: 'Matematiikka',
     physics: 'Fysiikka',
     chemistry: 'Kemia',
+    mathLong: 'Pitkä matematiikka',
+    mathShort: 'Lyhyt matematiikka',
+  },
+  exam: {
+    spring: (year: string) => `kevät ${year}`,
+    autumn: (year: string) => `syksy ${year}`,
+    task: (id: string) => `tehtävä ${id}`,
+  },
+  practice: {
+    heading: 'Harjoittele seuraavaksi',
+    count: (n: number) => `${n} ${n === 1 ? 'arvio' : 'arviota'}, tärkein ensin.`,
+    queueLabel: 'Harjoitusjono',
+    more: (n: number) => `${n} muuta jonossa.`,
+    empty: (percent: number) => `Kaikki tehtävät vähintään ${percent} %.`,
+    newTask: 'Valitse uusi tehtävä Valkolakissa',
+    justGraded: 'Juuri arvioitu',
+    openGrade: 'Avaa arvio',
+    previousGrade: 'Edellinen arvio',
+    openExam: 'Avaa koe Valkolakissa',
+    pickTask: 'Valitse tehtävä Valkolakissa',
+    pickTaskShort: 'Valitse tehtävä',
+    openSkills: 'Avaa Taidot',
+    checkTitle: (name: string) => `${name}: tarkista arvio`,
+    unsure: 'epävarma arvio',
+    latest: (score: string) => `Viimeksi ${score}.`,
+    skillMeta: (subject: string, average: number, n: number) =>
+      `${subject}. Keskiarvo ${average} %, ${n} ${n === 1 ? 'arvio' : 'arviota'}.`,
+    mastered: 'Hallussa',
+    bySubject: 'Aineittain',
+    bySubjectNote: (n: number) => `${n} viimeisimmän arvion keskiarvo.`,
+    recent: 'Viimeksi arvioitu',
+    today: 'tänään',
+    external: '(avautuu uuteen välilehteen)',
   },
   grade: {
     task: (id: string) => `Tehtävä ${id}`,
@@ -95,6 +129,21 @@ export const fi = {
     intro:
       'Näet tästä, onko YO Grader valmis arvioimaan: vastaako palvelin, onko API-avain asetettu, miten laajennus liitetään ja synkronoidaanko arviot toiselle koneelle.',
     recheck: 'Tarkista uudelleen',
+    motion: {
+      title: 'Liike',
+      intro: 'Pisteet laskeutuvat paikoilleen, jono päivittyy, sivut vaihtuvat ja taustan valo liikkuu hitaasti.',
+      levels: {
+        full: 'Kaikki',
+        subtle: 'Hillitty',
+        off: 'Pois',
+      },
+      help: {
+        full: 'Uusi arvio laskeutuu kriteeri kerrallaan, ja taustan valo liikkuu.',
+        subtle: 'Lyhyet siirtymät. Ei taustaliikettä.',
+        off: 'Ei animaatioita.',
+      },
+      system: 'Järjestelmän asetus *Vähennä liikettä* on päällä, joten animaatiot ovat pois.',
+    },
     checking: 'Tarkistetaan…',
     server: {
       title: 'Palvelin',
@@ -220,15 +269,19 @@ export const fi = {
     back: 'Takaisin vastauksiin',
   },
   detail: {
-    back: 'Kaikki vastaukset',
     graded: (date: string) => `Arvioitu ${date}`,
     showRaw: 'Näytä arvioijan raakatuloste',
     hideRaw: 'Piilota arvioijan raakatuloste',
     rawHeading: 'Arvioijan raakatuloste',
     delete: 'Poista',
-    score: 'Pisteet',
-    taskHeading: (id: string, points: string) => `Tehtävä ${id} · ${points}`,
     criteria: 'Pisteytys HVP:n mukaan',
+    columns: {
+      criterion: 'Kriteeri',
+      points: 'Pisteet',
+      note: 'Huomio',
+      total: 'Yhteensä',
+    },
+    submissionHeading: 'Mitä arvioitiin',
     criterionStatus: {
       passed: 'täyttyi',
       partial: 'täyttyi osittain',
@@ -250,7 +303,7 @@ export const fi = {
       empty: '(tyhjä)',
     },
     attempts: {
-      attempt: (n: number) => `Yritys ${n}`,
+      line: (n: number, trail: string) => `Yritys ${n}: ${trail}`,
       history: 'Pisteet yrityksittäin',
       chartLabel: (points: string) => `Pisteet yrityksittäin: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Yritys ${n}, ${date}: ${points}`,

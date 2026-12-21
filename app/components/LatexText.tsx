@@ -29,7 +29,7 @@ function displayMath(tex: string, key: number) {
   return (
     <div
       key={key}
-      className="my-2.5 overflow-x-auto text-center py-1 bg-zinc-50/50 rounded"
+      className="my-2.5 overflow-x-auto text-center py-1"
       dangerouslySetInnerHTML={{ __html: renderKatexHtml(tex, true) }}
     />
   );
@@ -42,7 +42,7 @@ function renderInlines(inlines: RichInline[]): ReactNode {
         return <React.Fragment key={i}>{inline.text}</React.Fragment>;
       case 'bold':
         return (
-          <strong key={i} className="font-semibold text-zinc-900">
+          <strong key={i} className="font-semibold text-ink">
             {renderInlines(inline.children)}
           </strong>
         );
