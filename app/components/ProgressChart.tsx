@@ -43,18 +43,14 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
   const last = points[points.length - 1];
 
   return (
-    <figure className="bg-white border border-zinc-200 rounded-xl p-4 shadow-xs">
+    <figure className="m-0 rounded-[14px] border border-line bg-white px-5 py-4">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-semibold text-zinc-900">{subjectName}</span>
-        {last && (
-          <span className="text-xs font-semibold text-zinc-700 tabular-nums">
-            {p.latest(whole(last.rollingAverage))}
-          </span>
-        )}
+        <span className="font-semibold">{subjectName}</span>
+        {last && <span className="text-[15px] font-semibold">{p.latest(whole(last.rollingAverage))}</span>}
       </figcaption>
 
       {points.length === 0 ? (
-        <p className="mt-3 text-xs text-zinc-500">{p.noData}</p>
+        <p className="m-0 mt-3 text-[15px] text-muted">{p.noData}</p>
       ) : (
         <svg
           role="img"
@@ -69,7 +65,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
                 x2={WIDTH}
                 y1={yOf(g)}
                 y2={yOf(g)}
-                className={g === 0 ? 'stroke-zinc-300' : 'stroke-zinc-100'}
+                className={g === 0 ? 'stroke-faint' : 'stroke-line'}
                 strokeWidth={1}
               />
               <text
@@ -77,18 +73,18 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
                 y={yOf(g)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-zinc-500 text-[10px] tabular-nums"
+                className="fill-muted text-[11px]"
               >
                 {g} %
               </text>
             </g>
           ))}
 
-          <text x={AXIS_LEFT + PAD} y={HEIGHT - 4} className="fill-zinc-500 text-[10px]">
+          <text x={AXIS_LEFT + PAD} y={HEIGHT - 4} className="fill-muted text-[11px]">
             {shortDate(points[0].date)}
           </text>
           {points.length > 1 && (
-            <text x={WIDTH - PAD} y={HEIGHT - 4} textAnchor="end" className="fill-zinc-500 text-[10px]">
+            <text x={WIDTH - PAD} y={HEIGHT - 4} textAnchor="end" className="fill-muted text-[11px]">
               {shortDate(last.date)}
             </text>
           )}
@@ -97,7 +93,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
             <path
               d={linePath(average)}
               fill="none"
-              className="stroke-indigo-600"
+              className="stroke-ink"
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -114,7 +110,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
                   cx={dots[i].x}
                   cy={dots[i].y}
                   r={3.5}
-                  className="fill-indigo-300 stroke-white group-hover:fill-indigo-500"
+                  className="fill-faint stroke-white group-hover:fill-ink"
                   strokeWidth={2}
                 />
                 <title>{title}</title>
@@ -132,25 +128,17 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
       )}
 
       {points.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-zinc-600" aria-hidden="true">
+        <div className="mt-2 flex flex-wrap items-center gap-4 text-[14px] text-muted" aria-hidden="true">
           <span className="inline-flex items-center gap-1.5">
             <svg width="10" height="10" viewBox="0 0 10 10">
-              <circle cx="5" cy="5" r="3.5" className="fill-indigo-300" />
+              <circle cx="5" cy="5" r="3.5" className="fill-faint" />
             </svg>
             {p.result}
           </span>
           {points.length > 1 && (
             <span className="inline-flex items-center gap-1.5">
               <svg width="16" height="10" viewBox="0 0 16 10">
-                <line
-                  x1="1"
-                  x2="15"
-                  y1="5"
-                  y2="5"
-                  className="stroke-indigo-600"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
+                <line x1="1" x2="15" y1="5" y2="5" className="stroke-ink" strokeWidth="2" strokeLinecap="round" />
               </svg>
               {p.average}
             </span>

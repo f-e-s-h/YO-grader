@@ -9,29 +9,29 @@ interface ToastsProps {
   onDismissFailure: (key: number) => void;
 }
 
-/** Bottom-of-page toasts: "Grade deleted · Undo" while a delete waits, and failed deletes. */
+/** Bottom-of-page toasts: "Grade deleted, Undo" while a delete waits, and failed deletes. */
 export function Toasts({ pending, failed, onUndo, onDismissFailure }: ToastsProps) {
   const { t } = useI18n();
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-0 bottom-4 z-40 flex flex-col items-center gap-2 px-4 pointer-events-none"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex flex-col items-center gap-2 px-4"
     >
       {failed.map((item) => (
         <div
           key={`failed-${item.key}`}
           role="alert"
-          className="pointer-events-auto w-full max-w-md flex items-center gap-3 rounded-xl bg-rose-700 text-white shadow-lg px-4 py-3 text-sm"
+          className="toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border-[1.5px] border-ink bg-white px-4 py-3 text-[15px] font-semibold text-ink shadow-[0_8px_24px_rgba(38,38,43,0.18)]"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">{t.toast.deleteFailed(item.title)}</span>
           <button
             type="button"
             onClick={() => onDismissFailure(item.key)}
             aria-label={t.toast.dismiss}
-            className="p-1 rounded hover:bg-rose-600"
+            className="cursor-pointer rounded p-1 hover:bg-tint"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ))}
@@ -39,21 +39,21 @@ export function Toasts({ pending, failed, onUndo, onDismissFailure }: ToastsProp
         <div
           key={item.id}
           role="status"
-          className="pointer-events-auto relative w-full max-w-md overflow-hidden flex items-center gap-3 rounded-xl bg-zinc-900 text-white shadow-lg px-4 py-3 text-sm"
+          className="toast-in pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl bg-ink px-4 py-3 text-[15px] text-white shadow-[0_8px_24px_rgba(38,38,43,0.25)]"
         >
-          <Trash2 className="w-4 h-4 shrink-0 text-zinc-400" />
+          <Trash2 className="h-4 w-4 shrink-0 text-faint" aria-hidden="true" />
           <span className="flex-1">{t.toast.deleted(item.title)}</span>
           <button
             type="button"
             onClick={() => onUndo(item.id)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold text-amber-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-white underline underline-offset-[3px] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
           >
-            <Undo2 className="w-4 h-4" />
+            <Undo2 className="h-4 w-4" aria-hidden="true" />
             {t.toast.undo}
           </button>
           <div
             aria-hidden="true"
-            className="absolute left-0 bottom-0 h-0.5 bg-amber-300 toast-countdown"
+            className="toast-countdown absolute bottom-0 left-0 h-0.5 bg-white/60"
             style={{ animationDuration: `${UNDO_DELAY_MS}ms` }}
           />
         </div>

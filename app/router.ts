@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The app's pages, kept in the URL hash so Back, Forward and refresh work: #/answers, #/answers/<id>, #/skills and
- * #/setup (the Setup check, T10).
+ * The app's pages, kept in the URL hash so Back, Forward and refresh work: #/practice (the home page: what to
+ * practise next), #/answers, #/answers/<id>, #/skills and #/setup (the Setup check, T10).
  */
-export type Route = { page: 'answers' } | { page: 'grade'; id: string } | { page: 'skills' } | { page: 'setup' };
+export type Route =
+  { page: 'practice' } | { page: 'answers' } | { page: 'grade'; id: string } | { page: 'skills' } | { page: 'setup' };
 
-export const DEFAULT_ROUTE: Route = { page: 'answers' };
+export const DEFAULT_ROUTE: Route = { page: 'practice' };
 
 /** Parses a location hash. Returns null for an empty or unknown hash (the caller redirects to the default). */
 export function parseHash(hash: string): Route | null {
   const path = hash.replace(/^#/, '').replace(/\/+$/, '');
+  if (path === '/practice') return { page: 'practice' };
   if (path === '/answers') return { page: 'answers' };
   if (path === '/skills') return { page: 'skills' };
   if (path === '/setup') return { page: 'setup' };
@@ -37,7 +39,7 @@ export function navigate(route: Route, { replace = false } = {}): void {
   else window.location.hash = hash;
 }
 
-/** The current route. An unknown or empty hash is replaced (no extra history entry) by #/answers. */
+/** The current route. An unknown or empty hash is replaced (no extra history entry) by #/practice. */
 export function useHashRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash) ?? DEFAULT_ROUTE);
 
