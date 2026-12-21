@@ -157,9 +157,12 @@ export const en: Messages = {
       yes: 'Set',
       no: 'Not set',
       unknown: 'Unknown',
-      none: "No key is set, so grading won't work. Add `DEEPSEEK_API_KEY` or `GEMINI_API_KEY` to `.env` and restart the app.",
-      both: 'DeepSeek grades, with Gemini as the backup.',
-      one: (provider: string) => `${provider} grades. The other key is an optional backup.`,
+      note: {
+        none: "The DeepSeek key isn't set, so grading won't work. Add `DEEPSEEK_API_KEY` to `.env` and restart the app.",
+        deepseek: 'DeepSeek grades the answers.',
+        gemini: "Gemini grades the answers, because the DeepSeek key isn't set.",
+        both: 'DeepSeek grades, with Gemini as the backup.',
+      },
     },
     sync: {
       title: 'Sync with your other computer',

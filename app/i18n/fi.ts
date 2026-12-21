@@ -160,9 +160,12 @@ export const fi = {
       yes: 'Asetettu',
       no: 'Ei asetettu',
       unknown: 'Ei tiedossa',
-      none: 'Yhtään avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tai `GEMINI_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
-      both: 'DeepSeek arvioi, ja Gemini on varalla.',
-      one: (provider: string) => `${provider} arvioi. Toinen avain on vapaaehtoinen varamalli.`,
+      note: {
+        none: 'DeepSeek-avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
+        deepseek: 'DeepSeek arvioi vastaukset.',
+        gemini: 'Gemini arvioi vastaukset, koska DeepSeek-avainta ei ole asetettu.',
+        both: 'DeepSeek arvioi, ja Gemini on varalla.',
+      },
     },
     sync: {
       title: 'Synkronointi toiselle koneelle',

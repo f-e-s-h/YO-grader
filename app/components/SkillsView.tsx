@@ -6,6 +6,7 @@ import { formatPoints } from '@domain/grades';
 import { LatexText } from './LatexText';
 import { InlineText } from './InlineText';
 import { useI18n } from '../i18n/I18nProvider';
+import { gradesInSubject } from '../lib/grades';
 import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillStatus';
 import { computeSkillTrends, progressSeries, PROGRESS_ROLLING_WINDOW, SkillTrendDetail } from '@domain/progress';
 import { trendDelta } from '../lib/trend';
@@ -86,6 +87,8 @@ export function SkillsView({ revisions }: SkillsViewProps) {
   const [showWithoutData, setShowWithoutData] = useState(false);
   const [expandedSkill, setExpandedSkill] = useState<string | null>(null);
 
+  // U7: the count of graded answers follows the subject filter, like everything else on the page.
+  const gradedCount = useMemo(() => gradesInSubject(revisions, subjectFilter).length, [revisions, subjectFilter]);
   const stats = useMemo(() => computeSkillStatistics(revisions, subjectFilter), [revisions, subjectFilter]);
   const trends = useMemo(() => {
     const byKey = new Map<string, SkillTrendDetail>();
@@ -138,7 +141,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
   };
 
   const kpis = [
-    { value: revisions.length, label: t.skills.kpiGraded, caption: t.skills.kpiGradedCaption },
+    { value: gradedCount, label: t.skills.kpiGraded, caption: t.skills.kpiGradedCaption },
     {
       value: masteredCount,
       label: t.skills.kpiMastered,
@@ -157,7 +160,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
         <div className="flex flex-col gap-2">
           <h1 className={PAGE_TITLE}>{t.skills.heading}</h1>
           <p className={PAGE_LEAD}>
-            <InlineText text={t.skills.computedFrom(revisions.length)} />
+            <InlineText text={t.skills.computedFrom(gradedCount)} />
           </p>
         </div>
         <div role="group" aria-label={t.skills.subjectFilterLabel} className="flex flex-wrap items-center gap-2">

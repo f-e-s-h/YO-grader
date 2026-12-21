@@ -6,6 +6,11 @@ export function gradeSubject(grade: RevisionGradingResult): Subject {
   return grade.subject || 'math';
 }
 
+/** The grades of one subject, or all of them. */
+export function gradesInSubject(grades: RevisionGradingResult[], subject: Subject | 'all'): RevisionGradingResult[] {
+  return subject === 'all' ? grades : grades.filter((grade) => gradeSubject(grade) === subject);
+}
+
 /**
  * A grade's title in the UI language: "Tehtävä 2.1" / "Task 2.1" for a single-task grade, else its stored label.
  * Same rule as gradeTitle in @domain/grades, which is English only.
@@ -64,8 +69,7 @@ export function filterGrades(
   titleOf: (grade: RevisionGradingResult) => string
 ): RevisionGradingResult[] {
   const phrase = normalize(filter.query);
-  return grades.filter((grade) => {
-    if (filter.subject !== 'all' && gradeSubject(grade) !== filter.subject) return false;
+  return gradesInSubject(grades, filter.subject).filter((grade) => {
     if (filter.lowConfidenceOnly && grade.confidence !== LOW) return false;
     return phrase === '' || searchText(grade, titleOf(grade)).includes(phrase);
   });
