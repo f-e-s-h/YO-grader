@@ -137,7 +137,15 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.draft and .tag_name == \"v$VERSION\") | .id" |
             while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done
+          # Which file to download, above the changes. Only on the release page: latest.json keeps just the
+          # changes, which the app shows under "Mitä uutta".
+          cat - release-notes.md > release-body.md <<EOF
+          **New install:** download \`YO-Grader-$VERSION-windows-x64-portable.zip\` below and follow the README (*Windows without admin rights*). Already have 0.4.0 or newer? YO Grader updates itself, so there is nothing to download: \`YO-Grader-$VERSION-update.zip\` and \`latest.json\` are what it uses.
+
+          **Uusi asennus:** lataa alta \`YO-Grader-$VERSION-windows-x64-portable.zip\`. Versio 0.4.0 tai uudempi päivittyy itsestään, joten mitään ei tarvitse ladata: \`update.zip\` ja \`latest.json\` ovat sen omia tiedostoja.
+
+          EOF
           # gh uploads the files to a draft and publishes it after the last one, so latest.json never points at a
           # release whose zips are missing. Publishing creates the tag v$VERSION on this commit.
           gh release create "v$VERSION" release/*.zip release/latest.json \
-            --target "$GITHUB_SHA" --title "YO Grader $VERSION" --notes-file release-notes.md --latest
+            --target "$GITHUB_SHA" --title "YO Grader $VERSION" --notes-file release-body.md --latest
