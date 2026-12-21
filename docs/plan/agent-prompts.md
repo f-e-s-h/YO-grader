@@ -9,6 +9,9 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 1 | [server](#round-1-server) · [prompts](#round-1-prompts) · [domain](#round-1-domain) · [app](#round-1-app) · [extension](#round-1-extension) | 5 agents in parallel |
 | Between rounds | [Contract](#between-rounds-contract) | 1 agent, alone |
 | Round 2 | [server](#round-2-server) · [prompts](#round-2-prompts) · [domain](#round-2-domain) · [app](#round-2-app) · [extension](#round-2-extension) | 5 agents in parallel |
+| Before Round 3 | [Contract](#before-round-3-contract) | 1 agent, alone |
+| Round 3 | [server](#round-3-server) · [prompts](#round-3-prompts) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) | 5 agents in parallel |
+| After Round 3 | [app](#after-round-3-app) | 1 agent, then infra for the README |
 
 **With 3 agents:** paste the server, prompts and domain prompts into one session, replace their lane names with
 `backend`, and run that next to app and extension.
@@ -489,4 +492,206 @@ Do:
 
 Before finishing: npm run verify (including test:extension), npm run lane:check -- extension. Push and open a PR
 titled "[extension] Round 2: restore from server, rich text, open in app, model, health, pinned ID".
+~~~
+
+---
+
+## Before Round 3: contract
+
+~~~text
+You are the contract agent for YO Grader, before Round 3. Lane: contract. You may edit only files under
+shared/contract/.
+
+Read first: CLAUDE.md, shared/contract/CLAUDE.md, shared/contract/CHANGELOG.md, and docs/plan/IMPROVEMENTS.md
+Part E, table E.3 (T12–T17).
+
+Do, additive only (new optional fields and new types; no renames, removals or narrowing). Comment each new field
+with who fills it and who reads it:
+- T12: the body of PUT /api/settings/api-keys ({ deepseek?: string; gemini?: string }, an empty string removes a
+  key) and its response; ApiKeyCheck { provider: GraderProvider; set: boolean; result?: 'ok' | 'invalid' |
+  'no_balance' | 'unreachable'; balance?: { amount: number; currency: string } } and the response of
+  POST /api/health/check-keys ({ success: true; keys: ApiKeyCheck[] } or ApiErrorResponse). No field ever holds a
+  key value.
+- T13: correction?: { totalScore: number; note?: string; correctedAt: string } and updatedAt?: string on
+  RevisionGradingResult; the body and response of PUT and DELETE /api/revisions/:id/correction. Say in the comment
+  that sync merges by updatedAt ?? createdAt.
+- T14: revisionId?, taskId? and examTitle? on SkillEvidenceItem.
+- T15: ErrorCode (no_api_key, invalid_key, no_balance, rate_limited, overloaded, timeout, truncated, too_large,
+  bad_request, grades_unreadable, other); code?: ErrorCode on ApiErrorResponse; GradeJobStatusResponse for
+  GET /api/grade-answer/status/:jobId as the server sends it today (processing, completed with revision, failed
+  with error), plus code? on the failed case.
+- T16: usage?: { inputTokens; cachedInputTokens?; outputTokens; reasoningTokens?; costUsd? } on GraderInfo.
+- T17: mathLevel?: 'pitka' | 'lyhyt' and language?: 'fi' | 'en' on RevisionSubmission; the body ({ provider?:
+  GraderProvider }) and the 202 response ({ success: true; jobId }) of POST /api/revisions/:id/regrade.
+Add a CHANGELOG entry (0.5.0) and extend types.test.ts so that a grade saved by 0.4.0 still type-checks.
+
+Check that nothing outside shared/contract/ changed. Before finishing: npm run verify, npm run lane:check --
+contract. Push and open a PR titled "[contract] Before Round 3: API keys, corrections, error codes, cost, regrade".
+~~~
+
+---
+
+## Round 3: server
+
+~~~text
+You are the server-lane agent for YO Grader, Round 3. Lane: server. You may edit only files under server/.
+
+Read first: CLAUDE.md, server/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (E.1 server lane, and T12, T13, T15,
+T16, T17 in E.3), and shared/contract/CHANGELOG.md (0.5.0). The contract is frozen for this round. Keep
+server/update/ working for the copies already installed (exit codes 75 and 98, the { type: 'ready' } message).
+
+Do, with a test for each that fails without the change. Never call a real AI API in a test:
+- L9: no English filler in a Finnish grade (toGradingResult's defaults follow params.language).
+- L10: allocated criteria points that don't add up to maxScore lower confidence to at most Medium, with a fi/en
+  note.
+- L11: with EXTENSION_ID empty, accept only the pinned ID oogelnpgkehpmjjmddlbbibeknfimnoh; EXTENSION_ID="*"
+  accepts any extension. Update the startup log line. Put the .env.example and README wording under
+  "README changes:".
+- L12: remote sync grades go through the import check (move revisionProblem out of routes/parseExportFile.ts);
+  skipped ones are named in SyncStatus.warnings.
+- L13: Gemini's output limit (look at the usage log lines and match DeepSeek's 32768 if they show thinking near the
+  limit) and a response JSON schema in server/grading/responseSchema.ts, with a test that every key in
+  prompts/output-schema.md is in it (reading that file is fine; don't edit it).
+- L14–L17 as written in Part E, if time allows, P3 last.
+- T12: PUT /api/settings/api-keys writes .env atomically, keeping its other lines and comments, and only from the
+  app's own origin (not the extension, not a missing Origin); then updates process.env and resets the Gemini client.
+  POST /api/health/check-keys: DeepSeek's balance endpoint, Gemini's model list, with a short timeout. Never log or
+  return a key.
+- T13: PUT and DELETE /api/revisions/:id/correction (0 ≤ totalScore ≤ maxScore), setting updatedAt; sync merges a
+  grade by updatedAt ?? createdAt.
+- T15: set ErrorCode on every API error and on failed grading jobs (formatFriendlyErrorMessage keeps the text).
+- T16: fill grader.usage from DeepSeek's usage and Gemini's usageMetadata, with costUsd from one price table that
+  .env can override.
+- T17: POST /api/revisions/:id/regrade rebuilds the request from submission (math level from the exam key when
+  submission has none), refuses when imageCount > 0, takes provider to pick the model, and reuses the job and status
+  routes. Store mathLevel and language in new grades' submission.
+
+Before finishing: npm run verify, npm run lane:check -- server; curl each new route. Push and open a PR titled
+"[server] Round 3: grade checks, pinned extension, API keys from the app, corrections, cost, regrade".
+~~~
+
+## Round 3: prompts
+
+~~~text
+You are the prompts-lane agent for YO Grader, Round 3. Lane: prompts. You may edit only files under prompts/.
+
+Read first: CLAUDE.md, prompts/CLAUDE.md, prompts/eval/README.md, docs/plan/IMPROVEMENTS.md Part E (PT4–PT7 and
+T13), and extension/src/extract.ts (what the answer text looks like; read only).
+
+Do, one change per commit:
+- PT7 first, so the other changes can be measured: signed bias per subject, --repeat N with each case's spread,
+  --out and --baseline, and --from-backup <export.json> that turns grades with a correction (T13) into cases.
+  Tests for the new parsing and the report. Real cases stay in cases.local/.
+- PT4: explain [kuva N], the [2.1] labels and (tyhjä) in common-input.md.
+- PT5: reorder output-schema.md so the checklist comes before the score, and the skills and error type last.
+- PT6: chemistry rules at the level of math and physics, from YTL's published chemistry assessment material
+  (name the source in the file). Add made-up but realistic chemistry eval cases first.
+Update the snapshots on purpose (UPDATE_SNAPSHOTS=1 npm test). Run npm run eval before and after each of PT4–PT6
+if an API key is available and put the tables in the PR; if none is available, say so.
+
+Before finishing: npm run verify, npm run lane:check -- prompts. Push and open a PR titled "[prompts] Round 3:
+markers explained, criteria first, chemistry rules, eval bias and consistency".
+~~~
+
+## Round 3: domain
+
+~~~text
+You are the domain-lane agent for YO Grader, Round 3. Lane: domain. You may edit only files under shared/domain/.
+
+Read first: CLAUDE.md, shared/domain/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (S7–S11, and T13, T14, T16 in
+E.3), and shared/contract/CHANGELOG.md (0.5.0). Add new exports; don't change an existing export's signature.
+
+Do, with tests:
+- S7 first: parseLatexSegments must not cut \int, \leq, \infty, \left, \cdots (the table in S7 is the test).
+- S8: pointsLostByErrorClass(grades, subject | 'all', since?).
+- S9: redoQueue(grades, now), pure, with the 1 / 3 / 7 / 21-day intervals.
+- S10: skillLabel(key, 'fi' | 'en'); mark subjectLabel and gradeTitle deprecated.
+- S11: skillFreshness(stat, now).
+- T13: effectiveScore(grade) (the correction's totalScore when there is one); computeSkillStatistics,
+  progressSeries and computeSkillTrends use it.
+- T14: computeSkillStatistics fills revisionId, taskId and examTitle on each evidence item (sourceTitle stays as it
+  is for older app builds).
+- T16: costSummary(grades, { since }) → total costUsd and the number of grades that have one.
+
+Before finishing: npm run verify, npm run lane:check -- domain. Push and open a PR titled "[domain] Round 3: LaTeX
+fix, error-type summary, redo queue, labels, corrections, cost". Describe each new export under "Notes for other
+lanes".
+~~~
+
+## Round 3: app
+
+~~~text
+You are the app-lane agent for YO Grader, Round 3. Lane: app. You may edit only files under app/.
+
+Read first: CLAUDE.md, app/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (U7–U9, and T12, T13, T15, T17 in E.3), and
+shared/contract/CHANGELOG.md (0.5.0). The server routes for T12, T13 and T17 are written in parallel this round:
+build against the contract types and test with a stubbed fetch. Don't import this round's new domain exports; the
+items that need them run after this round.
+
+Do:
+- U7: the Skills page's counts follow the subject filter.
+- U8: previous / next task of the same exam on the grade page (also ← and →); Answers filters kept in the URL hash.
+- U9: dark mode, following prefers-color-scheme, with a toggle next to FI / EN.
+- T12: an "API keys" card on Setup: password fields, Save, Test (shows ok / invalid / no balance and the balance),
+  and a warning when the balance is low. Never show a saved key back.
+- T13: "Korjaa pisteet" / "Correct the score" on the grade page (score and an optional note, Undo), and a
+  "korjattu" badge where the score is shown.
+- T15: fi / en text for each ErrorCode wherever the app shows a server error, with the server's message as the
+  detail.
+- T17: "Arvioi uudelleen" and "Toinen mielipide" on the grade page (hidden when the submission has images), polling
+  the job like the extension does, and both scores side by side when they differ by 2 p or more.
+
+Verify with Playwright screenshots against local fixture data (uncommitted). Before finishing: npm run verify, npm
+run lane:check -- app. Push and open a PR titled "[app] Round 3: API keys, corrections, regrade, error texts, dark
+mode", with screenshots.
+~~~
+
+## Round 3: extension
+
+~~~text
+You are the extension-lane agent for YO Grader, Round 3. Lane: extension. You may edit only files under
+extension/, and not the version in manifest.json.
+
+Read first: CLAUDE.md, extension/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (E4, X4–X7, and T13, T15, T16 in E.3),
+and shared/contract/CHANGELOG.md (0.5.0). The /api/grade-answer request body is the frozen contract.
+
+Do, with tests (Playwright for the panel, node tests for pure helpers):
+- E4: loadImages reports skipped screenshots; the panel says how many were left out, and isStale compares with
+  what was sent.
+- X4: remember installKind from the last /api/health in chrome.storage.local; the "server not responding" texts in
+  the panel and Options show the step for that install (Start YO Grader.bat, or npm run dev), or both when unknown.
+- X5: the attempt trail (attemptSummary) and the error type (errorClassLabel) in the result panel.
+- X6: the panel follows prefers-color-scheme.
+- X7: a "grade all open tasks" button when several HVPs are open, grading them one after another; reading only.
+- T13: show the corrected score when a grade has a correction.
+- T15: fi / en text for each ErrorCode, with the server's message as the detail.
+- T16: the cost in the panel's footer when grader.usage.costUsd exists.
+
+Before finishing: npm run verify (including test:extension), npm run lane:check -- extension. Push and open a PR
+titled "[extension] Round 3: skipped screenshots, start hint, attempts, dark panel, grade all, error texts".
+~~~
+
+---
+
+## After Round 3: app
+
+~~~text
+You are the app-lane agent for YO Grader, after Round 3. Lane: app. You may edit only files under app/.
+
+Read first: CLAUDE.md, app/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (S8–S11, T14, T16, T18, T19), and the
+domain exports merged in Round 3 (pointsLostByErrorClass, redoQueue, skillLabel, skillFreshness, costSummary, and
+the new SkillEvidenceItem fields).
+
+Do:
+- S10: skill names from skillLabel in the UI language, on the Skills page and the grade page.
+- S11: "last practised …" on each skill row, and a stale mark over 45 days.
+- T14: each task under a skill links to #/answers/<id>, its title built in the UI language from the new fields.
+- T16: the cost in the grader badge, and this month's total on Setup.
+- T18: a "Kertaus" / "Review" page at #/review listing the tasks redoQueue says are due, each with its Valkolakki
+  link, and a link to it from the header.
+- T19: a "where the points go" card on the Skills page from pointsLostByErrorClass.
+
+Verify with Playwright screenshots against local fixture data. Before finishing: npm run verify, npm run
+lane:check -- app. Push and open a PR titled "[app] After Round 3: review page, where the points go, skill labels,
+cost", with screenshots.
 ~~~
