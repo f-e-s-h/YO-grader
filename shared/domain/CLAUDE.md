@@ -18,6 +18,11 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:
   `formatDebugInfo` (the Report a problem / Copy debug info text) and `modelMaxScore`.
 - `version.ts`: `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind` (T11 self-update: fix vs feature).
+- `pointBlocks.ts`: a score as point blocks (one square per point; full, half or empty), grouped by HVP criterion
+  when the criteria add up (`pointBlockLayout`, `gradePointBlocks`, `criterionBlocks`; at most `POINT_BLOCK_LIMIT`).
+  The app and the extension panel draw them.
+- `practiceQueue.ts`: `practiceQueue(grades)`, the app's home page: one list of what to practise next (retry,
+  check a low-confidence grade, weak skill), most needed first, by `PRACTICE_RULE`; `masteredTasks`, `newestGrades`.
 - `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.

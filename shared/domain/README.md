@@ -16,6 +16,8 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `version.ts`       | `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind(current, latest)` → `'fix'` \| `'feature'` \| `'none'` (T11 self-update) |
 | `latexSegments.ts` | `parseLatexSegments(text)` → text / inline-math / display-math segments                                   |
 | `richText.ts`      | `parseRichText(text)` → `RichBlock[]` (markdown + math), types `RichBlock`, `RichInline`, `RichListItem`    |
+| `pointBlocks.ts`   | `pointBlocks(earned, max)`, `criterionBlocks(item)`, `pointBlockLayout(earned, max, criteria?)`, `gradePointBlocks(grade)`, `blockValue`, `POINT_BLOCK_LIMIT`, types `PointBlock`, `PointBlockGroup`, `PointBlockLayout`: a score as one square per point (full / half / empty), grouped by criterion when the criteria's whole-point allocations add up to the total; `null` past 20 points |
+| `practiceQueue.ts` | `practiceQueue(grades)` → `PracticeItem[]` (`retry` under 70 %, `check` for a low-confidence grade, `skill` for a skill averaging under 65 % over 2+ grades, which absorbs the retries it explains), most needed first; `PRACTICE_RULE`, `masteredTasks(grades)` (90 % or more), `newestGrades(grades)` |
 
 ### Skills
 
