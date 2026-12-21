@@ -90,8 +90,8 @@ const C = {
   faint: '#8b8d94',
   line: '#e6e6e8',
   tint: '#f4f4f5',
-  accent: '#b8500f',
-  accentHover: '#9a430c',
+  accent: '#25659d',
+  accentHover: '#1f5584',
 };
 
 /**
