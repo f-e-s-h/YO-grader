@@ -9,7 +9,7 @@
     "contract": { "paths": ["shared/contract/"] },
     "backend": { "paths": ["server/", "prompts/", "shared/domain/"] },
     "infra": {
-      "paths": ["tools/", ".github/", "docs/", "public/", "extension/manifest.json"],
+      "paths": ["tools/", ".github/", ".agents/", ".claude/", "docs/", "public/", "extension/manifest.json"],
       "rootFiles": true,
       "$comment": "extension/manifest.json only for version bumps between rounds; infra never runs alongside the lane agents."
     },

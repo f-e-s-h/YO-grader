@@ -20,7 +20,7 @@ anything is fine. `tools/lanes.json` is the source of truth.
 | `domain`    | `shared/domain/`                                                                              | `shared/domain/CLAUDE.md`, `shared/domain/README.md`         |
 | `contract`  | `shared/contract/` (between rounds only)                                                      | `shared/contract/CLAUDE.md`, `shared/contract/README.md`     |
 | `backend`   | `server/`, `prompts/`, `shared/domain/` (when only 3 agents run)                              | the three lanes' docs                                        |
-| `infra`     | `tools/`, `.github/`, `docs/`, `public/`, files at the repo root, `extension/manifest.json`\* | this file, the root `README.md`                              |
+| `infra`     | `tools/`, `.github/`, `.agents/`, `.claude/`, `docs/`, `public/`, files at the repo root, `extension/manifest.json`\* | this file, the root `README.md`                              |
 | `all`       | everything (Round 0 only)                                                                     |                                                              |
 
 \* `extension/manifest.json` only for version bumps between rounds. Infra never runs alongside the lane agents.
