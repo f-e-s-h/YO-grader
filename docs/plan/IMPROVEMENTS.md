@@ -517,10 +517,11 @@ Pick from here when you want a feature; none of it fixes anything.
 - **U8 P3 add-on: moving around.** Previous and next task of the same exam on the grade page (also ← and →); the
   Answers filters kept in the URL (`#/answers?subject=physics&q=…`; `parseHash` reads only the path,
   `app/router.ts:12`).
-- **U9 P3 add-on: dark mode in the app.** Follows `prefers-color-scheme`, with a toggle next to FI / EN.
+- **U9 P2 add-on: dark mode in the app.** Follows `prefers-color-scheme`, with a toggle next to FI / EN that is
+  remembered. Wanted by the main user, so it is the first UI item to pick; do it with X6 so the panel matches.
 - **X5 P3 add-on: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
   shows them (`renderResult`, `extension/src/panel.ts:524`; `attemptSummary` and `errorClassLabel` exist).
-- **X6 P3 add-on: the panel on dark pages.** The card's colours are fixed light (`STYLES`,
+- **X6 P2 add-on: the panel on dark pages** (with U9). The card's colours are fixed light (`STYLES`,
   `extension/src/panel.ts:79`).
 - **X7 P3 add-on: grade all open tasks.** With several HVPs open, one button grades them one after another,
   reading the page only.
@@ -536,7 +537,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | T17 P2 | **Regrade from the app.** A grade keeps its text (T1), but regrading needs Valkolakki open. A second opinion from another model needs a second provider (T26) | `RevisionSubmission.mathLevel?` and `language?`; `POST /api/revisions/:id/regrade` → 202 `{ jobId }`, polled like a grade | Rebuild the request from `submission`; refuse when `imageCount > 0`, since images aren't stored | App: "Arvioi uudelleen" on the grade page |
 | T18 P2 | **Redo queue** (needs S9) | none | — | App: a "Kertaus" page (`#/review`) with the tasks due and their Valkolakki links |
 | T19 P2 | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
-| T20 P3 | **Projected exam result** | none | Domain: `projectExam(group, boundaries)` | App: enter an exam's grade boundaries (kept in the browser) and see the projected grade |
+| T20 P3 | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
 | T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
 | T22 P3 | **Tell a regrade from a better answer** | `RevisionAttempt.answerChanged?` | Storage compares the submissions | App: "sama vastaus" on such attempts |
 | T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
