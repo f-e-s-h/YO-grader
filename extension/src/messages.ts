@@ -1,15 +1,19 @@
 /** Messages between the content script / options page and the background worker. */
+import type { MotionLevel } from './landing';
 
 export interface Settings {
   /** Where the YO Grader server runs (`npm run dev`). */
   serverUrl: string;
   /** Language of the grading feedback and the panel. */
   language: 'fi' | 'en';
+  /** How much the panel moves: point blocks landing, the waiting wave (the app has the same setting). */
+  motion: MotionLevel;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   serverUrl: 'http://localhost:3000',
   language: 'fi',
+  motion: 'full',
 };
 
 /**

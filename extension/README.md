@@ -67,6 +67,15 @@ The extension's options (right-click its icon → Options, or the Details page i
 - the server address,
 - the language (suomi / English) of the feedback, the panel and the Options page itself. Saving it switches panels
   that are already open; no page reload is needed. The next grade's feedback comes in the new language.
+- **Liike paneelissa / Motion in the panel**: Kaikki / Hillitty / Pois (all / subtle / off). With all, a new grade's
+  point blocks land one by one, criterion by criterion, and the score pops; a grade shown again fills quickly. The
+  system's Reduce motion setting always turns it off.
+
+The panel looks like the YO Grader app: Finlandica, graphite, the score as a number and point blocks (one square per
+point, grouped by HVP criterion), and burnt orange only on the grade button. While a grade runs, the task's points
+wait as empty blocks breathing in a wave. Finlandica is embedded in the scripts (`src/fontData.ts`, SIL OFL 1.1, see
+`fonts/OFL.txt`) and registered with the FontFace API under its own name, so it needs no web-accessible file and
+never touches Valkolakki's fonts; where that fails the panel uses the system font.
 
 ## How it works
 
@@ -113,10 +122,12 @@ To refresh a fixture:
 | Path                   | What                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `manifest.json`        | Manifest V3. Its `version` is bumped by infra between rounds, not by this lane. `key` pins the extension ID (see above). |
-| `options.html`, `src/options.ts` | Options page: server address and language; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and which providers have a key (`HealthResponse`) |
+| `options.html`, `src/options.ts` | Options page: server address, language and motion; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and which providers have a key (`HealthResponse`) |
 | `src/extract.ts`       | Reads the exam page; every page selector is in `SELECTORS`                                |
 | `src/content.ts`       | Button and panel lifecycle, sending the answer, polling, Cancel, live language switch (`chrome.storage.onChanged`) |
-| `src/panel.ts`         | The result panel with collapsible `<details>` sections, rich text built with DOM APIs from `@domain/richText`'s `parseRichText`, the model footer and the "Open in YO Grader" link (uses `@domain/grades`, `@contract/types`) |
+| `src/panel.ts`         | The result panel with collapsible `<details>` sections, rich text built with DOM APIs from `@domain/richText`'s `parseRichText`, the model footer and the "Open in YO Grader" link (uses `@domain/grades`, `@contract/types`); the score's point blocks (`@domain/pointBlocks`), the waiting wave and the landing |
+| `src/landing.ts`       | Pure: motion levels (`effectiveMotion`, `landingMode`) and the landing's block delays (`landing`, `LANDING_TIMING`), the same timing as the app |
+| `src/font.ts`, `src/fontData.ts`, `fonts/` | Finlandica for the panel and Options: `registerFont` adds it from the embedded bytes; `scripts/embed-font.mjs` regenerates `fontData.ts` from `fonts/` |
 | `src/restore.ts`       | Restoring a grade from the server: the by-task path, the stale check, reading the answer (node tests in `test/restore.test.ts`) |
 | `src/images.ts`        | Loads pasted screenshots and shrinks them (createImageBitmap + OffscreenCanvas)            |
 | `src/imagePlan.ts`     | Pure size and quality decisions for shrinking (node tests in `test/imagePlan.test.ts`)    |
@@ -125,4 +136,4 @@ To refresh a fixture:
 | `src/selfUpdate.ts`    | T11: `decideReload` (pure) and `checkForUpdatedFiles`: reloads the extension when the YO Grader folder has a newer version (node tests in `test/selfUpdate.test.ts`) |
 | `src/messages.ts`      | Message and settings types shared by the scripts                                          |
 | `build.mjs`            | esbuild bundle into `dist/` (`npm run build:extension`), copies the manifest, Options page and icons; resolves the `@domain` / `@contract` aliases from the root `tsconfig.json` |
-| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `restore.test.ts` and `selfUpdate.test.ts` (node) |
+| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `landing.test.ts`, `restore.test.ts` and `selfUpdate.test.ts` (node) |

@@ -1,12 +1,17 @@
 /**
  * The "Arvioi YO Graderilla" button and result card, placed under an open HVP block.
- * Lives in a Shadow DOM so Valkolakki's styles and themes don't leak in or out.
- * Formulas are rendered with KaTeX as MathML, which needs no web fonts.
+ * Lives in a Shadow DOM so Valkolakki's styles and themes don't leak in or out. Looks like the YO Grader app
+ * (Finlandica, graphite, point blocks); formulas are rendered with KaTeX as MathML, which needs no web fonts.
  */
 import katex from 'katex';
 import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
+import { criterionBlocks, gradePointBlocks, POINT_BLOCK_LIMIT, type PointBlock } from '@domain/pointBlocks';
 import type { GraderInfo, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
+import { FONT_STACK, registerFont } from './font';
+import { LANDING_TIMING, effectiveMotion, landing, landingMode, type LandingMode, type MotionLevel } from './landing';
+
+export type { MotionLevel } from './landing';
 
 export type UiLanguage = 'fi' | 'en';
 
@@ -76,56 +81,103 @@ const TEXT = {
   },
 } as const;
 
+const C = {
+  ink: '#26262b',
+  ink2: '#45474d',
+  muted: '#5f626a',
+  faint: '#8b8d94',
+  line: '#e6e6e8',
+  tint: '#f4f4f5',
+  accent: '#b8500f',
+  accentHover: '#9a430c',
+};
+
+/**
+ * The YO Grader app's look: Finlandica, graphite on white, burnt orange only on the grade button. Scores are point
+ * blocks (one square per point) that land when a grade arrives. Motion follows Options and the system's Reduce
+ * motion setting (`data-motion` on the card).
+ */
 const STYLES = `
-:host { all: initial; display: block; margin: 8px 0 16px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2937; }
-.card { border: 1px solid #c7d2fe; border-radius: 8px; background: #f8faff; padding: 10px 12px; font-size: 14px; line-height: 1.5; }
+:host { all: initial; display: block; margin: 12px 0 20px; font-family: ${FONT_STACK}; color: ${C.ink}; }
+.card { border: 1px solid ${C.line}; border-radius: 14px; background: #fff; padding: 16px 18px; font-size: 16px; line-height: 1.5; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.brand { font-size: 12px; color: #6b7280; margin-left: auto; }
-button { font: inherit; font-weight: 600; border-radius: 6px; padding: 6px 12px; cursor: pointer; border: 1px solid #1e40af; background: #1e40af; color: #fff; }
-button.secondary { background: #fff; color: #1e40af; }
+.brand { font-size: 15px; font-weight: 700; color: ${C.ink}; margin-left: auto; letter-spacing: -0.01em; }
+button { font: inherit; font-weight: 600; border-radius: 10px; padding: 8px 16px; cursor: pointer; border: 1px solid ${C.accent}; background: ${C.accent}; color: #fff; }
+button:hover { background: ${C.accentHover}; border-color: ${C.accentHover}; }
+button.secondary { background: #fff; color: ${C.ink}; border-color: ${C.line}; }
+button.secondary:hover { background: ${C.tint}; }
 button:disabled { opacity: .6; cursor: progress; }
-button:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
-.status { margin-top: 8px; font-size: 13px; color: #374151; }
-.status.error { color: #b91c1c; white-space: pre-wrap; }
-.status.note { color: #92400e; white-space: pre-wrap; }
+button:focus-visible, summary:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid ${C.ink}; outline-offset: 2px; }
 button[hidden] { display: none; }
-.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #c7d2fe; border-top-color: #1e40af; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.score { font-size: 20px; font-weight: 700; color: #111827; }
-.score small { font-size: 13px; font-weight: 500; color: #6b7280; margin-left: 6px; }
-.stale { font-size: 12px; color: #92400e; background: #fef3c7; border-radius: 4px; padding: 2px 6px; }
-details { margin-top: 10px; }
-details > .body { margin-top: 4px; }
-summary { cursor: pointer; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #4b5563; border-radius: 4px; padding: 2px 0; list-style-position: inside; }
-summary:hover { color: #1e40af; }
-summary:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+.status { margin-top: 12px; font-size: 15px; color: ${C.ink2}; }
+.status:empty { margin-top: 0; }
+.status.loading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.status.error { color: ${C.ink}; font-weight: 600; white-space: pre-wrap; border: 1.5px solid ${C.ink}; border-radius: 10px; padding: 8px 12px; }
+.status.note { color: ${C.ink2}; white-space: pre-wrap; }
+
+.pb-row { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.pb-group { display: flex; gap: 4px; }
+.pb { display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid ${C.faint}; background: #fff; }
+.pb-row-sm { gap: 8px; }
+.pb-row-sm .pb-group { gap: 3px; }
+.pb-row-sm .pb { width: 11px; height: 11px; border-radius: 3px; }
+.pb-row-wait .pb { width: 14px; height: 14px; border-radius: 4px; }
+.pb.full { background: ${C.ink}; border-color: ${C.ink}; }
+.pb.half { background: linear-gradient(90deg, ${C.ink} 50%, #fff 50%); border-color: ${C.ink}; }
+.pb.land-subtle { animation: pb-in 220ms cubic-bezier(.2,.8,.2,1) backwards; }
+.pb.land-signature { animation: pb-pop 520ms cubic-bezier(.2,.7,.3,1) backwards; }
+.pb.wait { animation: pb-wait 1200ms ease-in-out infinite; }
+.pb-sheen { position: absolute; inset: -4px -8px; pointer-events: none; opacity: 0; background: linear-gradient(100deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .72) 50%, rgb(255 255 255 / 0) 62%) 0 0 / 250% 100% no-repeat; animation: pb-sheen 900ms cubic-bezier(.4,0,.2,1) backwards; }
+.score-pop { animation: score-pop 480ms cubic-bezier(.2,.7,.3,1) backwards; }
+.enter { animation: enter 280ms cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes pb-in { from { opacity: 0; transform: scale(.5); } }
+@keyframes pb-pop { 0% { opacity: 0; transform: translateY(-16px) scale(.5); } 55% { opacity: 1; transform: translateY(0) scale(1.16); } 100% { transform: none; } }
+@keyframes pb-wait { 50% { background: #dcdce0; border-color: #c4c5ca; } }
+@keyframes pb-sheen { from { background-position: 100% 0; opacity: 1; } to { background-position: 0 0; opacity: 1; } }
+@keyframes score-pop { 40% { transform: scale(1.14); } }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+.card[data-motion='off'] *, .card[data-motion='off'] *::before, .card[data-motion='off'] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.hero { margin-top: 14px; background: ${C.tint}; border-radius: 12px; padding: 14px 16px; display: grid; gap: 12px; }
+.hero .row { gap: 12px; }
+.hero .blocks { justify-self: start; }
+.score { display: inline-block; transform-origin: left center; font-size: 30px; line-height: 1.1; font-weight: 700; color: ${C.ink}; }
+.score small { font-size: 15px; font-weight: 400; color: ${C.muted}; margin-left: 10px; }
+.stale { font-size: 14px; color: ${C.ink}; background: #fff; border: 1px solid ${C.line}; border-radius: 6px; padding: 2px 8px; }
+details { margin-top: 12px; border-top: 1px solid ${C.line}; padding-top: 10px; }
+details > .body { margin-top: 6px; }
+summary { cursor: pointer; font-size: 15px; font-weight: 600; color: ${C.ink}; border-radius: 4px; padding: 2px 0; list-style-position: inside; }
+summary::marker { color: ${C.faint}; }
+summary:hover { color: #000; }
 ul.criteria { list-style: none; margin: 0; padding: 0; }
-ul.criteria li { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; padding: 4px 0; border-top: 1px solid #e5e7eb; }
+ul.criteria li { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 8px; padding: 8px 0; border-top: 1px solid ${C.line}; }
 ul.criteria li:first-child { border-top: 0; }
-.mark { font-weight: 700; text-align: center; }
-.mark.passed { color: #15803d; } .mark.partial { color: #b45309; } .mark.missed { color: #b91c1c; }
-.pts { font-variant-numeric: tabular-nums; white-space: nowrap; color: #374151; }
-.feedback { grid-column: 2 / 4; font-size: 13px; color: #4b5563; }
+.mark { font-weight: 700; text-align: center; color: ${C.ink}; }
+.mark.missed { color: ${C.muted}; }
+.pts { display: flex; align-items: center; gap: 10px; white-space: nowrap; color: ${C.ink}; font-weight: 600; }
+.feedback { grid-column: 2 / 4; font-size: 15px; color: ${C.ink2}; }
 .rich p { margin: 0 0 6px; }
 .rich p:last-child, .rich li > p { margin-bottom: 0; }
 .rich ul, .rich ol { margin: 2px 0 6px; padding-left: 22px; }
 .rich ul:last-child, .rich ol:last-child { margin-bottom: 0; }
 .rich li { margin: 2px 0; }
-.footer { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e5e7eb; font-size: 12px; color: #6b7280; }
-.footer .grader { font-variant-numeric: tabular-nums; }
-a.open-app { margin-left: auto; color: #1e40af; font-weight: 600; text-decoration: none; border-radius: 4px; }
-a.open-app:hover { text-decoration: underline; }
-a.open-app:focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
-.report { margin-top: 8px; font-size: 12px; }
+.body.rich { color: ${C.ink2}; }
+.footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid ${C.line}; font-size: 14px; color: ${C.muted}; }
+a.open-app { margin-left: auto; color: ${C.ink}; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 4px; }
+a.open-app:hover { color: #000; }
+.report { margin-top: 10px; font-size: 14px; }
 .report[hidden], .report-box[hidden] { display: none; }
-button.link { background: none; border: 0; padding: 0; color: #92400e; font-weight: 600; font-size: 12px; }
-button.link:hover { text-decoration: underline; }
-.report-box { margin-top: 6px; display: grid; gap: 6px; }
-.report-box label { font-weight: 600; color: #374151; }
-.report-box textarea { font: inherit; font-size: 13px; padding: 6px; border: 1px solid #d1d5db; border-radius: 6px; resize: vertical; min-height: 56px; }
-.report-box .row button { font-size: 12px; padding: 4px 10px; }
-.report-msg { color: #15803d; white-space: pre-wrap; }
-.report-msg.error { color: #b91c1c; }
+button.link { background: none; border: 0; padding: 0; color: ${C.muted}; font-weight: 400; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { color: ${C.ink}; background: none; }
+.report-box { margin-top: 8px; display: grid; gap: 8px; }
+.report-box label { font-weight: 600; color: ${C.ink}; }
+.report-box textarea { font: inherit; font-size: 15px; color: ${C.ink}; padding: 8px 10px; border: 1px solid ${C.line}; border-radius: 10px; resize: vertical; min-height: 64px; }
+.report-box .row button { font-size: 14px; padding: 6px 12px; }
+.report-box button.report-send { background: ${C.ink}; border-color: ${C.ink}; }
+.report-box button.report-send:hover { background: #000; border-color: #000; }
+.report-msg { color: ${C.ink2}; white-space: pre-wrap; }
+.report-msg.error { color: ${C.ink}; font-weight: 600; }
 .math-display { display: block; overflow-x: auto; margin: 4px 0; text-align: center; }
 math { font-size: 1.05em; }
 `;
@@ -173,6 +225,50 @@ function renderBlocks(blocks: RichBlock[], parent: HTMLElement) {
       parent.append(list);
     }
   }
+}
+
+/** A row of point blocks. Hidden from screen readers: the score's text says the same. */
+function blockRow(groups: { block: PointBlock; delay: number }[][], className: string, mode: LandingMode): HTMLElement {
+  const row = document.createElement('div');
+  row.className = `pb-row ${className}`;
+  row.setAttribute('aria-hidden', 'true');
+  for (const group of groups) {
+    const g = document.createElement('span');
+    g.className = 'pb-group';
+    for (const { block, delay } of group) {
+      const b = document.createElement('span');
+      b.className = block === 'empty' ? 'pb' : `pb ${block}`;
+      if (mode !== 'none' && block !== 'empty') {
+        b.classList.add(`land-${mode}`);
+        b.style.animationDelay = `${delay}ms`;
+      }
+      g.append(b);
+    }
+    row.append(g);
+  }
+  return row;
+}
+
+/** While grading: the task's points as empty blocks breathing in a wave (six when the task's points are unknown). */
+function waitRow(maxScore: number | undefined): HTMLElement {
+  const count =
+    typeof maxScore === 'number' && Number.isFinite(maxScore) && maxScore > 0
+      ? Math.min(Math.ceil(maxScore), POINT_BLOCK_LIMIT)
+      : 6;
+  const row = document.createElement('span');
+  row.className = 'pb-row pb-row-wait';
+  row.setAttribute('aria-hidden', 'true');
+  const group = document.createElement('span');
+  group.className = 'pb-group';
+  for (let i = 0; i < count; i++) {
+    const b = document.createElement('span');
+    b.className = 'pb wait';
+    b.style.animationDelay = `${i * LANDING_TIMING.waitStagger}ms`;
+    group.append(b);
+  }
+  row.append(group);
+  row.dataset.count = String(count);
+  return row;
 }
 
 /**
@@ -247,14 +343,23 @@ export interface PanelHandle {
   host: HTMLElement;
   setLanguage(language: UiLanguage): void;
   showIdle(): void;
-  /** Busy state with a spinner; shows a Cancel button when the panel was given onCancel. */
-  showLoading(stage: Localized, elapsedSeconds?: number): void;
+  /**
+   * Busy state: the task's points as empty blocks in a waiting wave (`maxScore`, when known), and the stage. Shows
+   * a Cancel button when the panel was given onCancel.
+   */
+  showLoading(stage: Localized, elapsedSeconds?: number, maxScore?: number): void;
   /** Idle state with a neutral note (e.g. after Cancel). */
   showNote(message: Localized): void;
   showError(message: Localized): void;
-  showResult(result: RevisionGradingResult, options?: { stale?: boolean }): void;
+  /**
+   * A grade. `landing`: how its point blocks arrive: `signature` for a grade that just finished (block by block,
+   * criterion by criterion), `subtle` (the default) for one shown again. Motion settings can tone it down.
+   */
+  showResult(result: RevisionGradingResult, options?: { stale?: boolean; landing?: 'signature' | 'subtle' }): void;
   /** The YO Grader address the "Open in YO Grader" link (T8) points to. */
   setServerUrl(serverUrl: string): void;
+  /** The motion setting from Options (full / subtle / off); the system's Reduce motion turns it off anyway. */
+  setMotion(level: MotionLevel): void;
 }
 
 /** Result sections; criteria are open by default, the rest collapsed (X1). */
@@ -263,7 +368,7 @@ const OPEN_BY_DEFAULT: ReadonlySet<SectionKey> = new Set(['criteria']);
 
 type StatusState =
   | { kind: 'none' }
-  | { kind: 'loading'; stage: Localized; elapsedSeconds?: number }
+  | { kind: 'loading'; stage: Localized; elapsedSeconds?: number; maxScore?: number }
   | { kind: 'note' | 'error'; message: Localized };
 
 export function createPanel(
@@ -271,10 +376,15 @@ export function createPanel(
   initialLanguage: UiLanguage = 'fi',
   onCancel?: () => void,
   initialServerUrl = 'http://localhost:3000',
-  onReport?: ReportHandler
+  onReport?: ReportHandler,
+  initialMotion: MotionLevel = 'full'
 ): PanelHandle {
   let language: UiLanguage = initialLanguage;
   let serverUrl = initialServerUrl;
+  let motionSaved: unknown = initialMotion;
+  registerFont(document);
+  const reduceQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const motion = () => effectiveMotion(motionSaved, reduceQuery?.matches ?? false);
   const host = document.createElement('div');
   host.setAttribute('data-yo-grader', '');
   const shadow = host.attachShadow({ mode: 'open' });
@@ -283,6 +393,9 @@ export function createPanel(
   style.textContent = STYLES;
   const card = document.createElement('div');
   card.className = 'card';
+  const applyMotion = () => (card.dataset.motion = motion());
+  applyMotion();
+  reduceQuery?.addEventListener?.('change', applyMotion);
 
   const row = document.createElement('div');
   row.className = 'row';
@@ -341,7 +454,10 @@ export function createPanel(
   const t = () => TEXT[language];
   let busy = false;
   let statusState: StatusState = { kind: 'none' };
-  let shown: { revision: RevisionGradingResult; stale: boolean } | null = null;
+  // `landing` is used by the first render of a result only; a re-render (language, address) doesn't replay it.
+  let shown: { revision: RevisionGradingResult; stale: boolean; landing: LandingMode } | null = null;
+  // The waiting wave stays the same element while the stage and seconds change, so the wave runs on smoothly.
+  let waiting: { row: HTMLElement; text: HTMLElement } | null = null;
   // Which sections the student opened or closed; kept when the language changes, reset for a new result.
   const openState = new Map<SectionKey, boolean>();
 
@@ -360,19 +476,21 @@ export function createPanel(
 
   const renderStatus = () => {
     const s = statusState;
-    status.replaceChildren();
-    status.className = s.kind === 'none' || s.kind === 'loading' ? 'status' : `status ${s.kind}`;
     if (s.kind === 'loading') {
-      const spinner = document.createElement('span');
-      spinner.className = 'spinner';
       const stage = localize(s.stage, language);
-      status.append(
-        spinner,
-        document.createTextNode(s.elapsedSeconds ? `${stage} (${t().elapsed(s.elapsedSeconds)})` : stage)
-      );
-    } else if (s.kind !== 'none') {
-      status.textContent = localize(s.message, language);
+      const next = waitRow(s.maxScore);
+      if (!waiting || waiting.row.dataset.count !== next.dataset.count) {
+        waiting = { row: next, text: document.createElement('span') };
+        status.className = 'status loading';
+        status.replaceChildren(waiting.row, waiting.text);
+      }
+      waiting.text.textContent = s.elapsedSeconds ? `${stage} (${t().elapsed(s.elapsedSeconds)})` : stage;
+      return;
     }
+    waiting = null;
+    status.replaceChildren();
+    status.className = s.kind === 'none' ? 'status' : `status ${s.kind}`;
+    if (s.kind !== 'none') status.textContent = localize(s.message, language);
   };
 
   const renderResultArea = () => {
@@ -380,7 +498,9 @@ export function createPanel(
     for (const details of result.querySelectorAll<HTMLDetailsElement>('details[data-section]'))
       openState.set(details.dataset.section as SectionKey, details.open);
     if (!shown) return result.replaceChildren();
-    result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState, serverUrl));
+    const mode = landingMode(shown.landing, motion());
+    shown.landing = 'none';
+    result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState, serverUrl, mode));
   };
 
   type ReportState =
@@ -463,8 +583,8 @@ export function createPanel(
     showIdle() {
       setStatus({ kind: 'none' }, false);
     },
-    showLoading(stage, elapsedSeconds) {
-      setStatus({ kind: 'loading', stage, elapsedSeconds }, true);
+    showLoading(stage, elapsedSeconds, maxScore) {
+      setStatus({ kind: 'loading', stage, elapsedSeconds, maxScore }, true);
     },
     showNote(message) {
       setStatus({ kind: 'note', message }, false);
@@ -473,7 +593,7 @@ export function createPanel(
       setStatus({ kind: 'error', message }, false);
     },
     showResult(revision, options = {}) {
-      shown = { revision, stale: options.stale === true };
+      shown = { revision, stale: options.stale === true, landing: options.landing ?? 'subtle' };
       result.replaceChildren();
       openState.clear();
       renderResultArea();
@@ -483,6 +603,10 @@ export function createPanel(
       if (typeof next !== 'string' || next === serverUrl) return;
       serverUrl = next;
       renderResultArea();
+    },
+    setMotion(next) {
+      motionSaved = next;
+      applyMotion();
     },
   };
   handle.showIdle();
@@ -513,7 +637,11 @@ function renderCriteria(items: RevisionCriterionItem[], t: (typeof TEXT)[UiLangu
     mark.setAttribute('aria-label', t.marks[status] ?? status);
     const pts = document.createElement('span');
     pts.className = 'pts';
-    pts.textContent = `${formatPoints(Number(item.pointsEarned) || 0)} / ${formatPoints(Number(item.pointsAllocated) || 0)} ${t.points}`;
+    const blocks = criterionBlocks(item);
+    if (blocks) pts.append(blockRow([blocks.map((block) => ({ block, delay: 0 }))], 'pb-row-sm', 'none'));
+    pts.append(
+      `${formatPoints(Number(item.pointsEarned) || 0)} / ${formatPoints(Number(item.pointsAllocated) || 0)} ${t.points}`
+    );
     li.append(mark, richText(item.criterion, 'criterion'), pts);
     if (item.feedback) li.append(richText(item.feedback, 'feedback'));
     list.append(li);
@@ -526,14 +654,18 @@ function renderResult(
   t: (typeof TEXT)[UiLanguage],
   stale: boolean,
   openState: Map<SectionKey, boolean>,
-  serverUrl: string
+  serverUrl: string,
+  mode: LandingMode
 ): HTMLElement {
   const wrap = document.createElement('div');
+  if (mode !== 'none') wrap.className = 'enter';
   const task = revision.tasks[0];
 
+  // The score (its text first, so it reads the same without the blocks) and the points as blocks under it.
+  const hero = document.createElement('div');
+  hero.className = 'hero';
   const header = document.createElement('div');
   header.className = 'row';
-  header.style.marginTop = '10px';
   const score = document.createElement('span');
   score.className = 'score';
   score.textContent = `${formatPoints(revision.totalScore)} / ${formatPoints(revision.maxScore)} ${t.points}`;
@@ -547,7 +679,26 @@ function renderResult(
     badge.textContent = t.stale;
     header.append(badge);
   }
-  wrap.append(header);
+  hero.append(header);
+
+  const layout = gradePointBlocks(revision);
+  if (layout) {
+    const plan = landing(layout, mode);
+    const row = blockRow(plan.groups, 'blocks', mode);
+    if (plan.end > 0) {
+      // The score pops as the last block settles; a signature landing also sends a sheen across the blocks.
+      score.classList.add('score-pop');
+      score.style.animationDelay = `${plan.popAt}ms`;
+      if (mode === 'signature') {
+        const sheen = document.createElement('span');
+        sheen.className = 'pb-sheen';
+        sheen.style.animationDelay = `${plan.popAt}ms`;
+        row.append(sheen);
+      }
+    }
+    hero.append(row);
+  }
+  wrap.append(hero);
 
   if (task) renderSections(wrap, task, revision, t, openState);
 
