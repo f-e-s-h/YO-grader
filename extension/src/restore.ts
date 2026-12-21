@@ -17,17 +17,39 @@ export interface CurrentAnswer {
   hvpVersion?: string;
 }
 
+/** How many screenshots the answer had when it was graded: extract.ts puts "[kuva 1]", "[kuva 2]"… where they were. */
+function markedImages(answerText: string): number {
+  let count = 0;
+  while (answerText.includes(`[kuva ${count + 1}]`)) count++;
+  return count;
+}
+
+/**
+ * E4: how many of the answer's screenshots a saved grade was made without (see `loadImages`). The server saves only
+ * the number that arrived, so this compares it with the "[kuva N]" marks in the graded answer. 0 for a grade without
+ * a `submission`.
+ */
+export function skippedImages(revision: RevisionGradingResult): number {
+  const submission = revision.submission;
+  if (!submission) return 0;
+  return Math.max(0, markedImages(submission.answerText ?? '') - (submission.imageCount ?? 0));
+}
+
 /**
  * True when a saved grade may not be for the answer on the page now: the answer text (compared trimmed, as the
  * server stores it) or the number of pasted images differs, or the HVP version changed. A grade saved before
  * contract 0.2.0 has no `submission`, so there is nothing to compare with: it counts as stale. The server counts
- * the images it received, and at most `MAX_IMAGES` are ever sent, so the page's count is capped at that.
+ * the images it received, and at most `MAX_IMAGES` are ever sent, so the page's count is capped at that. E4: a
+ * screenshot that was left out when the answer was sent isn't a change either.
  */
 export function isStale(revision: RevisionGradingResult, current: CurrentAnswer): boolean {
   const submission = revision.submission;
   if (!submission) return true;
   if ((submission.answerText ?? '').trim() !== current.answerText.trim()) return true;
-  if ((submission.imageCount ?? 0) !== Math.min(current.imageCount, MAX_IMAGES)) return true;
+  const sent = submission.imageCount ?? 0;
+  const sameImages =
+    sent === Math.min(current.imageCount, MAX_IMAGES) || sent + skippedImages(revision) === current.imageCount;
+  if (!sameImages) return true;
   if (submission.hvpVersion && current.hvpVersion && submission.hvpVersion !== current.hvpVersion) return true;
   return false;
 }

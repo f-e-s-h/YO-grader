@@ -2,7 +2,7 @@
 import type { MotionLevel } from './landing';
 
 export interface Settings {
-  /** Where the YO Grader server runs (`npm run dev`). */
+  /** Where the YO Grader server runs (`Start YO Grader.bat` or `npm run dev`). */
   serverUrl: string;
   /** Language of the grading feedback and the panel. */
   language: 'fi' | 'en';

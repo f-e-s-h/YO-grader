@@ -9,7 +9,8 @@
 import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
 import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
-import { byTaskPath, isStale, revisionFromByTask } from './restore';
+import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
+import { lastInstallKind, startCommand } from './startHint';
 import type { BugReportRequest, RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
@@ -27,8 +28,8 @@ const MESSAGES = {
     cancelled: 'Arviointi peruttu.',
     cancelledAfterSend:
       'Arviointi peruttu. Palvelin voi silti saada arvion valmiiksi ja tallentaa sen YO Graderiin (Vastaukset-sivulle).',
-    serverDown: (url: string) =>
-      `YO Grader -palvelin ei vastaa osoitteessa ${url}.\nKäynnistä se YO Grader -kansiossa komennolla: npm run dev\n(Osoitteen voi vaihtaa laajennuksen asetuksista.)`,
+    serverDown: (url: string, start: string) =>
+      `YO Grader -palvelin ei vastaa osoitteessa ${url}.\nKäynnistä se YO Grader -kansiosta: ${start}\n(Osoitteen voi vaihtaa laajennuksen asetuksista.)`,
     unreadableEquations: (n: number) =>
       `Vastauksen kaavoja ei voitu lukea (lukematta: ${n}). Valkolakin sivu on ehkä muuttunut, joten vastausta ei lähetetty arvioitavaksi. Ilmoita ongelmasta alta.`,
     reloaded: 'YO Grader päivittyi. Lataa tämä sivu uudelleen (F5), niin voit arvioida taas.',
@@ -42,8 +43,8 @@ const MESSAGES = {
     cancelled: 'Grading cancelled.',
     cancelledAfterSend:
       'Grading cancelled. The server may still finish this grade and save it in YO Grader (on the Answers page).',
-    serverDown: (url: string) =>
-      `The YO Grader server is not responding at ${url}.\nStart it in the YO Grader folder with: npm run dev\n(The address can be changed in the extension options.)`,
+    serverDown: (url: string, start: string) =>
+      `The YO Grader server is not responding at ${url}.\nStart it from the YO Grader folder: ${start}\n(The address can be changed in the extension options.)`,
     unreadableEquations: (n: number) =>
       `Some equations in the answer couldn't be read (${n} unread). Valkolakki's page may have changed, so the answer wasn't sent for grading. Use Report a problem below.`,
     reloaded: 'YO Grader was updated. Reload this page (F5) to grade again.',
@@ -54,7 +55,14 @@ type MessageKey = Exclude<keyof (typeof MESSAGES)['fi'], 'serverDown' | 'unreada
 
 /** A message in both languages, so an open panel can switch language while it shows it. */
 const msg = (key: MessageKey): Localized => ({ fi: MESSAGES.fi[key], en: MESSAGES.en[key] });
-const serverDown = (url: string): Localized => ({ fi: MESSAGES.fi.serverDown(url), en: MESSAGES.en.serverDown(url) });
+/** X4: with the start step for this install (or both, when the server hasn't told which it is). */
+const serverDown = async (url: string): Promise<Localized> => {
+  const kind = await lastInstallKind();
+  return {
+    fi: MESSAGES.fi.serverDown(url, startCommand(kind, 'fi')),
+    en: MESSAGES.en.serverDown(url, startCommand(kind, 'en')),
+  };
+};
 const unreadableEquations = (n: number): Localized => ({
   fi: MESSAGES.fi.unreadableEquations(n),
   en: MESSAGES.en.unreadableEquations(n),
@@ -130,7 +138,7 @@ const sendReport: ReportHandler = async ({ note, revisionId, error }) => {
   };
   const res = await api({ method: 'POST', path: '/api/bug-report', body });
   if (res.extensionReloaded) return { ok: false, error: msg('reloaded') };
-  if (res.networkError) return { ok: false, error: serverDown(res.serverUrl) };
+  if (res.networkError) return { ok: false, error: await serverDown(res.serverUrl) };
   if (!res.ok || !res.json?.success) return { ok: false, error: res.json?.error || `HTTP ${res.status}` };
   return { ok: true, reportText: String(res.json.reportText), file: String(res.json.file || 'data/bug-reports.txt') };
 };
@@ -145,8 +153,13 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   if (task.unreadableEquations > 0) return panel.showError(unreadableEquations(task.unreadableEquations));
   if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
 
+  const showServerDown = async (url: string) => {
+    const message = await serverDown(url);
+    if (!signal.aborted) panel.showError(message);
+  };
+
   panel.showLoading(msg('collecting'), undefined, task.maxScore);
-  const answerImages = await loadImages(task.imageSrcs, signal);
+  const { images: answerImages, skipped } = await loadImages(task.imageSrcs, signal);
   if (signal.aborted) return;
 
   onSent();
@@ -172,7 +185,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   });
   if (signal.aborted) return;
   if (start.extensionReloaded) return panel.showError(msg('reloaded'));
-  if (start.networkError) return panel.showError(serverDown(start.serverUrl));
+  if (start.networkError) return showServerDown(start.serverUrl);
   if (!start.ok || !start.json?.jobId) return panel.showError(start.json?.error || `HTTP ${start.status}`);
 
   const startedAt = Date.now();
@@ -185,7 +198,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
     });
     if (signal.aborted) return;
     if (status.extensionReloaded) return panel.showError(msg('reloaded'));
-    if (status.networkError) return panel.showError(serverDown(status.serverUrl));
+    if (status.networkError) return showServerDown(status.serverUrl);
     const job = status.json || {};
     if (job.status === 'completed' && job.revision) {
       const revision = job.revision as RevisionGradingResult;
@@ -193,7 +206,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
       await send({ type: 'cache-set', key: keys.exact, value: revision });
       await send({ type: 'cache-set', key: keys.latest, value: revision });
       if (signal.aborted) return;
-      return panel.showResult(revision, { landing: 'signature' });
+      return panel.showResult(revision, { landing: 'signature', skippedImages: skipped });
     }
     if (job.status === 'failed' || !status.ok) return panel.showError(job.error || `HTTP ${status.status}`);
     panel.showLoading(msg('grading'), job.elapsedSeconds, task.maxScore);
@@ -212,9 +225,10 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   const keys = cacheKeys(exam, task);
   const exact = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.exact });
   // A grade started meanwhile wins over the cached one.
-  if (exact) return running.has(panel) || panel.showResult(exact);
+  if (exact) return running.has(panel) || panel.showResult(exact, { skippedImages: skippedImages(exact) });
   const latest = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.latest });
-  if (latest) return running.has(panel) || panel.showResult(latest, { stale: true });
+  if (latest)
+    return running.has(panel) || panel.showResult(latest, { stale: true, skippedImages: skippedImages(latest) });
 
   if (!exam.examKey || !task.questionId) return;
   const response = await api({ method: 'GET', path: byTaskPath(exam.examKey, task.questionId) });
@@ -228,7 +242,7 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   });
   await send({ type: 'cache-set', key: keys.latest, value: revision });
   if (!stale) await send({ type: 'cache-set', key: keys.exact, value: revision });
-  if (!running.has(panel)) panel.showResult(revision, { stale });
+  if (!running.has(panel)) panel.showResult(revision, { stale, skippedImages: skippedImages(revision) });
 }
 
 function attach(gradingInstruction: Element) {

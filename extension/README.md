@@ -19,7 +19,7 @@ Each grade is also saved to YO Grader, where it shows up on the Answers page (gr
 
 ## Set up (once)
 
-1. In the YO Grader folder, put your DeepSeek or Gemini key in `.env` (`DEEPSEEK_API_KEY=...` or `GEMINI_API_KEY=...`).
+1. In the YO Grader folder, put your DeepSeek key in `.env` (`DEEPSEEK_API_KEY=...`).
 2. Also put the extension's ID in `.env`, so the server accepts requests only from this extension and not from
    other extensions you have installed:
 
@@ -31,7 +31,7 @@ Each grade is also saved to YO Grader, where it shows up on the Answers page (gr
 4. In Chrome (or Edge), go to `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick
    the `extension/dist` folder. The card shows the ID `oogelnpgkehpmjjmddlbbibeknfimnoh`.
 5. Open the extension's options and click **Testaa yhteys / Test connection**. It shows the YO Grader version and
-   which API keys (DeepSeek, Gemini) are set. It never shows the keys themselves.
+   whether the DeepSeek key is set (and Gemini, only when a Gemini key is set). It never shows the keys themselves.
 
 ### The extension ID
 
@@ -53,12 +53,16 @@ If the server's `.env` has no `EXTENSION_ID`, the server accepts any `chrome-ext
 
 ## Use
 
-1. Start YO Grader: `npm run dev` (serves `http://localhost:3000`).
+1. Start YO Grader: `Start YO Grader.bat` in the Windows package, `npm run dev` in a git checkout (serves
+   `http://localhost:3000`). If the server doesn't answer, the panel and the options show the step for your install, or
+   both until the extension has reached the server once.
 2. Open an exam on valkolakki.com, write your answer, and open the task's *Hyvän vastauksen piirteet*.
 3. Click **Arvioi YO Graderilla**. Grading takes roughly 10–60 s.
    - **Peruuta / Cancel** stops waiting. If the answer was already sent, the server may still finish the grade and
      save it in YO Grader (it then shows up on the Answers page).
    - Pasted screenshots are shrunk before sending (at most 1600 px on the long side, WebP, under about 1.5 MB each).
+   - At most 8 screenshots are sent. If some couldn't be loaded or were over the limit, the grade says so: **1 kuva jäi
+     pois arvioinnista / 1 image was left out of this grade**. Grade again to retry one that didn't load.
 
 4. Something wrong with a grade? **Ilmoita ongelmasta / Report a problem** under the result (or under an error)
    saves your note with the grade's debug info to `data/bug-reports.txt` on the server and copies it.
@@ -92,7 +96,10 @@ never touches Valkolakki's fonts; where that fails the panel uses the system fon
   marked "Vastausta on muutettu tämän arvion jälkeen" if your answer on the page differs from the one that was
   graded (or if the grade is older than YO Grader 0.2 and has no saved answer to compare with).
 - `src/images.ts`: shrinks pasted screenshots before sending, with the size and quality decisions in
-  `src/imagePlan.ts`.
+  `src/imagePlan.ts`. It also counts the ones left out. After a restart the count comes from the saved grade: the
+  `[kuva N]` marks in its answer minus its `imageCount` (`skippedImages` in `src/restore.ts`).
+- `src/startHint.ts`: remembers `installKind` from the last `/api/health` in `chrome.storage.local` and gives the
+  matching start step.
 - `src/background.ts`: forwards requests to the YO Grader server (`POST /api/grade-answer`, then polls
   `/api/grade-answer/status/:jobId`; `/api/revisions/by-task?examKey=…&questionId=…` to restore a grade;
   `/api/health`; `POST /api/bug-report` for Report a problem). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
@@ -122,7 +129,7 @@ To refresh a fixture:
 | Path                   | What                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `manifest.json`        | Manifest V3. Its `version` is bumped by infra between rounds, not by this lane. `key` pins the extension ID (see above). |
-| `options.html`, `src/options.ts` | Options page: server address, language and motion; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and which providers have a key (`HealthResponse`) |
+| `options.html`, `src/options.ts` | Options page: server address, language and motion; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and whether the DeepSeek key is set, plus Gemini only while its key is (`HealthResponse`) |
 | `src/extract.ts`       | Reads the exam page; every page selector is in `SELECTORS`                                |
 | `src/content.ts`       | Button and panel lifecycle, sending the answer, polling, Cancel, live language switch (`chrome.storage.onChanged`) |
 | `src/panel.ts`         | The result panel with collapsible `<details>` sections, rich text built with DOM APIs from `@domain/richText`'s `parseRichText`, the model footer and the "Open in YO Grader" link (uses `@domain/grades`, `@contract/types`); the score's point blocks (`@domain/pointBlocks`), the waiting wave and the landing |
@@ -134,6 +141,7 @@ To refresh a fixture:
 | `icons/`               | `icon.svg` and the 16/32/48/128 px PNGs; re-render the PNGs with `node extension/scripts/render-icons.mjs` |
 | `src/background.ts`    | Service worker: forwards API calls to the server (only paths matching `ALLOWED_API_PATH`) and runs the self-update check |
 | `src/selfUpdate.ts`    | T11: `decideReload` (pure) and `checkForUpdatedFiles`: reloads the extension when the YO Grader folder has a newer version (node tests in `test/selfUpdate.test.ts`) |
+| `src/startHint.ts`     | X4: the start step for this install, from the `installKind` remembered in `chrome.storage.local` (node tests in `test/startHint.test.ts`) |
 | `src/messages.ts`      | Message and settings types shared by the scripts                                          |
 | `build.mjs`            | esbuild bundle into `dist/` (`npm run build:extension`), copies the manifest, Options page and icons; resolves the `@domain` / `@contract` aliases from the root `tsconfig.json` |
-| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `landing.test.ts`, `restore.test.ts` and `selfUpdate.test.ts` (node) |
+| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `landing.test.ts`, `restore.test.ts`, `selfUpdate.test.ts` and `startHint.test.ts` (node) |

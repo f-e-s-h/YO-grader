@@ -117,7 +117,10 @@
     <label for="serverUrl" data-i18n="serverLabel">YO Grader -palvelimen osoite</label>
     <input id="serverUrl" type="url" placeholder="http://localhost:3000" />
     <p class="hint">
-      <span data-i18n="serverHint">Käynnistä palvelin YO Grader -kansiossa:</span> <code>npm run dev</code>
+      <!-- options.ts hides the step that isn't for this install, once the server has told which it is (X4). -->
+      <span data-i18n="serverHint">Käynnistä palvelin YO Grader -kansiosta:</span>
+      <code data-install="portable">Start YO Grader.bat</code> <span data-install="both" data-i18n="or">tai</span>
+      <code data-install="source">npm run dev</code>
     </p>
 
     <label for="language" data-i18n="languageLabel">Kieli (palaute ja paneeli)</label>

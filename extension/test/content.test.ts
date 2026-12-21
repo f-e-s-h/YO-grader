@@ -3,7 +3,8 @@
  * with a fake `chrome` object standing in for the extension APIs and the YO Grader server.
  * Covers E1 (live language switch), E2 (Cancel), E3 (screenshot shrinking), X1 (collapsible sections),
  * the Options page labels (X3) and health check (T10), restoring a grade from the server (T5), rich text (T6),
- * the "Open in YO Grader" link (T8) and the model footer (T3).
+ * the "Open in YO Grader" link (T8), the model footer (T3), skipped screenshots (E4), the start hint (X4) and the
+ * DeepSeek-only Options page (T25).
  *
  * Needs Playwright's Chromium, like extract.test.ts.
  */
@@ -14,6 +15,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { SELECTORS } from '../src/extract';
 import { ALLOWED_API_PATH } from '../src/messages';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +31,11 @@ let imagesBundle = '';
 let extractBundle = '';
 /** A noisy 2400 × 1800 PNG, several MB: has to be both downscaled and recompressed. */
 let bigPng: Buffer;
+/** A 1 × 1 PNG: sent as it is, so a test with many screenshots stays quick. */
+const smallPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
 
 /**
  * A new page. tsx compiles this file with esbuild's keepNames, which wraps named functions inside
@@ -109,12 +116,15 @@ function fakeChrome({
   byTask,
   allowed,
   manifestVersion = '0.4.0',
+  local = {},
   ...initial
 }: {
   language: 'fi' | 'en';
   byTask?: unknown;
   allowed?: string;
   manifestVersion?: string;
+  /** What chrome.storage.local holds, e.g. `installKind` (X4). */
+  local?: Record<string, unknown>;
 }) {
   const w = window as any;
   const store: Record<string, unknown> = { serverUrl: 'http://localhost:3000', ...initial };
@@ -128,6 +138,8 @@ function fakeChrome({
     byTaskPaths: [] as string[],
     reports: [] as any[],
     session,
+    local,
+    down: false, // true: the YO Grader server isn't running
   };
   w.chrome = {
     storage: {
@@ -145,6 +157,14 @@ function fakeChrome({
         },
       },
       session: { async get() {}, async set() {} },
+      local: {
+        async get(key: string) {
+          return key in local ? { [key]: local[key] } : {};
+        },
+        async set(items: Record<string, unknown>) {
+          Object.assign(local, items);
+        },
+      },
       onChanged: {
         addListener: (l: any) => listeners.push(l),
         removeListener: () => {},
@@ -158,6 +178,8 @@ function fakeChrome({
         if (message.type === 'cache-get') return session[message.key] ?? null;
         if (message.type === 'cache-set') return ((session[message.key] = message.value), true);
         const { method, path, body } = message.request;
+        if (w.__yo.down)
+          return { ok: false, status: 0, json: {}, networkError: true, serverUrl: 'http://localhost:3000' };
         if (allowedPath && !allowedPath.test(path)) return { ok: false, status: 400, json: {}, serverUrl: '' };
         if (method === 'GET' && path.startsWith('/api/revisions/by-task?')) {
           w.__yo.byTaskPaths.push(path);
@@ -234,6 +256,9 @@ async function openChemistry(
   const page = await newPage({ viewport: { width: 900, height: 900 } });
   await page.route('https://valkolakki.com/**', (route: any) => {
     const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/ktp/authorized/screenshot/missing')) return route.fulfill({ status: 404, body: '' });
+    if (url.pathname.startsWith('/ktp/authorized/screenshot/small'))
+      return route.fulfill({ contentType: 'image/png', body: smallPng });
     if (url.pathname.startsWith('/ktp/authorized/screenshot/'))
       return route.fulfill({ contentType: 'image/png', body: bigPng });
     if (url.pathname.startsWith('/math.svg')) return route.fulfill({ contentType: 'image/svg+xml', body: '<svg/>' });
@@ -663,10 +688,110 @@ test('T3: a grade without grader info has no model line', async () => {
   await page.close();
 });
 
+/** Replaces the chemistry fixture's one pasted screenshot with the ones named (`small…` loads, `missing…` is a 404). */
+const withScreenshots = (names: string[]) => (html: string) => {
+  const screenshot = '<img src="/ktp/authorized/screenshot/1796470691_9ded7d7fdcbb4d938a6044c89abfe986">';
+  assert.ok(html.includes(screenshot), 'the chemistry fixture has this screenshot');
+  return html.replace(screenshot, names.map((name) => `<img src="/ktp/authorized/screenshot/${name}">`).join(''));
+};
+
+test('E4: the panel says how many screenshots were left out, also when the grade is shown again', async () => {
+  const { page, panel } = await openChemistry('fi', undefined, withScreenshots(['small1', 'missing2', 'small3']));
+  await panel.locator('button.grade').click();
+  await page.waitForFunction(() => (window as any).__yo.posts.length === 1, null, { timeout: 15000 });
+  const body = await page.evaluate(() => (window as any).__yo.posts[0]);
+  assert.equal(body.answerImages.length, 2);
+  assert.match(body.answerText, /\[kuva 3\]/);
+
+  // What the server saves: the answer text and the number of images that arrived.
+  const revision = {
+    ...REVISION,
+    submission: { answerText: body.answerText.trim(), questionText: 'q', hvpText: 'h', imageCount: 2 },
+  };
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), revision);
+  const badge = panel.locator('.skipped-images');
+  await badge.waitFor({ timeout: 15000 });
+  assert.equal(await badge.textContent(), '1 kuva jäi pois arvioinnista.');
+  assert.equal(await panel.locator('.stale').count(), 0);
+  if (SCREENSHOT_DIR) await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-skipped.png') });
+  await setLanguage(page, 'en');
+  assert.equal(await badge.textContent(), '1 image was left out of this grade.');
+
+  // Close and reopen the HVP: the grade from the session cache still says so.
+  const toggleHvp = (open: boolean) =>
+    page.evaluate(
+      ({ block, openClass, open }: { block: string; openClass: string; open: boolean }) => {
+        const w = window as any;
+        w.__hvp ??= document.querySelector(`${block}.${openClass}`);
+        w.__hvp.classList.toggle(openClass, open);
+      },
+      { block: SELECTORS.gradingInstruction, openClass: SELECTORS.gradingInstructionOpen, open }
+    );
+  await toggleHvp(false);
+  await panel.waitFor({ state: 'detached' });
+  await toggleHvp(true);
+  await badge.waitFor({ timeout: 5000 });
+  assert.equal(await badge.textContent(), '1 image was left out of this grade.');
+  await page.close();
+});
+
+test('E4: screenshots after the eighth are counted as left out', async () => {
+  const names = Array.from({ length: 10 }, (_, i) => `small${i + 1}`);
+  const { page, panel } = await openChemistry('fi', undefined, withScreenshots(names));
+  await page.evaluate((revision: unknown) => ((window as any).__yo.job = { status: 'completed', revision }), REVISION);
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await page.evaluate(() => (window as any).__yo.posts[0].answerImages.length), 8);
+  assert.equal(await panel.locator('.skipped-images').textContent(), '2 kuvaa jäi pois arvioinnista.');
+  await page.close();
+});
+
+test('E4: a grade restored from the server says what was left out and is not marked as changed', async () => {
+  const saved = (skipped: number) => (task: PageTask) => ({
+    ...REVISION,
+    submission: { ...submissionOf(task), imageCount: task.imageSrcs.length - skipped },
+  });
+  const [partial, complete] = await Promise.all([
+    openChemistry('fi', saved(1), withScreenshots(['small1', 'missing2'])),
+    openChemistry('fi', saved(0), withScreenshots(['small1', 'small2'])),
+  ]);
+  await partial.panel.locator('.score').waitFor({ timeout: 5000 });
+  assert.equal(await partial.panel.locator('.skipped-images').textContent(), '1 kuva jäi pois arvioinnista.');
+  assert.equal(await partial.panel.locator('.stale').count(), 0);
+  await complete.panel.locator('.score').waitFor({ timeout: 5000 });
+  assert.equal(await complete.panel.locator('.skipped-images').count(), 0);
+  assert.equal(await complete.panel.locator('.stale').count(), 0);
+  await Promise.all([partial.page.close(), complete.page.close()]);
+});
+
+test('X4: when the server is down, the panel shows how to start this install, or both ways when unknown', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const error = panel.locator('.status.error');
+  const gradeWith = async (installKind: string | null) => {
+    await page.evaluate((installKind: string | null) => {
+      const yo = (window as any).__yo;
+      yo.down = true;
+      yo.local.installKind = installKind;
+    }, installKind);
+    await panel.locator('button.grade').click();
+    await panel.locator('button.grade:enabled').waitFor({ timeout: 15000 });
+    return error.textContent();
+  };
+  const unknown = await gradeWith(null);
+  assert.match(unknown, /ei vastaa osoitteessa http:\/\/localhost:3000/);
+  assert.match(unknown, /YO Grader -kansiosta: Start YO Grader\.bat tai npm run dev\n/);
+  assert.match(await gradeWith('portable'), /YO Grader -kansiosta: Start YO Grader\.bat\n/);
+  assert.match(await gradeWith('source'), /YO Grader -kansiosta: npm run dev\n/);
+  await setLanguage(page, 'en');
+  assert.match(await error.textContent(), /Start it from the YO Grader folder: npm run dev\n/);
+  await page.close();
+});
+
 async function testConnection(
   language: 'fi' | 'en',
   health: { status: number; json: unknown } | 'down',
-  manifestVersion?: string
+  manifestVersion?: string,
+  local: Record<string, unknown> = {}
 ) {
   const html = readFileSync(path.join(here, '../options.html'), 'utf8').replace(
     '<script src="options.js"></script>',
@@ -684,7 +809,7 @@ async function testConnection(
         })
   );
   await page.setContent(html);
-  await page.evaluate(fakeChrome, { language, manifestVersion });
+  await page.evaluate(fakeChrome, { language, manifestVersion, local });
   await page.addScriptTag({ content: optionsBundle });
   await page.waitForFunction((lang: string) => document.documentElement.lang === lang, language);
   await page.click('#test');
@@ -693,39 +818,72 @@ async function testConnection(
     text: document.getElementById('status')!.textContent,
     kind: document.getElementById('status')!.className,
   }));
+  // X4: the start step(s) shown under the server address, and what was remembered.
+  const hint = (await page.locator('p.hint:has([data-install])').innerText()).replace(/\s+/g, ' ').trim();
+  const installKind = await page.evaluate(() => (window as any).__yo.local.installKind);
   await page.close();
-  return status;
+  return { status, hint, installKind };
 }
 
-test('T10: "Test connection" shows the server version and which providers have a key', async () => {
-  const both = await testConnection('fi', {
+test('T10 + T25: "Test connection" shows the server version and the DeepSeek key, and Gemini only when its key is set', async () => {
+  const { status: deepseek } = await testConnection('fi', {
     status: 200,
     json: { status: 'ok', version: '0.2.0', providers: { deepseek: true, gemini: false } },
   });
-  assert.deepEqual(both, {
+  assert.deepEqual(deepseek, {
     kind: 'ok',
     text: [
       'Yhteys toimii: http://localhost:3000',
       'YO Grader -versio: 0.2.0',
       'API-avaimet (.env):',
       '  DeepSeek: ✔ avain asetettu',
-      '  Gemini: ✘ ei avainta',
     ].join('\n'),
   });
 
-  const noKeys = await testConnection('en', {
+  // Gemini is benched but still grades for someone who has only its key.
+  const { status: gemini } = await testConnection('en', {
+    status: 200,
+    json: { status: 'ok', version: '0.2.0', providers: { deepseek: false, gemini: true } },
+  });
+  assert.equal(gemini.kind, 'ok');
+  assert.match(gemini.text, /DeepSeek: ✘ no key\n  Gemini: ✔ key set$/);
+
+  const { status: noKeys } = await testConnection('en', {
     status: 200,
     json: { status: 'ok', version: '0.2.0', providers: { deepseek: false, gemini: false } },
   });
   assert.equal(noKeys.kind, 'warn');
   assert.match(noKeys.text, /YO Grader version: 0\.2\.0/);
-  assert.match(noKeys.text, /No API key is set: add DEEPSEEK_API_KEY or GEMINI_API_KEY/);
+  assert.match(noKeys.text, /No API key is set: add DEEPSEEK_API_KEY to \.env/);
+  assert.doesNotMatch(noKeys.text, /gemini/i);
 
-  const old = await testConnection('en', { status: 200, json: { status: 'ok', timestamp: 'now' } });
+  const { status: old } = await testConnection('en', { status: 200, json: { status: 'ok', timestamp: 'now' } });
   assert.equal(old.kind, 'ok');
   assert.match(old.text, /Connection works: .*\n.*older YO Grader/);
 
-  assert.equal((await testConnection('en', 'down')).kind, 'error');
+  assert.equal((await testConnection('en', 'down')).status.kind, 'error');
+});
+
+test('X4: Options remembers the install and shows its start step, or both while it is unknown', async () => {
+  const health = (installKind?: string) => ({
+    status: 200,
+    json: { status: 'ok', version: '0.4.0', providers: { deepseek: true, gemini: false }, installKind },
+  });
+  const [portable, source, unknownDown, portableDown] = await Promise.all([
+    testConnection('fi', health('portable')),
+    testConnection('en', health('source'), undefined, { installKind: 'portable' }),
+    testConnection('en', 'down'),
+    testConnection('fi', 'down', undefined, { installKind: 'portable' }),
+  ]);
+  assert.equal(portable.installKind, 'portable');
+  assert.equal(portable.hint, 'Käynnistä palvelin YO Grader -kansiosta: Start YO Grader.bat');
+  assert.equal(source.installKind, 'source');
+  assert.equal(source.hint, 'Start the server from the YO Grader folder: npm run dev');
+
+  assert.match(unknownDown.status.text, /Start it from the YO Grader folder: Start YO Grader\.bat or npm run dev$/);
+  assert.equal(unknownDown.hint, 'Start the server from the YO Grader folder: Start YO Grader.bat or npm run dev');
+  assert.match(portableDown.status.text, /YO Grader -kansiosta: Start YO Grader\.bat$/);
+  assert.equal(portableDown.installKind, 'portable', 'a server that is down changes nothing');
 });
 
 test('T11: "Test connection" says when the YO Grader folder has a newer extension than the one Chrome runs', async () => {
@@ -733,10 +891,10 @@ test('T11: "Test connection" says when the YO Grader folder has a newer extensio
     status: 200,
     json: { status: 'ok', version: '0.4.2', providers: { deepseek: true, gemini: false }, extensionVersion: '0.4.2' },
   };
-  const stale = await testConnection('en', health, '0.4.1');
+  const { status: stale } = await testConnection('en', health, '0.4.1');
   assert.equal(stale.kind, 'warn');
   assert.match(stale.text, /This extension is version 0\.4\.1, but your YO Grader folder has 0\.4\.2/);
-  const fresh = await testConnection('fi', health, '0.4.2');
+  const { status: fresh } = await testConnection('fi', health, '0.4.2');
   assert.equal(fresh.kind, 'ok');
   assert.doesNotMatch(fresh.text, /0\.4\.1/);
 });
