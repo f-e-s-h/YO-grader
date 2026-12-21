@@ -7,9 +7,9 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 
 | Module             | Exports                                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `SKILL_LABELS`, `normalizeSkillKey`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
+| `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `skillLabel(key, 'fi' \| 'en')` (S10), `SKILL_LABELS` ("English (Finnish)", for older callers), `normalizeSkillKey`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
 | `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, `skillScoreForTask`, `recencyWeight`, `SKILL_RECENCY_HALF_LIFE_DAYS` |
-| `grades.ts`        | `groupByExam`, `formatPoints`, `gradeTitle`, `subjectLabel`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
+| `grades.ts`        | `groupByExam`, `formatPoints`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
 | `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
 | `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |
 | `errorClasses.ts`  | `errorClassLabel(code, 'fi' \| 'en')`, `toErrorClass(code)`, `ERROR_CLASS_LABELS`, type `LabelLanguage` (T4) |
@@ -21,15 +21,16 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 
 ### Skills
 
-Each subject has its own file in `skills/`: its keys, labels, synonym table and matching patterns. `skills/index.ts`
-combines them.
+Each subject has its own file in `skills/`: its keys, synonym table and matching patterns. `skills/labels.ts` has the
+labels, one table per language. `skills/index.ts` combines them.
 
 `canonicalizeSkill(phrase, subject?)` maps a model's free-text tag to a key. With a subject it only ever returns one of
 `SKILLS_BY_SUBJECT[subject]`, or `null`: a physics "differential equations" is `null`, not the math `calculus`.
 Chemistry only looks at chemistry patterns. Math and physics check the subject's exact keys, its synonyms, the other
 subject's synonyms, then the subject's partial patterns before the other subject's, and take the first candidate that
 belongs to the subject. Without a subject any known key is accepted. `resolveTaskSkills(tags, task, subject,
-fallbackPerformance)` canonicalizes a task's tags, drops nulls and duplicates, and infers one skill when none is left.
+fallbackPerformance)` canonicalizes a task's tags, drops nulls, keeps a repeated skill once with its
+weakest performance, and infers one skill when none is left.
 
 `inferSkillFromText(text, subject)` picks one skill for an untagged task from its text. The math and physics patterns
 (`MATH_INFERENCE_PATTERNS`, `PHYSICS_INFERENCE_PATTERNS`) are built with `wordStart()` in `skills/wordPatterns.ts`:
@@ -39,7 +40,7 @@ does not count ä/ö as word characters. Stems are chosen so common words don't 
 "todennäköisesti"; "sini" but not "sininen"); `$w` marks an alternative that must also end the word ("current", not
 "currently").
 
-`experimental_methods` and `data_analysis` are shared by physics and chemistry; their labels live in `physics.ts`.
+`experimental_methods` and `data_analysis` are shared by physics and chemistry, with the same labels.
 Statistics are always keyed by (subject, skill).
 
 ### Skill statistics
@@ -100,7 +101,12 @@ as the arrow.
 `parseRichText(text)` turns model feedback into blocks: `paragraph` (inlines `text`, `bold`, `italic`, `inline-math`,
 `break`), `list` (`ordered`, `start`, `items`, each item holding blocks, so lists nest and display math can sit under an
 item) and `display-math`. Math is found first with `parseLatexSegments`, so markdown characters inside math stay math.
-`# Heading` lines become bold paragraphs. `parseLatexSegments` is unchanged.
+`# Heading` lines become bold paragraphs.
+
+`parseLatexSegments` also wraps LaTeX the model wrote without dollar signs: the macros in `SYMBOLS` and
+`WITH_ARGUMENTS`, with their sub- and superscripts (`\int_0^1`, `\lim_{x \to 0}`), and `\left( … \right)` as one piece.
+A macro name must not be followed by a letter, so `\in` never matches the start of `\int` (S7). Only the macro is
+wrapped, not the expression around it: `x \leq 3` is the text "x ", the math `\leq` and the text " 3".
 
 ## Tests
 

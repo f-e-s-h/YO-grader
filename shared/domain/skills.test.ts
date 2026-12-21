@@ -9,7 +9,15 @@ import { test } from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchSnapshot } from '../../tools/snapshot';
-import { SKILLS_BY_SUBJECT, SUBJECTS, canonicalizeSkill, inferSkillFromText, resolveTaskSkills } from './skills';
+import {
+  SKILLS_BY_SUBJECT,
+  SKILL_LABELS,
+  SUBJECTS,
+  canonicalizeSkill,
+  inferSkillFromText,
+  resolveTaskSkills,
+  skillLabel,
+} from './skills';
 
 type Subject = 'math' | 'physics' | 'chemistry';
 
@@ -166,4 +174,45 @@ test('resolveTaskSkills falls back to inference when no tag maps (S2)', () => {
       { skill: 'electricity', performance: 'weak' },
     ]
   );
+});
+
+test('resolveTaskSkills keeps the weakest performance of a repeated tag (S12)', () => {
+  const task = { taskTitle: 'Induktiolaki', whatIsCorrect: '', correctApproach: '' };
+  const resolve = (tags: unknown[], fallback: 'strong' | 'adequate' | 'weak' = 'strong') =>
+    resolveTaskSkills(tags, task, 'physics', fallback);
+
+  assert.deepEqual(
+    resolve([
+      { skill: 'magnetism', performance: 'strong' },
+      { skill: 'optics', performance: 'adequate' },
+      { skill: 'electromagnetic induction', performance: 'weak' },
+      { skill: 'magnetism', performance: 'adequate' },
+      { skill: 'optics', performance: 'strong' },
+    ]),
+    [
+      { skill: 'magnetism', performance: 'weak' },
+      { skill: 'optics', performance: 'adequate' },
+    ]
+  );
+  // A tag without a performance counts with the fallback, as in grading.
+  assert.deepEqual(resolve([{ skill: 'optics', performance: 'strong' }, 'optics'], 'adequate'), [
+    { skill: 'optics', performance: 'adequate' },
+  ]);
+});
+
+test('skillLabel has a Finnish and an English label for every skill (S10)', () => {
+  for (const subject of SUBJECTS) {
+    for (const key of SKILLS_BY_SUBJECT[subject]) {
+      const [fi, en] = [skillLabel(key, 'fi'), skillLabel(key, 'en')];
+      for (const label of [fi, en]) {
+        assert.ok(label.trim() && label !== key, `${subject}: ${key} has no label`);
+        assert.doesNotMatch(label, /[()_]/, `${subject}: ${key} is not a one-language label`);
+      }
+      assert.equal(SKILL_LABELS[key], `${en} (${fi})`);
+    }
+  }
+  assert.equal(skillLabel('calculus', 'fi'), 'Differentiaali- ja integraalilaskenta');
+  assert.equal(skillLabel('calculus', 'en'), 'Calculus');
+  assert.equal(skillLabel('data_analysis', 'fi'), 'Mittausdatan käsittely & sovitukset');
+  assert.equal(skillLabel('unknown_skill', 'fi'), 'unknown_skill');
 });

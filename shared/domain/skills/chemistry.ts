@@ -1,5 +1,5 @@
 /**
- * Chemistry: the skill keys, their labels, and how phrases map onto them.
+ * Chemistry: the skill keys and how phrases map onto them (labels: labels.ts).
  * shared/domain/skills/index.ts combines the three subjects.
  */
 
@@ -20,19 +20,6 @@ export const CHEMISTRY_SKILLS = [
   'experimental_methods',
   'data_analysis',
 ] as const;
-
-/** experimental_methods and data_analysis share their labels with physics (see physics.ts). */
-export const CHEMISTRY_SKILL_LABELS: Record<string, string> = {
-  atomic_structure: 'Atomic Structure & Periodic Table (Atomin rakenne & jaksollinen järjestelmä)',
-  bonding_and_structure: 'Bonding & Structure (Sidokset & aineen rakenne)',
-  organic_chemistry: 'Organic Chemistry (Orgaaninen kemia)',
-  stoichiometry: 'Stoichiometry & Quantities (Stoikiometria & ainemäärät)',
-  thermochemistry: 'Thermochemistry (Termokemia & reaktioenergia)',
-  reaction_kinetics: 'Reaction Kinetics (Reaktionopeus)',
-  chemical_equilibrium: 'Chemical Equilibrium (Kemiallinen tasapaino)',
-  acids_and_bases: 'Acids & Bases (Hapot & emäkset, pH)',
-  electrochemistry: 'Electrochemistry & Redox (Sähkökemia & hapetus-pelkistys)',
-};
 
 /**
  * Chemistry (KE) partial matchers, checked in order. Keys are normalized
