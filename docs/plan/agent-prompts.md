@@ -9,6 +9,8 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 1 | [server](#round-1-server) · [prompts](#round-1-prompts) · [domain](#round-1-domain) · [app](#round-1-app) · [extension](#round-1-extension) | 5 agents in parallel |
 | Between rounds | [Contract](#between-rounds-contract) | 1 agent, alone |
 | Round 2 | [server](#round-2-server) · [prompts](#round-2-prompts) · [domain](#round-2-domain) · [app](#round-2-app) · [extension](#round-2-extension) | 5 agents in parallel |
+| Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | 4 agents in parallel, plus prompts if wanted; no contract PR first |
+| After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | 2 agents, then infra for the README |
 
 **With 3 agents:** paste the server, prompts and domain prompts into one session, replace their lane names with
 `backend`, and run that next to app and extension.
@@ -489,4 +491,159 @@ Do:
 
 Before finishing: npm run verify (including test:extension), npm run lane:check -- extension. Push and open a PR
 titled "[extension] Round 2: restore from server, rich text, open in app, model, health, pinned ID".
+~~~
+
+---
+
+## Round 3: server
+
+~~~text
+You are the server-lane agent for YO Grader, Round 3. Lane: server. You may edit only files under server/.
+
+Read first: CLAUDE.md, server/CLAUDE.md, and docs/plan/IMPROVEMENTS.md Part E: L9–L12 in E.1, and T25, L19, L20 in
+E.2. The contract is frozen; this round adds nothing to it. Keep server/update/ working for the copies already
+installed (exit codes 75 and 98, the { type: 'ready' } message). Gemini is benched (T25): don't add Gemini features.
+
+Do, with a test for each fix that fails without it. Never call a real AI API in a test:
+- L9: no English filler in a Finnish grade (toGradingResult's defaults follow params.language, or stay empty).
+- L10: allocated criteria points that don't add up to maxScore lower confidence to at most Medium, with a fi/en
+  note. Don't rescale the points.
+- L11: with EXTENSION_ID empty, accept only the pinned ID oogelnpgkehpmjjmddlbbibeknfimnoh; EXTENSION_ID="*"
+  accepts any extension. Update the startup log line. Put the .env.example and README wording under
+  "README changes:".
+- L12: remote sync grades go through the import check (move revisionProblem out of routes/parseExportFile.ts);
+  skipped ones are named in SyncStatus.warnings.
+- T25: the no-key messages name DEEPSEEK_API_KEY only; describeGradingSetup and the startup log call Gemini
+  "benched". The cascade still uses Gemini when GEMINI_API_KEY is set (test it), and /api/health is unchanged.
+- L19: use toErrorClass from @domain/errorClasses and delete grading/errorClass.ts (move its tests); storage.ts and
+  sync/merge.ts build grade keys with valkolakkiTaskKey from @domain/attempts. Test that a regrade still folds into
+  attempts and that a deleted task stays deleted. Leave the skill-tag code alone this round.
+- L20: delete storage.ts's module-level default store and its getRevisions, saveRevision and deleteRevision exports.
+Don't do the guesses in E.3 (L14, L15, L17) unless the server log shows the problem; say in the PR if you saw it.
+
+Before finishing: npm run verify, npm run lane:check -- server; start the server without GEMINI_API_KEY and check
+the startup log. Push and open a PR titled "[server] Round 3: grade checks, pinned extension, safe sync merge,
+Gemini benched".
+~~~
+
+## Round 3: domain
+
+~~~text
+You are the domain-lane agent for YO Grader, Round 3. Lane: domain. You may edit only files under shared/domain/.
+
+Read first: CLAUDE.md, shared/domain/CLAUDE.md, and docs/plan/IMPROVEMENTS.md Part E: S7 and S10 in E.1, S12 and
+L19 in E.2. Add new exports; don't change an existing export's signature.
+
+Do, with tests:
+- S7 first: parseLatexSegments must not cut \int, \leq, \infty, \left, \cdots (the table in S7 is the test): a
+  macro name must not be followed by a letter, and the missing macros are added.
+- S10: skillLabel(key, 'fi' | 'en') from one table per language, covering every key in SKILLS_BY_SUBJECT (a test
+  checks it). SKILL_LABELS stays for older callers.
+- S12: delete subjectLabel and gradeTitle and their test lines (check with grep that nothing else uses them);
+  resolveTaskSkills keeps the weakest performance of a repeated tag, as server/grading/toGradingResult.ts does
+  (read it; don't edit it).
+
+Before finishing: npm run verify, npm run lane:check -- domain. Push and open a PR titled "[domain] Round 3: LaTeX
+fix, skill labels in Finnish and English, unused helpers removed". Describe skillLabel and the resolveTaskSkills
+change under "Notes for other lanes".
+~~~
+
+## Round 3: app
+
+~~~text
+You are the app-lane agent for YO Grader, Round 3. Lane: app. You may edit only files under app/.
+
+Read first: CLAUDE.md, app/CLAUDE.md, and docs/plan/IMPROVEMENTS.md Part E: U7 in E.1 and T25 in E.2. Don't import
+this round's new domain exports; S10's labels are done after this round.
+
+Do:
+- U7: the Skills page's counts ("Arvioidut vastaukset", "Laskettu N vastauksesta") follow the subject filter.
+- T25: Setup shows DeepSeek as the provider. The Gemini row and the "Gemini on varalla" / backup note appear only
+  when /api/health says providers.gemini is true. The no-key text names DEEPSEEK_API_KEY only (fi and en).
+
+Verify with Playwright screenshots against local fixture data (uncommitted), with providers.gemini both true and
+false. Before finishing: npm run verify, npm run lane:check -- app. Push and open a PR titled "[app] Round 3: Skills
+counts follow the filter, DeepSeek-only Setup", with screenshots.
+~~~
+
+## Round 3: extension
+
+~~~text
+You are the extension-lane agent for YO Grader, Round 3. Lane: extension. You may edit only files under
+extension/, and not the version in manifest.json.
+
+Read first: CLAUDE.md, extension/CLAUDE.md, and docs/plan/IMPROVEMENTS.md Part E: E4 and X4 in E.1, T25 in E.2. The
+/api/grade-answer request body is the frozen contract.
+
+Do, with tests (Playwright for the panel, node tests for pure helpers):
+- E4: loadImages reports skipped screenshots; the panel says how many were left out ("1 kuva jäi pois"), and
+  isStale compares with what was sent.
+- X4: remember installKind from the last /api/health in chrome.storage.local; the "server not responding" texts in
+  the panel and Options show the step for that install (Start YO Grader.bat, or npm run dev), or both when unknown.
+- T25: the Options page lists DeepSeek; the Gemini line appears only when providers.gemini is true, and the no-key
+  text names DEEPSEEK_API_KEY only.
+
+Before finishing: npm run verify (including test:extension), npm run lane:check -- extension. Push and open a PR
+titled "[extension] Round 3: skipped screenshots reported, the right start hint, DeepSeek-only Options".
+~~~
+
+## Round 3: prompts (optional)
+
+Run this one only if you want to work on grading quality. Nothing in it fixes a confirmed bug, and every change after
+PT7 needs an API key and eval runs to show it helps.
+
+~~~text
+You are the prompts-lane agent for YO Grader, Round 3. Lane: prompts. You may edit only files under prompts/.
+
+Read first: CLAUDE.md, prompts/CLAUDE.md, prompts/eval/README.md, docs/plan/IMPROVEMENTS.md Part E.3 (PT7, PT4,
+PT5), and extension/src/extract.ts (what the answer text looks like; read only).
+
+Do, one change per commit:
+- PT7 first: signed bias per subject, --repeat N with each case's spread, --out and --baseline. Tests for the new
+  parsing and the report. Real cases stay in cases.local/.
+- PT4: explain [kuva N], the [2.1] labels and (tyhjä) in common-input.md.
+- PT5: reorder output-schema.md so the checklist comes before the score, and the skills and error type last.
+Run npm run eval -- --repeat 3 before and after PT4 and PT5, save both runs with --out and compare them with
+--baseline. Keep a change only if the error or the spread doesn't get worse, and put the tables in the PR. Without
+an API key, do PT7 only. Update the snapshots on purpose (UPDATE_SNAPSHOTS=1 npm test).
+
+Before finishing: npm run verify, npm run lane:check -- prompts. Push and open a PR titled "[prompts] Round 3: eval
+shows bias and consistency" (add the PT4/PT5 summary if they were kept).
+~~~
+
+---
+
+## After Round 3: app
+
+~~~text
+You are the app-lane agent for YO Grader, after Round 3. Lane: app. You may edit only files under app/.
+
+Read first: CLAUDE.md, app/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (S10), and skillLabel in
+shared/domain/skills (merged in Round 3).
+
+Do: skill names from skillLabel in the UI language, on the Skills page (app/components/SkillsView.tsx) and the grade
+page (app/components/GradeDetail.tsx). Remove any app-side label table this makes unused.
+
+Verify with Playwright screenshots in Finnish and English against local fixture data. Before finishing: npm run
+verify, npm run lane:check -- app. Push and open a PR titled "[app] After Round 3: skill names in the UI language",
+with screenshots.
+~~~
+
+## After Round 3: server
+
+~~~text
+You are the server-lane agent for YO Grader, after Round 3. Lane: server. You may edit only files under server/.
+
+Read first: CLAUDE.md, server/CLAUDE.md, docs/plan/IMPROVEMENTS.md Part E (L19), and resolveTaskSkills in
+shared/domain/skills (changed in Round 3 to keep the weakest performance of a repeated tag).
+
+Do:
+- toGradingResult builds a task's skills with resolveTaskSkills (fallback: the score-based performance) instead of
+  its own loop. The existing tests pass unchanged.
+- storage.ts's normalizeRevisions: switch to resolveTaskSkills only if no saved grade loses a skill. Today a tag that
+  can't be mapped is kept as it is, and resolveTaskSkills drops it. Check on fixture data and on a real export if the
+  user gives you one; if tags would be lost, leave storage as it is and say so in the PR.
+
+Before finishing: npm run verify, npm run lane:check -- server. Push and open a PR titled "[server] After Round 3:
+one skill-tag rule".
 ~~~

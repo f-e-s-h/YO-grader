@@ -4,10 +4,12 @@ This plan lists every improvement found in a full read of the repository, with l
 folder layout ("lanes") that lets 3–5 agents work in parallel without merge conflicts. The agent prompts for each
 round are in [`agent-prompts.md`](agent-prompts.md).
 
-- Line references (`file:line`) are to commit `ef6ca31`, before Round 0 moves the files.
+- Line references (`file:line`) in Parts A–D are to commit `ef6ca31`, before Round 0 moves the files. Part E (Round
+  3) is a second full read, and its references are to commit `3930578` (version 0.4.0).
 - Item IDs (L1, PT2, S3, U1, E2, X1, T4…) are stable. Agents, PRs and commits refer to them.
 - Priority: **P1** fix first, **P2** worthwhile, **P3** nice to have.
-- **[verified]** means the bug was reproduced by running the code, not only read.
+- **[verified]** (Parts B–D) and **bug (ran)** (Part E) mean the bug was reproduced by running the code, not only
+  read. Part E also tags each item as a bug, a simplification, a guess or an add-on (see its introduction).
 - Baseline at `ef6ca31`: `npm run lint` passes and the 5 extension tests pass.
 
 ## How to use this plan
@@ -19,6 +21,10 @@ round are in [`agent-prompts.md`](agent-prompts.md).
    CI, including the lane check.
 4. **Between rounds:** run one agent with the contract prompt and merge it.
 5. **Round 2:** run the 5 lane agents again.
+6. **Round 3** (fixes and simplification, no contract PR first): run the server, domain, app and extension agents
+   (Part E); the prompts agent is optional (PT7, then PT4–PT5 only with eval results). When their PRs are merged, run
+   one app agent and one server agent for the halves that need Round 3's domain exports, then infra for the README.
+7. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
 
 ---
 
@@ -303,8 +309,240 @@ parallel.
 | T10 P3 | **Easy setup for friends** | Health payload `{ status, providers: { deepseek, gemini }, version }` (never key values) | Health route returns it; infra adds `npm run setup` (copy `.env`, check Node, build the extension) | App "Setup check" page; Options page shows the same |
 | T11 P2 | **Self-update of the portable build** (0.4.0). Updating meant extracting a new 40 MB zip and copying `app\.env` and `app\data` by hand | `InstallKind`, `UpdateKind`, `LatestReleaseManifest` (`latest.json`), `UpdateStatus`, `UpdateSettings`, `UpdateResponse`; `HealthResponse.installKind?` and `extensionVersion?`. Domain: `version.ts` (`updateKind`: patch = fix, minor = feature) | `server/update/`: checks `releases/latest/download/latest.json`, downloads and checks SHA-256, unpacks with an allowlist (never `.env` or `data/`), stages; `launcher.cjs` applies it at start, restarts on exit 75 and rolls back a version that crashes on its first start. Routes `/api/update*`. Infra: `release` job in `ci.yml` (`tools/next-version.mjs`) publishes every shipped merge to main as the next patch | `UpdateBanner` (feature: **Päivitä nyt**; fix: installs at next start; updated; rolled back) and the Updates card on Setup. The extension reloads itself when the folder has a newer version |
 
-Later ideas (P3, not scheduled): a "careful mode" that grades twice and flags disagreements, and a projected exam
-grade per exam from grade boundaries you enter yourself.
+The two later ideas from the first read are in Part E's wishlist: the "careful mode" that grades twice is part of
+T17 (a second opinion needs a second provider, T26), and the projected exam grade is T20.
+
+---
+
+## Part E: Round 3 and the wishlist (second read at `3930578`)
+
+Rounds 0–2 and T11 are merged. This part lists what a second full read of every lane found at commit `3930578`
+(0.4.0), and line references here are to that commit. IDs continue the existing series (L9 follows L8).
+
+**Nothing in this part is needed for 0.4 to work.** Each item says what kind it is:
+
+- **bug (ran)**: reproduced by running the code at `3930578`.
+- **bug (read)**: plain from the code, no run needed.
+- **simplify**: less code or fewer moving parts; grading works as before.
+- **guess**: might help; measure before and after (the eval for prompts, the server log for providers).
+- **add-on**: a new feature; nothing is broken without it.
+
+Round 3 takes the bugs that need no contract change, and the simplification. Guesses go in only with measurements.
+Add-ons wait in E.4 until picked. Within each group, logic is kept apart from UI/UX; an idea that needs both is a
+tandem item.
+
+### E.1 Fixes
+
+#### Logic
+
+- **L9 P2 bug (ran): Finnish grades get English filler.** When the model leaves a text field out,
+  `toGradingResult` writes "Steps and calculations verified against HVP.", "None. All criteria fulfilled." or
+  "Deductions per YTL marking guide." whatever the feedback language (`server/grading/toGradingResult.ts:213-215`).
+  The score-correction note next to it already comes in Finnish and English.
+  - Fix: language-aware defaults, or an empty field that the UI hides. Test: a `fi` reply without `whatIsCorrect`.
+- **L10 P2 bug (ran): a checklist that doesn't fit the task.** L3 checks that the earned points add up to the
+  score, but not that the allocated points add up to the task's maximum: criteria worth 14 points on a 12-point task
+  keep "High" confidence. Seen only in a test, not yet in a real grade.
+  - Fix: when the allocated sum differs from `maxScore` (per part, when the part has one), confidence at most
+    Medium and a fi/en note. Don't rescale the points.
+- **L11 P2 bug (ran): any extension can read the grades.** The manifest `key` fixes the extension ID
+  `oogelnpgkehpmjjmddlbbibeknfimnoh` (`extension/README.md:36-40`), yet with `EXTENSION_ID` empty, as it ships,
+  another extension's origin gets `200` from `GET /api/revisions` (a website gets `403`; `server/security.ts:32`).
+  - Fix: default to the pinned ID; `EXTENSION_ID="*"` accepts any extension (for a developer who re-keys it). Infra
+    updates `.env.example` and the README after the round.
+- **L12 P2 bug (ran): broken grades from the other computer are merged as they are.** `mergeRevisions` keeps any
+  remote entry that has an id (`server/sync/merge.ts:47`); `{ "id": "bad1" }` alone is added. It takes a corrupted
+  or hand-edited sync file.
+  - Fix: run remote grades through the import check (`revisionProblem` in `routes/parseExportFile.ts`, moved to a
+    module both use), skip the bad ones and name them in `SyncStatus.warnings`.
+- **S7 P1 bug (ran): bare LaTeX commands are cut in half.** `parseLatexSegments` wraps unwrapped macros with an
+  alternation in which short names come first and nothing checks the next character
+  (`shared/domain/latexSegments.ts:27-28`):
+
+  | Input | Becomes |
+  |---|---|
+  | `\int_0^1 x dx` | `$\in$` + "t_0^1 x dx" |
+  | `x \leq 3` | `$\le$` + "q 3" |
+  | `\infty` | `$\in$` + "fty" |
+  | `\left( x \right)` | `$\le$` + "ft( x \right)" |
+  | `a \cdots b` | `$\cdot$` + "s b" |
+
+  All feedback in the app and the panel goes through it (via `parseRichText`), but only text the model wrote without
+  dollar signs is affected; how often that happens is unknown.
+  - Fix: a macro name must not be followed by a letter (`(?![A-Za-z])`); add `int`, `sum`, `lim`, `leq`, `geq`,
+    `neq`, `left`/`right`, `cdots`, `Delta`. Tests with the five cases above.
+- **S10 P2 bug (read): English labels in the Finnish UI.** `SKILL_LABELS` are fixed "English (Finnish)" strings
+  such as "Calculus (Differentiaali- ja integraalilaskenta)", shown as they are in the Finnish UI
+  (`app/components/SkillsView.tsx:308`, `app/components/GradeDetail.tsx:405`), and evidence titles end in
+  "· Task 3" (`shared/domain/skillStats.ts:120-122`).
+  - Fix: new export `skillLabel(key, 'fi' | 'en')` from one table per language; the app switches after the round.
+    The evidence titles need new fields on `SkillEvidenceItem` (a contract change), so they wait for T14.
+- **E4 P2 bug (ran): a screenshot that fails to load is dropped silently.** `loadImages` skips a screenshot that
+  can't be loaded or shrunk, and every one after the eighth (`extension/src/images.ts:85, 93`). The model then reads
+  "[kuva 3]" with no image 3, and a restored grade always shows as changed, because the saved image count is the
+  number that arrived (`extension/src/restore.ts:30`).
+  - Fix: return what was skipped; the panel says so ("1 kuva jäi pois") and the stale check compares against what
+    was sent.
+
+#### UI/UX
+
+- **U7 P2 bug (read): Skills page counts ignore the subject filter.** The "Arvioidut vastaukset" card and "Laskettu
+  N vastauksesta" count every grade even when one subject is chosen (`app/components/SkillsView.tsx:153, 186`).
+- **X4 P2 bug (read): the wrong "start YO Grader" hint.** The panel and Options tell everyone to run `npm run dev`
+  (`extension/src/content.ts:31, 46`, `extension/src/options.ts:26, 46`), but friends start the portable
+  `Start YO Grader.bat`. Remember `installKind` from the last `/api/health` in `chrome.storage.local` and show the
+  matching step, or both while it is unknown.
+
+#### Needs a contract change, so not in Round 3
+
+- **T15 P2 bug (read): errors in English inside the Finnish panel.** Server messages are English
+  (`server/grading/errors.ts:51`) and the panel shows them as they are (`extension/src/content.ts:176, 198`).
+  - Contract: `ErrorCode` (`no_api_key`, `invalid_key`, `no_balance`, `rate_limited`, `overloaded`, `timeout`,
+    `truncated`, `too_large`, `bad_request`, `grades_unreadable`, `other`), `ApiErrorResponse.code?`, and a typed
+    `GradeJobStatusResponse` (untyped today) with `code?`. Server sets the codes; the panel and the app show fi/en
+    text per code, with the server's message as the detail. Do it in the first round that has a contract PR.
+
+### E.2 Simplification
+
+- **T25 P2 simplify: bench Gemini.** Gemini is the backup provider (`server/grading/attempts.ts`), but the main user
+  runs DeepSeek only. With no `GEMINI_API_KEY` set, Gemini is never called, so benching changes the code, the UI and
+  the docs, not anyone's grading. Benched means:
+  - **Frozen:** no new Gemini work. L13 is dropped; T16 (cost) and T17 (regrade) are DeepSeek only.
+  - **Hidden:** the Setup page (`app/components/SetupView.tsx`), the extension's Options page
+    (`extension/src/options.ts`), the README and `.env.example` show DeepSeek only. A Gemini row appears only while a
+    Gemini key is set.
+  - **Still working when a key is set.** Fixes install by themselves (T11), so a friend who grades with Gemini only
+    must not lose grading in a patch release. The startup log says "Gemini (benched)".
+  - **Exit:** at the next planning pass, either remove it or bring it back. Removing means deleting
+    `server/providers/gemini.ts`, `geminiRetryAfterMs`, the Gemini branch in `server/grading/errors.ts` and the
+    `@google/genai` dependency (13 MB in `node_modules`, bundled into every portable `server.cjs`). The contract keeps
+    `'Gemini'` in `GraderProvider` and `providers.gemini` in `HealthResponse`, because old grades and old apps read
+    them. Ask friends first whether anyone grades with Gemini only.
+  - Without Gemini, a DeepSeek outage has no backup: `deepseek-v4-pro` still falls back to `deepseek-flash`, but
+    both are DeepSeek. T26 (OpenRouter) is the way back to a second provider.
+
+  | Lane | Round 3 half |
+  |---|---|
+  | server | The no-key messages name `DEEPSEEK_API_KEY` only (`server/grading/errors.ts:54`, `attempts.ts:27`); `describeGradingSetup` says "Gemini (benched) as backup". The cascade and `/api/health` stay as they are |
+  | app | Setup (`app/components/SetupView.tsx:94-101`) and the i18n texts: DeepSeek only; the Gemini row and the "Gemini on varalla" note only when `providers.gemini` is true |
+  | extension | Options (`extension/src/options.ts:23, 43, 98`): the same rule |
+  | infra (after) | README and `.env.example`: Gemini moves to a short "benched" note |
+
+- **L19 P3 simplify: one copy of each shared rule.** The server has its own copies of rules that `@domain` already
+  exports:
+  - `normalizeErrorClass` (`server/grading/errorClass.ts`) is the same function as `toErrorClass`
+    (`shared/domain/errorClasses.ts`);
+  - "same Valkolakki task" is written three times: `isSameValkolakkiTask` (`server/storage.ts`), `taskKey`
+    (`server/sync/merge.ts`) and `valkolakkiTaskKey` (`shared/domain/attempts.ts`);
+  - skill tags are resolved inline twice (`normalizeRevisions` in `server/storage.ts`, the skill loop in
+    `toGradingResult`), while `resolveTaskSkills` in `@domain` is used by nothing.
+
+  Round 3, server lane:
+  - `toErrorClass` replaces `normalizeErrorClass` (same results; delete `grading/errorClass.ts` and move its tests).
+  - `storage.ts` and `merge.ts` build grade keys with `valkolakkiTaskKey`. One difference, on purpose: today two
+    Valkolakki grades of the same exam that both lack a task id count as the same task in storage; with the domain
+    rule they don't. `merge.ts` keeps a key of its own for deletion records (they aren't grades), in the same
+    `examKey#taskId` form. Tests: a regrade still folds into `attempts`; a deleted task still stays deleted.
+
+  The skill tags wait until after the round, because the three copies differ: grading keeps the weakest performance
+  of a repeated tag and falls back to the score; storage keeps a tag it can't map as it is and falls back to
+  `strong`; `resolveTaskSkills` keeps the first and drops what it can't map. S12 settles the domain side, then the
+  server's grading switches. Storage switches only if dropping old unmappable tags is acceptable (check on a real
+  export).
+- **L20 P3 simplify: delete storage's unused default store.** `server/storage.ts` creates a module-level store and
+  exports `getRevisions`, `saveRevision` and `deleteRevision` from it; nothing imports them (the app builds its own
+  store with `createRevisionStore`).
+- **S12 P3 simplify: unused domain helpers.** Delete `subjectLabel` and `gradeTitle` (`shared/domain/grades.ts:3,
+  21`) and their test lines; nothing else imports them, and S10 replaces them. Change `resolveTaskSkills`, which
+  nothing calls yet, so a repeated tag keeps its weakest performance, as grading does; then L19's skill part can
+  use it after the round.
+- Checked and left alone: the removed upload flow left only `source: 'upload'` in the contract, which old grades
+  still need.
+
+### E.3 Guesses: measure first
+
+- **PT7 P2 add-on: an eval that shows bias and consistency.** This is the tool for everything else in this group,
+  and for the question of whether a cheaper model grades well enough. `prompts/eval/run.ts` prints only the mean
+  absolute error, over two made-up cases.
+  - Add the signed bias per subject; `--repeat N` with each case's spread (does the same answer get the same
+    score?); `--out` and `--baseline` to save a run and compare two. Real cases stay in `cases.local/`. Reading
+    corrected grades as cases (`--from-backup`) waits for T13.
+- **PT4 P2 guess: explain the extension's markers.** The answer text contains `[kuva N]` where screenshot N was
+  pasted, `[2.1]` labels when one HVP covers several answer fields, and `(tyhjä)` for an empty field
+  (`extension/src/extract.ts:215, 348-349`); the prompt only says that images come "after the text"
+  (`prompts/common-input.md:6`). Say what each marker means and that image N is the N-th attachment.
+- **PT5 P2 guess: criteria first, score last.** The output schema asks for `score` before `criteriaChecklist`
+  (`prompts/output-schema.md:12-15`), so the model names a number and then itemizes it, and L3 corrects the number
+  when the two disagree. Reorder: checklist → score → texts → skills and error type. Count the score-correction
+  notes before and after.
+- **PT6 P2 guess: chemistry rules at the level of math and physics.** `subjects/chemistry.md` has 66 lines against
+  221 for math and 343 for physics: no exam-structure block, no follow-through section of its own, nothing on graph
+  or spreadsheet screenshots. Add them from YTL's published chemistry assessment material, naming the source, after
+  adding chemistry eval cases.
+- **L13: dropped.** It was about Gemini's output limit and response schema; Gemini is benched (T25).
+- **L14 P3 guess: retry a dropped connection once.** A network error has no HTTP status, so `callWithRetry` throws
+  at once (`server/grading/retry.ts:42`) and the cascade jumps to the next model. Retry once after about a second.
+  Not seen in practice; look for "fetch failed" in the server log first.
+- **L15 P3 guess: one job per identical answer.** Two tabs, or a second click while a grade runs, start two jobs
+  (`server/routes/gradeAnswer.ts:49-55`): two paid calls, and the second save turns the first into an "attempt"
+  (`server/storage.ts:183`). Key running jobs by subject, exam, task and a hash of the answer, HVP and image
+  sizes; a duplicate gets the running job's id. Not seen in practice; it costs one extra paid call when it happens.
+- **L17 P3 guess: sync and shutdown housekeeping.**
+  - Deletions are kept forever (`server/sync/service.ts:357`). Drop one once every computer's sync file is newer
+    than it. Matters only after years of use.
+  - `GET /api/sync` checks about 50 drive paths synchronously on every call (`detect()`,
+    `server/sync/service.ts:288`); an offline mapped drive could stall the server. Cache the result for a minute and
+    check asynchronously, if a stall is ever seen.
+  - Only Ctrl+C writes a pending sync change before exit (`server/index.ts:75`). Do the same on SIGTERM (the
+    launcher forwards it) and SIGHUP (closing the window). A change lost this way syncs at the next start anyway.
+
+### E.4 Wishlist (add-ons)
+
+Pick from here when you want a feature; none of it fixes anything.
+
+#### Logic
+
+- **S8 P2 add-on: where the points go.** New export `pointsLostByErrorClass(grades, subject | 'all', since?)`: per
+  error type, the tasks and the points lost, counting the latest grade of each task. The app card is T19.
+- **S9 P2 add-on: redo queue.** New export `redoQueue(grades, now)`: tasks whose latest grade lost at least a third
+  of the points, each due 1, 3, 7 or 21 days after its latest attempt, with the exam link. The app page is T18.
+- **S11 P3 add-on: skills not practised lately.** The skill average weights tasks against the skill's own newest
+  task (`shared/domain/skillStats.ts:72`). New export `skillFreshness(stat, now)`: days since the last task and a
+  `stale` flag (over 45 days).
+- **L16 P3 add-on: model names from `.env`.** `DEEPSEEK_MODELS` (a comma list) overrides the built-in list
+  (`server/providers/deepseek.ts:13`), so a retired model can be swapped without a release.
+
+#### UI/UX
+
+- **U8 P3 add-on: moving around.** Previous and next task of the same exam on the grade page (also ← and →); the
+  Answers filters kept in the URL (`#/answers?subject=physics&q=…`; `parseHash` reads only the path,
+  `app/router.ts:12`).
+- **U9 P2 add-on: dark mode in the app.** Follows `prefers-color-scheme`, with a toggle next to FI / EN that is
+  remembered. Wanted by the main user, so it is the first UI item to pick; do it with X6 so the panel matches.
+- **X5 P3 add-on: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
+  shows them (`renderResult`, `extension/src/panel.ts:524`; `attemptSummary` and `errorClassLabel` exist).
+- **X6 P2 add-on: the panel on dark pages** (with U9). The card's colours are fixed light (`STYLES`,
+  `extension/src/panel.ts:79`).
+- **X7 P3 add-on: grade all open tasks.** With several HVPs open, one button grades them one after another,
+  reading the page only.
+
+#### Tandem
+
+| ID | What | Contract | Server / prompts / domain | App / extension |
+|---|---|---|---|---|
+| T12 P2 | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
+| T13 P2 | **Correct a grade.** The only fix for a wrong grade is to delete or regrade it, and a known-wrong score keeps counting in Skills | `correction?: { totalScore, note?, correctedAt }` and `updatedAt?` on the grade (sync's "newer `createdAt` wins" never carries a later edit, `server/sync/merge.ts:55`); `PUT` and `DELETE /api/revisions/:id/correction` | Server: the routes, `updatedAt`, merge by `updatedAt ?? createdAt`. Domain: `effectiveScore(grade)` for skill stats and progress. Prompts: PT7's `--from-backup` | App: "Korjaa pisteet" on the grade page, a "korjattu" badge. Panel: the corrected score |
+| T14 P3 | **Open a task from the Skills page, titled in the UI language.** Evidence rows are plain text, titled "… · Task 3" even in the Finnish UI (`shared/domain/skillStats.ts:120-122`) | `SkillEvidenceItem.revisionId?`, `taskId?`, `examTitle?` | Domain fills them | App: each row links to `#/answers/<id>`, its title built from the fields |
+| T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, this month's total on Setup. Panel: the cost in the footer |
+| T17 P2 | **Regrade from the app.** A grade keeps its text (T1), but regrading needs Valkolakki open. A second opinion from another model needs a second provider (T26) | `RevisionSubmission.mathLevel?` and `language?`; `POST /api/revisions/:id/regrade` → 202 `{ jobId }`, polled like a grade | Rebuild the request from `submission`; refuse when `imageCount > 0`, since images aren't stored | App: "Arvioi uudelleen" on the grade page |
+| T18 P2 | **Redo queue** (needs S9) | none | — | App: a "Kertaus" page (`#/review`) with the tasks due and their Valkolakki links |
+| T19 P2 | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
+| T20 P3 | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
+| T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
+| T22 P3 | **Tell a regrade from a better answer** | `RevisionAttempt.answerChanged?` | Storage compares the submissions | App: "sama vastaus" on such attempts |
+| T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
+| T24 P3 | **More subjects** (biology, geography) | `Subject` gains values; every `switch` on it needs a case, so it takes a round of its own | Domain: a skills file. Prompts: the rules | Extension: the slug map. App: labels |
+| T26 P3 | **OpenRouter, through one shared adapter.** DeepSeek and OpenRouter both take OpenAI-style chat-completions requests, so one `server/providers/openaiCompatible.ts` can serve both: DeepSeek becomes one configuration (base URL, key, models, `reasoning_effort`, its cache counts) and OpenRouter another (`OPENROUTER_API_KEY`, `OPENROUTER_MODELS`). The code stays about the same size and gains a backup with one key and access to many models, Gemini's included. Build it when a DeepSeek outage actually costs grades, or when PT7 shows that a cheaper model grades as accurately. Check OpenRouter's fees and whether the chosen model reads screenshots | `GraderProvider` gains `'OpenRouter'`; `HealthResponse.providers.openrouter?` | Server: the adapter, DeepSeek moved onto it, OpenRouter as the backup | App and Options: an OpenRouter row |
 
 ---
 
@@ -317,6 +555,9 @@ grade per exam from grade boundaries you enter yourself.
 | between | 1 (lanes `infra` + `contract`) | Contract shapes for T1–T10, `npm run setup` (T10), `Needs:` dependencies from Round 1 PRs, root README update |
 | 2 | 5 in parallel | Each lane's half of T1–T10, plus L6's extension-ID pinning |
 | after 2 | 1 (app) | Swap the app's temporary stand-ins (`app/lib/pending-domain.ts`) for the domain exports merged in Round 2 |
+| 3 | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
+| after 3 | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
+| later | from the wishlist | T15 first if errors in English bother anyone (it needs a contract PR). Then any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
 
 ## Verification
 
@@ -329,6 +570,17 @@ grade per exam from grade boundaries you enter yourself.
   - S2: "electromagnetic induction" (physics) → `magnetism`;
   - L1: a corrupt file → an error instead of an overwrite;
   - L2: a truncated reply → the next model.
+- **Round 3:** every bug fix comes with a test that fails without it, for example:
+  - S7: `\int_0^1 x dx` and `x \leq 3` each stay one math segment;
+  - L9: a Finnish grade whose reply lacks `whatIsCorrect` contains no English filler;
+  - L10: criteria allocated 14 points on a 12-point task give at most Medium confidence;
+  - L11: with `EXTENSION_ID` unset, another extension's origin gets a 403 and YO Grader's pinned ID passes;
+  - L12: a remote grade without tasks is skipped, with a warning;
+  - E4: a skipped screenshot is reported, and the restored grade isn't marked as changed.
+
+  Simplification (T25, L19, L20, S12) changes no behavior except the ones its item names: the existing tests pass
+  unchanged apart from moved or deleted ones, and with `GEMINI_API_KEY` set a grade still falls back to Gemini when
+  DeepSeek fails. Prompt changes (PT4, PT5) come with eval results before and after, or they wait.
 - **After each round's merges:** `npm run verify` passes on `main`. As a smoke test, grade one sample answer with
   `curl -X POST 127.0.0.1:3000/api/grade-answer` (with an API key set) and check it in the app and in the extension
   panel.
