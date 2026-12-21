@@ -97,7 +97,7 @@ test('L3: a criteria sum above maxScore is still clamped to maxScore', () => {
 
 test('L3: float noise in the sum is not a mismatch', () => {
   const result = toGradingResult(
-    { score: 0.3, criteriaChecklist: [criterion(1, 0.1), criterion(1, 0.2)] },
+    { score: 0.3, criteriaChecklist: [criterion(3, 0.1), criterion(3, 0.2)] },
     params,
     'raw'
   );
@@ -117,7 +117,7 @@ test('the task keeps the exam task id, defaults its text and canonicalizes skill
   assert.equal(result.taskLabel, 'Kevät 2025 · 3');
   assert.equal(result.tasks[0].taskId, '3');
   assert.equal(result.tasks[0].status, 'completed');
-  assert.equal(result.tasks[0].pointsLostExplanation, 'None. All criteria fulfilled.');
+  assert.equal(result.tasks[0].pointsLostExplanation, 'Ei pistevähennyksiä.');
   assert.ok(result.tasks[0].skills.length >= 1);
   assert.equal(result.rawReport, 'raw');
 });
@@ -345,4 +345,86 @@ test('subtasks: a criterion that already names its subtask is not prefixed again
     result.tasks[0].criteriaChecklist!.map((c) => c.criterion),
     ['5.1 Avaus', '5.2: c']
   );
+});
+
+test('L9: a text the model left out gets a default in the feedback language, with no English in a Finnish grade', () => {
+  const texts = (score: number, language?: 'fi' | 'en') => {
+    const { whatIsCorrect, pointsLostExplanation, correctApproach } = toGradingResult(
+      { score },
+      { ...params, language },
+      'raw'
+    ).tasks[0];
+    return [whatIsCorrect, pointsLostExplanation, correctApproach];
+  };
+  const correctFi = 'Malli ei kertonut, mikä vastauksessa meni oikein.';
+  assert.deepEqual(texts(6, 'fi'), [correctFi, 'Ei pistevähennyksiä.', '']);
+  assert.deepEqual(texts(3, 'fi'), [correctFi, 'Malli ei perustellut pistevähennyksiä.', '']);
+  assert.deepEqual(texts(3), texts(3, 'fi'), 'Finnish is the default, as in the prompt');
+  const correctEn = "The model didn't say what is correct in the answer.";
+  assert.deepEqual(texts(6, 'en'), [correctEn, 'No points lost.', '']);
+  assert.deepEqual(texts(3, 'en'), [correctEn, "The model didn't explain the lost points.", '']);
+});
+
+test('L10: criteria worth 14 points on a 12-point task lower the confidence, with a note; the points stay', () => {
+  const reply = { score: 9, confidence: 'High', criteriaChecklist: [criterion(8, 6), criterion(6, 3)] };
+  const fi = toGradingResult(reply, { ...params, maxScore: 12 }, 'raw');
+  assert.equal(fi.confidence, 'Medium');
+  assert.equal(fi.confidenceNotes, 'Kriteerit ovat yhteensä 14 pisteen arvoiset, mutta maksimi on 12.');
+  assert.deepEqual([fi.totalScore, fi.maxScore], [9, 12]);
+  assert.deepEqual(
+    fi.tasks[0].criteriaChecklist!.map((c) => [c.pointsAllocated, c.pointsEarned]),
+    [
+      [8, 6],
+      [6, 3],
+    ]
+  );
+  const en = toGradingResult(reply, { ...params, maxScore: 12, language: 'en' }, 'raw');
+  assert.equal(en.confidenceNotes, 'The criteria are worth 14 points in total, but the maximum is 12.');
+});
+
+test('L10: too few allocated points count too; Low stays Low and earlier notes are kept', () => {
+  const result = toGradingResult(
+    { score: 2, confidence: 'Low', confidenceNotes: 'Kuva on epäselvä.', criteriaChecklist: [criterion(4, 2)] },
+    params,
+    'raw'
+  );
+  assert.equal(result.confidence, 'Low');
+  assert.equal(
+    result.confidenceNotes,
+    'Kuva on epäselvä. Kriteerit ovat yhteensä 4 pisteen arvoiset, mutta maksimi on 6.'
+  );
+});
+
+test('L10: float noise in the allocated points, or no criteria at all, is not a mismatch', () => {
+  const noisy = { score: 0.3, criteriaChecklist: [criterion(0.1, 0.1), criterion(0.2, 0.2)] };
+  assert.equal(toGradingResult(noisy, { ...params, maxScore: 0.3 }, 'raw').confidence, 'High');
+  assert.equal(toGradingResult({ score: 3, criteriaChecklist: [] }, params, 'raw').confidence, 'High');
+  assert.equal(toGradingResult({ score: 3 }, params, 'raw').confidence, 'High');
+});
+
+test('L10: each subtask is checked against its own maximum, even when the total fits', () => {
+  // 5.1 has 6 points of criteria for 4 p. and 5.2 has 6 for 8 p.: 12 together, as the task's maximum.
+  const result = toGradingResult(
+    twoSubtasks({
+      first: { criteriaChecklist: [criterion(4, 4), criterion(2, 0)] },
+      second: { score: 6, criteriaChecklist: [criterion(6, 6)] },
+    }),
+    task5,
+    'raw'
+  );
+  assert.equal(result.totalScore, 10);
+  assert.equal(result.confidence, 'Medium');
+  assert.equal(
+    result.confidenceNotes,
+    'Kohdan 5.1 kriteerit ovat yhteensä 6 pisteen arvoiset, mutta maksimi on 4. ' +
+      'Kohdan 5.2 kriteerit ovat yhteensä 6 pisteen arvoiset, mutta maksimi on 8.'
+  );
+});
+
+test('L10: a subtask without criteria counts as its own maximum in the total', () => {
+  const withoutFirst = twoSubtasks({ first: { criteriaChecklist: undefined } });
+  assert.equal(toGradingResult(withoutFirst, task5, 'raw').confidence, 'High');
+  const wrongTotal = toGradingResult(withoutFirst, { ...task5, maxScore: 14 }, 'raw');
+  assert.equal(wrongTotal.confidence, 'Medium');
+  assert.match(wrongTotal.confidenceNotes!, /yhteensä 12 pisteen arvoiset, mutta maksimi on 14/);
 });

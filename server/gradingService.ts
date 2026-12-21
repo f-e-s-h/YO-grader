@@ -18,7 +18,6 @@ export { callWithRetry } from './grading/retry';
 export { robustJsonParse } from './grading/modelJson';
 export { toGradingResult } from './grading/toGradingResult';
 export { describeGradingSetup } from './grading/attempts';
-export { normalizeErrorClass } from './grading/errorClass';
 
 /**
  * One deadline for the whole cascade, retries and waits included. It stays under the extension's

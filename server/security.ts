@@ -1,5 +1,11 @@
 import type { RequestHandler } from 'express';
 
+/** The ID that the `key` in extension/manifest.json gives YO Grader for Valkolakki on every computer. */
+export const PINNED_EXTENSION_ID = 'oogelnpgkehpmjjmddlbbibeknfimnoh';
+
+/** EXTENSION_ID="*" accepts any browser extension, for a developer who re-keys the extension. */
+const ANY_EXTENSION = '*';
+
 /**
  * DNS rebinding guard: a hostile page can point its own hostname at 127.0.0.1, and its same-origin
  * GETs carry no Origin header. Its Host header is still its own name, so only the server's own
@@ -20,27 +26,31 @@ export function hostAllowlist(port: number): RequestHandler {
  * your API key. Requests without an Origin (page loads, curl) are allowed; the server also
  * listens on 127.0.0.1 only, so other devices on the network can't reach it at all.
  *
- * With `extensionId` (EXTENSION_ID in .env) only that extension's origin is accepted; without it,
- * any chrome-extension:// origin is.
+ * L11: the one extension accepted is `extensionId` (EXTENSION_ID in .env), or YO Grader's own pinned
+ * ID when that is empty, so another installed extension can't read the grades. "*" accepts any.
  */
 export function originCheck(port: number, extensionId?: string): RequestHandler {
-  const allowed = new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`]);
-  const id = extensionId?.trim();
-  if (id) allowed.add(`chrome-extension://${id}`);
+  const id = extensionId?.trim() || PINNED_EXTENSION_ID;
+  const allowed = new Set([
+    `http://localhost:${port}`,
+    `http://127.0.0.1:${port}`,
+    ...(id === ANY_EXTENSION ? [] : [`chrome-extension://${id}`]),
+  ]);
   return (req, res, next) => {
     const origin = req.get('origin');
-    if (!origin || allowed.has(origin) || (!id && origin.startsWith('chrome-extension://'))) return next();
+    if (!origin || allowed.has(origin)) return next();
+    if (id === ANY_EXTENSION && origin.startsWith('chrome-extension://')) return next();
     res.status(403).json({ success: false, error: 'Requests from other websites are not allowed.' });
   };
 }
 
-/**
- * L6: the startup log line about which browser extension may connect. With `extensionId` (EXTENSION_ID in .env)
- * it says that only that extension may; without it, that any extension may and how to pin one.
- */
+/** L6, L11: the startup log line about which browser extension may connect (see `originCheck`). */
 export function describeExtensionAccess(extensionId?: string): string {
   const id = extensionId?.trim();
+  if (id === ANY_EXTENSION) {
+    return 'Any browser extension may connect (EXTENSION_ID="*"). Leave it empty to allow only YO Grader for Valkolakki.';
+  }
   return id
     ? `Only the browser extension ${id} may connect (EXTENSION_ID); other extensions get a 403.`
-    : 'Any browser extension may connect. Set EXTENSION_ID in .env to allow only YO Grader for Valkolakki.';
+    : `Only YO Grader for Valkolakki (${PINNED_EXTENSION_ID}) may connect; other extensions get a 403.`;
 }

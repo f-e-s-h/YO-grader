@@ -22,10 +22,9 @@ test('a message that merely contains "503" is not reported as high demand', () =
 });
 
 test('missing key, deadline and truncation have their own messages', () => {
-  assert.match(
-    formatFriendlyErrorMessage(new Error(`${NO_API_KEY_MESSAGE}.`)),
-    /add DEEPSEEK_API_KEY or GEMINI_API_KEY/
-  );
+  const noKey = formatFriendlyErrorMessage(new Error(`${NO_API_KEY_MESSAGE}.`));
+  assert.match(noKey, /add DEEPSEEK_API_KEY to \.env/);
+  assert.doesNotMatch(noKey, /gemini/i, 'T25: Gemini is benched');
   assert.match(formatFriendlyErrorMessage(new DeadlineExceededError(210_000)), /^Grading took too long/);
   assert.match(formatFriendlyErrorMessage(new TruncatedOutputError('Gemini', 'm')), /cut off/);
 });

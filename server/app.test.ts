@@ -1,13 +1,15 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { createApp, type AppOptions } from './app';
 import { createRevisionStore } from './storage';
-import { describeExtensionAccess } from './security';
+import { describeExtensionAccess, PINNED_EXTENSION_ID } from './security';
 import type { RevisionGradingResult } from '@contract/types';
 
 const servers: http.Server[] = [];
@@ -111,13 +113,37 @@ test('L6a: an unknown Host header is a 403 on every route', async () => {
   assert.equal((await request('GET', '/api/health', { headers: { host: 'LOCALHOST:3000' } })).status, 200);
 });
 
-test('L6b: without EXTENSION_ID any extension origin is allowed; other websites are not', async () => {
-  const request = await start();
+test('L11: without EXTENSION_ID only YO Grader itself may connect: no other extension, no other website', async () => {
+  for (const extensionId of [undefined, '', '  ']) {
+    const request = await start({ extensionId });
+    const origin = (o: string) => request('GET', '/api/revisions', { headers: { origin: o } });
+    assert.equal((await origin('chrome-extension://oogelnpgkehpmjjmddlbbibeknfimnoh')).status, 200);
+    const other = await origin('chrome-extension://abcdefghijklmnop');
+    assert.equal(other.status, 403);
+    assert.equal(other.json.revisions, undefined);
+    assert.equal((await origin('http://localhost:3000')).status, 200);
+    assert.equal((await origin('http://127.0.0.1:3000')).status, 200);
+    assert.equal((await origin('https://evil.example')).status, 403);
+  }
+});
+
+test('L11: EXTENSION_ID="*" accepts any extension, and still no other website', async () => {
+  const request = await start({ extensionId: '*' });
   const origin = (o: string) => request('GET', '/api/health', { headers: { origin: o } });
   assert.equal((await origin('chrome-extension://abcdefghijklmnop')).status, 200);
-  assert.equal((await origin('http://localhost:3000')).status, 200);
-  assert.equal((await origin('http://127.0.0.1:3000')).status, 200);
+  assert.equal((await origin(`chrome-extension://${PINNED_EXTENSION_ID}`)).status, 200);
   assert.equal((await origin('https://evil.example')).status, 403);
+});
+
+test('L11: the pinned ID is the one the manifest key gives the extension', () => {
+  const manifest = path.join(path.dirname(fileURLToPath(import.meta.url)), '../extension/manifest.json');
+  const key = Buffer.from(JSON.parse(fs.readFileSync(manifest, 'utf8')).key, 'base64');
+  // Chrome's rule: the first 32 hex digits of the key's SHA-256, written with the letters a to p.
+  const hex = crypto.createHash('sha256').update(key).digest('hex').slice(0, 32);
+  assert.equal(
+    PINNED_EXTENSION_ID,
+    hex.replace(/./g, (c) => 'abcdefghijklmnop'[parseInt(c, 16)])
+  );
 });
 
 test('L6b: with EXTENSION_ID only that extension origin is allowed', async () => {
@@ -321,11 +347,13 @@ test('T9: an exported backup bigger than the grading limit can be imported; over
   assert.match(answer.json.error, /^The answer's images are too large/);
 });
 
-test('L6: the startup line says which extension may connect', () => {
+test('L6, L11: the startup line says which extension may connect', () => {
   assert.match(describeExtensionAccess('abcdefghijklmnop'), /^Only the browser extension abcdefghijklmnop may connect/);
   assert.match(describeExtensionAccess('  abc  '), /extension abc may/);
-  assert.match(describeExtensionAccess(undefined), /^Any browser extension may connect/);
-  assert.match(describeExtensionAccess('   '), /^Any browser extension/);
+  for (const empty of [undefined, '', '   ']) {
+    assert.match(describeExtensionAccess(empty), /^Only YO Grader for Valkolakki \(oogelnpg[a-p]{24}\) may connect/);
+  }
+  assert.match(describeExtensionAccess('*'), /^Any browser extension may connect \(EXTENSION_ID="\*"\)/);
 });
 
 test('0.2.1: bug-report appends the note and debug info to the file and returns the same text', async () => {
@@ -335,7 +363,7 @@ test('0.2.1: bug-report appends the note and debug info to the file and returns 
   const request = await start({ store, bugReportsFile: reports });
 
   const first = await request('POST', '/api/bug-report', {
-    headers: { origin: 'chrome-extension://abcdefghijklmnop' },
+    headers: { origin: `chrome-extension://${PINNED_EXTENSION_ID}` },
     body: JSON.stringify({
       note: 'Should be x / 12',
       source: 'panel',
