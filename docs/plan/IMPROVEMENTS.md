@@ -6,7 +6,10 @@ round are in [`agent-prompts.md`](agent-prompts.md).
 
 - Line references (`file:line`) in Parts A–D are to commit `ef6ca31`, before Round 0 moves the files. Part E (Round
   3) is a second full read, and its references are to commit `3930578` (version 0.4.0).
-- Item IDs (L1, PT2, S3, U1, E2, X1, T4…) are stable. Agents, PRs and commits refer to them.
+- Item IDs (L1, PT2, S3, U1, E2, X1, T4…) are stable. Agents, PRs and commits refer to them. The letters name the
+  part: **L** server logic, **PT** prompt text, **S** shared logic (`shared/domain/`), **U** app interface, **E**
+  extension logic, **X** extension interface, **T** tandem (several parts change together). The number is the order in
+  which items were added, not their importance.
 - Priority: **P1** fix first, **P2** worthwhile, **P3** nice to have.
 - **[verified]** (Parts B–D) and **bug (ran)** (Part E) mean the bug was reproduced by running the code, not only
   read. Part E also tags each item as a bug, a simplification, a guess or an add-on (see its introduction).
@@ -25,7 +28,11 @@ round are in [`agent-prompts.md`](agent-prompts.md).
    (Part E); the prompts agent is optional (PT7, then PT4–PT5 only with eval results). When their PRs are merged, run
    one app agent and one server agent for the halves that need Round 3's domain exports, then infra for the README.
    **Done** in 0.5.0, except the optional prompts agent: see "Status after Round 3" in Part E.
-7. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
+7. **Round 4** (dark mode, the prompts against YTL's own rules, old hints; no contract PR first): run the app,
+   extension and prompts agents in parallel, then infra for the README.
+8. **Round 5** (server housekeeping): L14, L15 and L17, one server agent.
+9. **When there are answers with trusted points:** PT7, then PT5 (E.3).
+10. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
 
 ---
 
@@ -339,11 +346,11 @@ tandem item.
 | **Done** | L9, L10, L11, L12, L19, L20 (server) · S7, S10, S12 (domain) · U7 (app) · E4, X4 (extension) · T25 (all lanes; README, `.env.example` and setup texts in 0.5.0) |
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
-| **Open: leftovers** | U10 (below) |
-| **Open: needs a contract change** | T15 |
-| **Open: optional or unmeasured** | PT7, PT4, PT5, PT6, L14, L15, L17 |
+| **Next: Round 4** | U9, X6, U10 (below), PT6, PT8, PT4 |
+| **After that: Round 5** | L14, L15, L17 |
+| **On hold** | PT7 until there are answers with trusted points, and PT5 until PT7 can measure it |
 | **Open: wishlist** | Everything else in E.4 |
-| **Dropped** | L13 |
+| **Dropped** | L13, T15 (see E.1) |
 
 L9, L10 and S7 were checked by running the original reproductions again, the rest by reading the code and its tests.
 L12's check runs in `server/sync/service.ts`, before `mergeRevisions`; `mergeRevisions` itself still trusts its input.
@@ -426,12 +433,62 @@ app and panel code that the references below point to, so find the code by name,
 
 #### Needs a contract change, so not in Round 3
 
-- **T15 P2 bug (read): errors in English inside the Finnish panel.** Server messages are English
-  (`server/grading/errors.ts:51`) and the panel shows them as they are (`extension/src/content.ts:176, 198`).
-  - Contract: `ErrorCode` (`no_api_key`, `invalid_key`, `no_balance`, `rate_limited`, `overloaded`, `timeout`,
-    `truncated`, `too_large`, `bad_request`, `grades_unreadable`, `other`), `ApiErrorResponse.code?`, and a typed
-    `GradeJobStatusResponse` (untyped today) with `code?`. Server sets the codes; the panel and the app show fi/en
-    text per code, with the server's message as the detail. Do it in the first round that has a contract PR.
+- **T15: dropped.** Server error messages are in English also in the Finnish panel. The main user prefers the English
+  interface, so it isn't worth a contract change. Reopen it if someone who uses the Finnish interface asks.
+
+#### Prompts, checked against YTL's scoring instructions
+
+Found by comparing the prompts with the general rules at the start of YTL's published scoring instructions
+(`https://tiedostot.ylioppilastutkinto.fi/kokeet/<date>_<subject>_fi/grading-instructions.html`, for example
+`2026-03-18_M`, `2026-03-20_KE`, `2026-03-25_FY`). The extension sends only the task's own criteria, so the model never
+sees these rules. They are YTL's own text, so they don't have to wait for an eval.
+
+- **PT8 P1 bug (read): the math prompt doesn't explain YTL's scoring words.** The criteria use words with a defined
+  meaning, and nothing in `prompts/` defines them. All four math exams checked (long math autumn 2024, spring 2025 and
+  spring 2026, short math spring 2026) use `täsmälleen` and `riippumaton`, and the two from 2026 also `STOP`. The
+  definitions are the same in all four. Spring 2023's guide is older: it has no `STOP` and no general precision rule,
+  so write each definition as "when the HVP uses this word". Add to `subjects/math-common.md`, in our own words and
+  naming the source:
+  - Rows: a row ends in its points. `STOP` states a condition that must hold for any later points. `riippumaton`: the
+    row is scored whatever the rows above it are. `yllä olevista riveistä riippumaton piste`: the same, but later rows
+    do need this one. `täsmälleen`: the points need this step and the steps before it to be right, so no
+    follow-through. `melko täsmälleen`: the numbers must be right, the reasoning may have gaps. `Johtopäätöksenä`:
+    only if the reasoning before it holds.
+  - Points: `1+1` or `1/1` splits a row. `[1 p.]` (round brackets up to autumn 2024) is also earned through the next
+    row when that one is right. `Alkupiste(itä)` is given only when nothing else was earned. `max N` is what an answer
+    of that type gets when it has no other mistakes. `Vastaus riittää`: the right answer needs no reasoning.
+  - Follow-through: a calculation error costs points on its own row; later rows can still be earned with the student's
+    own numbers, unless `täsmälleen` or `STOP` says otherwise.
+  - Precision: unless the criteria say otherwise, one significant figure more or fewer than the HVP's answer is fine.
+  - The standard deductions, which come second to the task's own criteria: right answer in the wrong form, precision or
+    unit −1; not simplified −2 in a simplification task and −1 elsewhere; copying error −1; rounding too early −1;
+    incomplete notation −1, missing explanations −1 and a lot of irrelevant work −1 (each at most once); obvious
+    typing errors 0. Several can apply to one task, but points already earned aren't lost.
+  - Physics, one word: YTL deducts one point per answer when the significant figures differ from the HVP's;
+    `subjects/physics.md` says it "may". The rest of the physics rules and the exam structures match YTL.
+- **PT6 P1 bug (read): the chemistry prompt contradicts YTL on follow-through, and is thin.**
+  `subjects/chemistry.md` lets later steps earn points after a wrong reaction equation. YTL stops the points when a
+  central chemical principle is missing or wrong (*ei-VSE*): a stoichiometry error, the wrong limiting reactant or a
+  wrong substance in the equation. After other mistakes the points go on (*VSE*). Fix that rule and add the rest of
+  YTL's general chemistry rules:
+  - Deductions of 0–3 p.: 0 for rounding or copying errors that don't change the result; −1 for those that do and for
+    one small mistake in a structural formula; −2 for unit conversions, a systematic mistake in a structural formula
+    and other larger mistakes that don't break a chemical principle.
+  - Equations: smallest whole-number coefficients, no oxidation numbers, states given. Organic equations use structural
+    formulas and need no states. Every way of drawing a structural formula is accepted.
+  - Calculations: how the result was reached must be clear, but long intermediate steps aren't needed, and CAS is
+    allowed. Results have the precision of the given values, with units.
+  - Graphs: axis names, units and scale, a suitable line, and the points that matter marked (the equivalence point, the
+    tangent used for a rate). Essays: macroscopic, microscopic and symbolic level, and use of the material given.
+  - The exam's structure, as in `physics.md` (1 + 4 of 7 + 2 of 3 tasks; 20, 15 and 20 p.; 120 p. in all).
+- **PT4 P2: explain the extension's markers.** The answer text contains `[kuva N]` where screenshot N was pasted,
+  `[2.1]` labels when one HVP covers several answer fields, and `(tyhjä)` for an empty field
+  (`extension/src/extract.ts`). The prompt says only that the images come "after the text", in answer order. Say what
+  each marker means. **Don't**
+  write that image N is the N-th attachment: `loadImages` leaves out a screenshot it can't read, so with `[kuva 2]`
+  missing, `[kuva 3]` is the second attachment. When `buildTypedAnswerUserPrompt` counts more markers than
+  `imageCount`, it says how many are missing and that the numbers may not match, and asks the model to name it in
+  `confidenceNotes`. Test: three markers and two images.
 
 ### E.2 Simplification
 
@@ -492,24 +549,25 @@ app and panel code that the references below point to, so find the code by name,
 
 ### E.3 Guesses: measure first
 
-- **PT7 P2 add-on: an eval that shows bias and consistency.** This is the tool for everything else in this group,
-  and for the question of whether a cheaper model grades well enough. `prompts/eval/run.ts` prints only the mean
-  absolute error, over two made-up cases.
-  - Add the signed bias per subject; `--repeat N` with each case's spread (does the same answer get the same
-    score?); `--out` and `--baseline` to save a run and compare two. Real cases stay in `cases.local/`. Reading
-    corrected grades as cases (`--from-backup`) waits for T13.
-- **PT4 P2 guess: explain the extension's markers.** The answer text contains `[kuva N]` where screenshot N was
-  pasted, `[2.1]` labels when one HVP covers several answer fields, and `(tyhjä)` for an empty field
-  (`extension/src/extract.ts:215, 348-349`); the prompt only says that images come "after the text"
-  (`prompts/common-input.md:6`). Say what each marker means and that image N is the N-th attachment.
-- **PT5 P2 guess: criteria first, score last.** The output schema asks for `score` before `criteriaChecklist`
-  (`prompts/output-schema.md:12-15`), so the model names a number and then itemizes it, and L3 corrects the number
-  when the two disagree. Reorder: checklist → score → texts → skills and error type. Count the score-correction
-  notes before and after.
-- **PT6 P2 guess: chemistry rules at the level of math and physics.** `subjects/chemistry.md` has 66 lines against
-  221 for math and 343 for physics: no exam-structure block, no follow-through section of its own, nothing on graph
-  or spreadsheet screenshots. Add them from YTL's published chemistry assessment material, naming the source, after
-  adding chemistry eval cases.
+- **PT7 P2 add-on, on hold: an eval that shows bias and consistency.** This is the tool for everything else in this
+  group, and for the question of whether a cheaper model grades well enough. It waits until the main user has gathered
+  answers with trusted points (a teacher's or a real exam's), about 10–15 or more. `prompts/eval/run.ts` prints only
+  the mean absolute error, over two made-up cases. The proposed design:
+  - **Separate from the real grades.** Today every eval grade is saved like any other, so it also lands in Practice
+    and Skills. The run starts its own server on a free port with an in-memory store (`createApp({ store })`), no
+    sync. `--server` stays for the old way.
+  - **Cases from the user's own grades.** `--make-cases <export file>` writes one case per grade of an Export with
+    text only (screenshots aren't stored) to the gitignored `cases.local/`, with an empty `trueScore` to fill in. Math
+    cases can also be built from YTL's instructions, which list typical mistakes with their points.
+  - **Repeats and direction.** `--repeat N` (default 3), a few at a time; per subject the average error, the signed
+    bias and each case's spread. The spread needs no `trueScore`.
+  - **Comparing.** `--out` and `--baseline`. A prompt change is measured alone and kept only if neither the error nor
+    the spread gets worse.
+  - Thinking mode ignores `temperature`, so repeats do vary. DeepSeek charges double on weekdays 01–04 and 06–10 UTC.
+- **PT5 P2 guess, waits for PT7: criteria first, score last.** The output schema asks for `score` before
+  `criteriaChecklist` (`prompts/output-schema.md`). Reorder: checklist → score → texts → skills and error type. Expect
+  little: both models think before they write the JSON, and L3 already corrects a score that doesn't match the
+  criteria. Count the score-correction notes before and after.
 - **L13: dropped.** It was about Gemini's output limit and response schema; Gemini is benched (T25).
 - **L14 P3 guess: retry a dropped connection once.** A network error has no HTTP status, so `callWithRetry` throws
   at once (`server/grading/retry.ts:42`) and the cascade jumps to the next model. Retry once after about a second.
@@ -551,14 +609,26 @@ Pick from here when you want a feature; none of it fixes anything.
 - **U8 P3 add-on: moving around.** Previous and next task of the same exam on the grade page (also ← and →); the
   Answers filters kept in the URL (`#/answers?subject=physics&q=…`; `parseHash` reads only the path,
   `app/router.ts:12`).
-- **U9 P2 add-on: dark mode in the app.** Follows `prefers-color-scheme`, with a toggle next to FI / EN that is
-  remembered. Wanted by the main user, so it is the first UI item to pick; do it with X6 so the panel matches. Since
-  the redesign it means a dark version of the graphite palette: the tokens are in `app/index.css`, but white
-  (`#ffffff`) is also written directly in several rules there, and those have to become tokens first.
+- **U9 P1 add-on: dark mode in the app.** Wanted by the main user; Round 4, with X6. A control next to FI / EN:
+  system (default), light, dark, remembered in the browser and set before the first paint, so a dark page doesn't
+  flash white.
+  - Colours: the tokens in `app/index.css` get dark values, and a new token `paper` (white, dark `#17171a`) replaces
+    every `bg-white`, `#ffffff` and `bg-white/95`. Text on an `ink` fill becomes `paper`; text on the accent stays
+    white. Set `color-scheme`, so scrollbars and form fields follow.
+  - Dark values, shared with X6 (contrast on `paper` in brackets; text needs 4.5): `ink #f2f2f4` (16.0), `ink-2
+    #cbccd2` (11.2), `muted #a5a7af` (7.5), `faint #7f818a` (4.6), `line #37373d`, `tint #232327`. The accent stays
+    `#b8500f` with white text (5.0) in both. `faint` on `tint` is only 4.0, so text there uses `muted`.
+  - Check every page in both themes, with the charts, the point blocks, KaTeX, the dot pattern, toasts and the update
+    bar. The README's screenshots stay light.
 - **X5 P3 add-on: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
   shows them (`renderResult`, `extension/src/panel.ts:524`; `attemptSummary` and `errorClassLabel` exist).
-- **X6 P2 add-on: the panel on dark pages** (with U9). The card's colours are fixed light (`STYLES`,
-  `extension/src/panel.ts:79`).
+- **X6 P1 add-on: the panel follows Valkolakki's own dark mode** (with U9). Valkolakki has one (its "Teematin" menu)
+  and its CSS sets the page's `color-scheme` from `--color-scheme`, so the panel needs no setting of its own. That was
+  read from its CSS; check it on the real page with the theme switched before relying on it. Add
+  `color-scheme: inherit` after `all: initial` on `:host` (without it the panel stays light; tried in Chrome), and make
+  each colour in `C` and each literal in `STYLES` `light-dark(<light>, <dark>)` with U9's dark values, the light value
+  first as the fallback for Chrome before 123. `options.html` follows the system. Test on a fixture page with
+  `--color-scheme: dark` on `<html>`, and switch it while the panel is open.
 - **X7 P3 add-on: grade all open tasks.** With several HVPs open, one button grades them one after another,
   reading the page only.
 
@@ -593,7 +663,10 @@ Pick from here when you want a feature; none of it fixes anything.
 | after 2 | 1 (app) | Swap the app's temporary stand-ins (`app/lib/pending-domain.ts`) for the domain exports merged in Round 2 |
 | 3 (done, prompts not run) | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
 | after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
-| later | from the wishlist | U10 with the next app and extension work (small, no contract change). T15 first if errors in English bother anyone (it needs a contract PR). Then any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
+| 4 (next) | 3 in parallel, then 1 (infra) | **app** U9, U10's app half · **extension** X6, U10's README half · **prompts** PT8, PT6, PT4. Infra: README, minor version bump (dark mode is a feature) |
+| 5 | 1 (server) | L14, L15, L17 |
+| when there are graded answers | 1 (prompts) | PT7, then PT5 |
+| later | from the wishlist | Any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
 
 ## Verification
 
@@ -616,7 +689,10 @@ Pick from here when you want a feature; none of it fixes anything.
 
   Simplification (T25, L19, L20, S12) changes no behavior except the ones its item names: the existing tests pass
   unchanged apart from moved or deleted ones, and with `GEMINI_API_KEY` set a grade still falls back to Gemini when
-  DeepSeek fails. Prompt changes (PT4, PT5) come with eval results before and after, or they wait.
+  DeepSeek fails.
+- **Round 4:** screenshots of every page and the panel in both themes, and no text under 4.5 : 1
+  contrast in the dark one. The PR of the prompt changes (PT8, PT6, PT4) quotes the YTL rule each line comes from, and
+  the snapshot diff shows nothing else. PT5 comes with eval results before and after, or it waits.
 - **After each round's merges:** `npm run verify` passes on `main`. As a smoke test, grade one sample answer with
   `curl -X POST 127.0.0.1:3000/api/grade-answer` (with an API key set) and check it in the app and in the extension
   panel.

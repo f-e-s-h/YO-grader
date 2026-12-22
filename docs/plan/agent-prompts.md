@@ -12,8 +12,10 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | **Done**, except prompts (optional, not run) |
 | After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | **Done**, infra included (0.5.0) |
 
-**With 3 agents:** paste the server, prompts and domain prompts into one session, replace their lane names with
-`backend`, and run that next to app and extension.
+| Round 4 | [app](#round-4-app) · [extension](#round-4-extension) · [prompts](#round-4-prompts) | **Next**: 3 agents in parallel, no contract PR first, then infra for the README and the version |
+
+**With 3 agents (Rounds 1–3):** paste the server, prompts and domain prompts into one session, replace their lane names
+with `backend`, and run that next to app and extension.
 
 **Merging:** merge a round's PRs in any order once CI is green. If the lane check fails on a PR, ask that agent to
 move the out-of-lane change into its PR description under `Needs:` instead.
@@ -589,6 +591,8 @@ titled "[extension] Round 3: skipped screenshots reported, the right start hint,
 
 ## Round 3: prompts (optional)
 
+**Replaced:** PT4 is in Round 4, and PT7 and PT5 wait for graded answers. The design of PT7 is in `IMPROVEMENTS.md` E.3.
+
 Run this one only if you want to work on grading quality. Nothing in it fixes a confirmed bug, and every change after
 PT7 needs an API key and eval runs to show it helps.
 
@@ -646,4 +650,75 @@ Do:
 
 Before finishing: npm run verify, npm run lane:check -- server. Push and open a PR titled "[server] After Round 3:
 one skill-tag rule".
+~~~
+
+---
+
+## Round 4: app
+
+~~~text
+You are the app-lane agent for YO Grader, Round 4. Lane: app. You may edit only files under app/.
+
+Read first: CLAUDE.md, app/CLAUDE.md, and in docs/plan/IMPROVEMENTS.md Part E: U9 (E.4) and U10 (Status after Round 3).
+
+Do, one item per commit:
+- U9: dark mode, with the tokens, the dark values and the light / dark / system control described there. Use the dark
+  values as given: the extension agent uses the same ones at the same time. Texts in fi and en.
+- U10, app half: remove the EXTENSION_ID tip from Setup (keep the "test the connection" sentence), and make the
+  server-down, first-steps and extension-install texts fit the install. Remember installKind from the last /api/health
+  in the browser; show Start YO Grader.bat for a portable copy, npm run dev for a git checkout, both when unknown.
+
+Tests: the theme choice (stored, system, before the first paint) and the start hints for each install kind. Check every
+page with Playwright in both themes against local fixture data (uncommitted). Text contrast in the dark theme is at
+least 4.5 : 1.
+
+Before finishing: npm run verify, npm run lane:check -- app. Push and open a PR titled "[app] Round 4: dark mode, and
+start hints that fit the install", with light and dark screenshots.
+~~~
+
+## Round 4: extension
+
+~~~text
+You are the extension-lane agent for YO Grader, Round 4. Lane: extension. You may edit only files under extension/, and
+not the version in manifest.json.
+
+Read first: CLAUDE.md, extension/CLAUDE.md, and in docs/plan/IMPROVEMENTS.md Part E: X6 and U9 (E.4) and U10 (Status
+after Round 3).
+
+Do, one item per commit:
+- X6: the panel follows the page's color-scheme and the Options page follows the system, with U9's dark values as given:
+  the app agent uses the same ones at the same time. No new setting.
+- U10, extension half: extension/README.md no longer asks for EXTENSION_ID in .env, and says that an empty one accepts
+  only YO Grader's own extension (L11).
+
+Tests (Playwright): the panel is light on a light page and dark on a page with --color-scheme: dark, also when the page
+switches while the panel is open; text contrast is at least 4.5 : 1 in the dark one; the point blocks' waiting wave
+shows.
+
+Before finishing: npm run verify (including test:extension), npm run lane:check -- extension. Push and open a PR titled
+"[extension] Round 4: the panel follows Valkolakki's dark mode", with light and dark screenshots.
+~~~
+
+## Round 4: prompts
+
+~~~text
+You are the prompts-lane agent for YO Grader, Round 4. Lane: prompts. You may edit only files under prompts/.
+
+Read first: CLAUDE.md, prompts/CLAUDE.md, in docs/plan/IMPROVEMENTS.md E.1 "Prompts, checked against YTL's scoring
+instructions" (PT8, PT6, PT4), and extension/src/extract.ts and images.ts (what the answer text and images look like;
+read only). Then read the general rules at the start of YTL's instructions for 2026-03-18_M, 2024-09-26_M,
+2026-03-20_KE and 2026-03-25_FY (the address is in the plan). If you can't open them, work from the plan and say so.
+
+Do, one item per commit:
+- PT8: YTL's scoring words, follow-through, precision and standard deductions in subjects/math-common.md; the one-word
+  physics fix. Remove or change any general sentence that contradicts them.
+- PT6: the follow-through rule and the rest of YTL's general rules in subjects/chemistry.md.
+- PT4: the markers in common-input.md, and the note about missing images in buildTypedAnswerUserPrompt, with a test.
+
+Write in English like the rest of the prompts, keep the Finnish scoring words as YTL writes them, and add nothing that
+isn't in YTL's text. The task's own HVP always comes first. Don't reorder output-schema.md (PT5 waits for PT7) and
+don't touch eval/. Update the snapshots on purpose (UPDATE_SNAPSHOTS=1 npm test).
+
+Before finishing: npm run verify, npm run lane:check -- prompts. Push and open a PR titled "[prompts] Round 4: math and
+chemistry follow YTL's own scoring rules", with a table of each new rule and the YTL sentence it comes from.
 ~~~
