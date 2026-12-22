@@ -1,24 +1,10 @@
 /**
- * How grades, exams and skills are named in the UI language: "Pascalin kolmio", "Fysiikka, syksy 2025,
- * tehtävä 8", "Magnetismi & induktio".
+ * How grades and exams are named in the UI language: "Pascalin kolmio", "Fysiikka, syksy 2025, tehtävä 8".
+ * Skills are named by skillLabel in @domain/skills.
  */
 import type { RevisionGradingResult } from '@contract/types';
-import { SKILL_LABELS } from '@domain/skills';
 import type { Messages } from '../i18n/fi';
-import type { Language } from '../i18n/language';
 import { gradeDisplayTitle, gradeSubject } from './grades';
-
-/**
- * A skill's name in the UI language. The domain's labels are "English (Finnish)", e.g. "Optics (Optiikka)";
- * an unknown key is shown as it is.
- */
-export function skillName(skill: string, language: Language): string {
-  const label = SKILL_LABELS[skill];
-  if (!label) return skill;
-  const match = label.match(/^([^()]+) \(([^()]+)\)$/);
-  if (!match) return label;
-  return (language === 'fi' ? match[2] : match[1]).trim();
-}
 
 /** A grade's own name: the task's title on Valkolakki ("Pascalin kolmio"), else "Tehtävä 12". */
 export function gradeName(grade: RevisionGradingResult, t: Messages): string {
