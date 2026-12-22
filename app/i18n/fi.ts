@@ -16,14 +16,30 @@ export const fi = {
     skills: 'Taidot',
     setup: 'Asennus',
   },
-  look: {
-    button: 'Ulkoasu',
-    style: 'Tyyli',
-    styles: { graphite: 'Grafiitti', cobalt: 'Koboltti', calculator: 'Laskin' },
-    mode: 'Vaalea vai tumma',
-    modes: { light: 'Vaalea', dark: 'Tumma', auto: 'Auto' },
-    autoLight: 'Seuraa tietokoneen asetusta: nyt vaalea.',
-    autoDark: 'Seuraa tietokoneen asetusta: nyt tumma.',
+  appearance: {
+    title: 'Ulkoasu',
+    close: 'Sulje ulkoasu',
+    colour: 'Väri',
+    colours: { orange: 'Oranssi', blue: 'Sininen', own: 'Oma' },
+    hue: 'Oman värin sävy',
+    background: 'Tausta',
+    backgrounds: { light: 'Vaalea', tinted: 'Sävytetty', black: 'Musta' },
+    auto: 'Vaihda tietokoneen mukaan',
+    autoHelp: {
+      tinted: 'Vaalea, kun tietokone on vaalealla, ja sävytetty, kun se on tummalla.',
+      black: 'Vaalea, kun tietokone on vaalealla, ja musta, kun se on tummalla.',
+    },
+    motion: {
+      title: 'Liike',
+      levels: { full: 'Kaikki', subtle: 'Hillitty', off: 'Pois' },
+      help: {
+        full: 'Uusi arvio laskeutuu kriteeri kerrallaan, ja taustan valo liikkuu.',
+        subtle: 'Lyhyet siirtymät. Ei taustaliikettä.',
+        off: 'Ei animaatioita.',
+      },
+      system: 'Järjestelmän asetus *Vähennä liikettä* on päällä, joten animaatiot ovat pois.',
+    },
+    panelNote: 'Arviointipaneeli Valkolakissa käyttää samaa väriä ja liikettä. Se on vaalea tai tumma koesivun mukaan.',
   },
   load: {
     loading: 'Ladataan arvioita…',
@@ -138,21 +154,6 @@ export const fi = {
     intro:
       'Näet tästä, onko YO Grader valmis arvioimaan: vastaako palvelin, onko API-avain asetettu, miten laajennus liitetään ja synkronoidaanko arviot toiselle koneelle.',
     recheck: 'Tarkista uudelleen',
-    motion: {
-      title: 'Liike',
-      intro: 'Pisteet laskeutuvat paikoilleen, jono päivittyy, sivut vaihtuvat ja taustan valo liikkuu hitaasti.',
-      levels: {
-        full: 'Kaikki',
-        subtle: 'Hillitty',
-        off: 'Pois',
-      },
-      help: {
-        full: 'Uusi arvio laskeutuu kriteeri kerrallaan, ja taustan valo liikkuu.',
-        subtle: 'Lyhyet siirtymät. Ei taustaliikettä.',
-        off: 'Ei animaatioita.',
-      },
-      system: 'Järjestelmän asetus *Vähennä liikettä* on päällä, joten animaatiot ovat pois.',
-    },
     checking: 'Tarkistetaan…',
     server: {
       title: 'Palvelin',

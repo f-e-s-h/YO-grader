@@ -8,13 +8,17 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { applyLook, isDark, loadLook, Look, saveLook } from '../lib/look';
+import { Background, Colour, SHARED_LOOK_ATTRIBUTE, SharedLook } from '@domain/palettes';
+import { applyLook, loadLook, Look, pickBackground, saveLook, setAuto, shownBackground } from '../lib/look';
+import { useMotion } from './useMotion';
 
 interface LookValue {
   look: Look;
-  /** Whether the dark colours show now. */
-  dark: boolean;
-  setLook: (change: Partial<Look>) => void;
+  /** The background that shows now (`auto` follows the computer). */
+  background: Background;
+  setColour: (colour: Partial<Colour>) => void;
+  setBackground: (background: Background) => void;
+  setFollowSystem: (auto: boolean) => void;
 }
 
 const LookContext = createContext<LookValue | null>(null);
@@ -33,9 +37,13 @@ function darkQuery(): MediaQueryList | undefined {
     : undefined;
 }
 
-/** Holds the style and light / dark choice and puts its colours on <html> before the page paints. */
+/**
+ * Holds the look and puts its colours on <html> before the page paints. Also leaves the colour and the motion setting
+ * on `<html data-yo-look>` for the browser extension, whose panel follows them. Goes inside `MotionProvider`.
+ */
 export function LookProvider({ children }: { children: ReactNode }) {
-  const [look, setLookState] = useState<Look>(() => loadLook(browserStorage()));
+  const { saved: motion } = useMotion();
+  const [look, setLook] = useState<Look>(() => loadLook(browserStorage()));
   const [systemDark, setSystemDark] = useState(() => darkQuery()?.matches ?? false);
 
   useEffect(() => {
@@ -46,20 +54,26 @@ export function LookProvider({ children }: { children: ReactNode }) {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  const dark = isDark(look.mode, systemDark);
+  const background = shownBackground(look, systemDark);
   useLayoutEffect(() => {
-    applyLook(document.documentElement, look, dark, browserStorage());
-  }, [look, dark]);
+    applyLook(document.documentElement, look, background, browserStorage());
+  }, [look, background]);
 
-  const setLook = useCallback((change: Partial<Look>) => {
-    setLookState((current) => {
-      const next = { ...current, ...change };
-      saveLook(browserStorage(), next);
-      return next;
-    });
-  }, []);
+  useEffect(() => saveLook(browserStorage(), look), [look]);
 
-  const value = useMemo(() => ({ look, dark, setLook }), [look, dark, setLook]);
+  useEffect(() => {
+    const shared: SharedLook = { accent: look.accent, hue: look.hue, dark: look.dark, motion };
+    document.documentElement.setAttribute(SHARED_LOOK_ATTRIBUTE, JSON.stringify(shared));
+  }, [look, motion]);
+
+  const setColour = useCallback((colour: Partial<Colour>) => setLook((l) => ({ ...l, ...colour })), []);
+  const setBackground = useCallback((next: Background) => setLook((l) => pickBackground(l, next)), []);
+  const setFollowSystem = useCallback((auto: boolean) => setLook((l) => setAuto(l, auto, systemDark)), [systemDark]);
+
+  const value = useMemo(
+    () => ({ look, background, setColour, setBackground, setFollowSystem }),
+    [look, background, setColour, setBackground, setFollowSystem]
+  );
   return <LookContext.Provider value={value}>{children}</LookContext.Provider>;
 }
 

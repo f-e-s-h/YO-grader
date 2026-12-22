@@ -1,13 +1,17 @@
-import { useEffect, useState } from 'react';
+import { RefObject, useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { Language, LANGUAGES } from '../i18n/language';
 import { routeHash } from '../router';
-import { AppearanceMenu } from './AppearanceMenu';
+import { APPEARANCE_PANEL_ID } from './AppearancePanel';
 
 export type NavigationPage = 'practice' | 'answers' | 'skills' | 'setup';
 
 interface NavigationProps {
   currentPage: NavigationPage;
+  /** Whether the Appearance panel is open. */
+  appearanceOpen: boolean;
+  onToggleAppearance: () => void;
+  appearanceButton: RefObject<HTMLButtonElement | null>;
 }
 
 /** Shared by the header and every page, so they line up (U6). Desktop only: one width, roomy margins. */
@@ -52,7 +56,7 @@ function useScrolled(): boolean {
   return scrolled;
 }
 
-export function Navigation({ currentPage }: NavigationProps) {
+export function Navigation({ currentPage, appearanceOpen, onToggleAppearance, appearanceButton }: NavigationProps) {
   const { t } = useI18n();
   const scrolled = useScrolled();
   const pages: { id: Exclude<NavigationPage, 'setup'>; label: string }[] = [
@@ -113,7 +117,22 @@ export function Navigation({ currentPage }: NavigationProps) {
         >
           {t.nav.setup}
         </a>
-        <AppearanceMenu />
+        <button
+          ref={appearanceButton}
+          type="button"
+          id="nav-appearance"
+          aria-expanded={appearanceOpen}
+          aria-controls={APPEARANCE_PANEL_ID}
+          onClick={onToggleAppearance}
+          className={`-mx-1.5 flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[15px] ${
+            appearanceOpen ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
+          }`}
+        >
+          <span aria-hidden="true" className="pb-row-sm">
+            <span className="pb pb-half" />
+          </span>
+          {t.appearance.title}
+        </button>
         <LanguageToggle />
       </div>
     </header>

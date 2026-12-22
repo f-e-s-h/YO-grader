@@ -10,11 +10,11 @@ import 'katex/dist/katex.min.css';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider>
-      <LookProvider>
-        <MotionProvider>
+      <MotionProvider>
+        <LookProvider>
           <App />
-        </MotionProvider>
-      </LookProvider>
+        </LookProvider>
+      </MotionProvider>
     </I18nProvider>
   </StrictMode>
 );

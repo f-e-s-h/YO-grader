@@ -10,7 +10,9 @@ import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingI
 import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
+import { isOnDarkPage } from './pageTheme';
 import { lastInstallKind, startCommand } from './startHint';
+import { paletteFor } from '@domain/palettes';
 import type { BugReportRequest, RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
 import { DEFAULT_SETTINGS } from './messages';
@@ -245,6 +247,16 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   if (!running.has(panel)) panel.showResult(revision, { stale, skippedImages: skippedImages(revision) });
 }
 
+/** The student's colour from the app, light or dark like the page around the panel. */
+function applyLook(panel: PanelHandle) {
+  const { look } = settings;
+  panel.setPalette(paletteFor(look, isOnDarkPage(panel.host.parentElement) ? look.dark : 'light'));
+}
+
+function applyLookToAll() {
+  for (const panel of panels.values()) applyLook(panel);
+}
+
 function attach(gradingInstruction: Element) {
   let panel: PanelHandle;
   // Set once the answer has been sent: from then on the server may finish the grade even if we stop waiting.
@@ -271,6 +283,7 @@ function attach(gradingInstruction: Element) {
   };
   panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl, sendReport, settings.motion);
   gradingInstruction.after(panel.host);
+  applyLook(panel);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});
 }
@@ -310,7 +323,7 @@ function scheduleScan() {
   }, 150);
 }
 
-/** E1: a language (or address, or motion) change in Options reaches every open panel at once, without a reload. */
+/** E1: a language or address change in Options, or a new look from the app (`appLook.ts`), reaches every open panel at once, without a reload. */
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string) {
   if (areaName !== 'sync') return;
   if (changes.serverUrl && typeof changes.serverUrl.newValue === 'string') {
@@ -321,10 +334,29 @@ function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>
     settings.motion = changes.motion.newValue as Settings['motion'];
     for (const panel of panels.values()) panel.setMotion(settings.motion);
   }
+  if (changes.look?.newValue && typeof changes.look.newValue === 'object') {
+    settings.look = { ...DEFAULT_SETTINGS.look, ...(changes.look.newValue as Settings['look']) };
+    applyLookToAll();
+  }
   const language = changes.language?.newValue;
   if (language !== 'fi' && language !== 'en') return;
   settings.language = language as UiLanguage;
   for (const panel of panels.values()) panel.setLanguage(settings.language);
+}
+
+/**
+ * X6: when the exam page switches between light and dark, open panels switch with it. A theme can fade in, so the page
+ * is looked at once more after that.
+ */
+function watchPageTheme() {
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const update = () => {
+    timers.splice(0).forEach(clearTimeout);
+    if (panels.size > 0) timers.push(setTimeout(applyLookToAll, 50), setTimeout(applyLookToAll, 700));
+  };
+  const observer = new MutationObserver(update);
+  for (const el of [document.documentElement, document.body]) if (el) observer.observe(el, { attributes: true });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
 }
 
 async function main() {
@@ -336,6 +368,7 @@ async function main() {
     attributes: true,
     attributeFilter: ['class'],
   });
+  watchPageTheme();
   scan();
 }
 

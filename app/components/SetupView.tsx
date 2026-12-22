@@ -1,20 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
-  RefreshCw,
-  Server,
-  KeyRound,
-  Puzzle,
-  Cloud,
-  Download,
-  Sparkles,
-} from 'lucide-react';
+import { CheckCircle2, XCircle, HelpCircle, RefreshCw, Server, KeyRound, Puzzle, Cloud, Download } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
-import { useMotion } from '../hooks/useMotion';
 import { describeProviders, HealthSummary, readHealth } from '../lib/health';
-import { MOTION_LEVELS } from '../lib/motion';
 import { InlineText } from './InlineText';
 import { Notice } from './Notice';
 import { BUTTON_SM, FACTS, HELP, PAGE_LEAD, PAGE_TITLE, PANEL } from './ui';
@@ -61,57 +48,10 @@ function KeyStatus({ value }: { value: boolean | null }) {
   );
 }
 
-/** The motion setting: three choices, saved in this browser. The system's Reduce motion setting wins. */
-function MotionCard() {
-  const { t } = useI18n();
-  const m = t.setup.motion;
-  const { saved, systemReduce, setMotion } = useMotion();
-  return (
-    <Card icon={<Sparkles className="h-5 w-5" />} title={m.title}>
-      <p className="m-0 text-ink-2">{m.intro}</p>
-      <div role="radiogroup" aria-label={m.title} className="grid grid-cols-3 gap-3">
-        {MOTION_LEVELS.map((level) => {
-          const on = saved === level;
-          return (
-            <button
-              key={level}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => setMotion(level)}
-              className={`flex cursor-pointer flex-col items-start gap-1 rounded-[10px] border px-4 py-3 text-left ${
-                on ? 'border-ink bg-tint' : 'border-line bg-raised hover:bg-tint'
-              }`}
-            >
-              <span className="flex items-center gap-2 font-semibold text-ink">
-                <span
-                  className={`flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] ${
-                    on ? 'border-ink' : 'border-faint'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {on && <span className="h-2 w-2 rounded-full bg-ink" />}
-                </span>
-                {m.levels[level]}
-              </span>
-              <span className="text-[15px] text-muted">{m.help[level]}</span>
-            </button>
-          );
-        })}
-      </div>
-      {systemReduce && (
-        <Notice kind="info">
-          <InlineText text={m.system} />
-        </Notice>
-      )}
-    </Card>
-  );
-}
-
 /**
  * T10: the #/setup "Setup check" page: is the server answering (and which version), whether the DeepSeek key is set
  * (yes / no only, from GET /api/health; Gemini shows only while its key is set, T25), updates (T11, `UpdatesCard`),
- * syncing with another computer (0.3.0, `SyncCard`), how to connect the browser extension, and the motion setting.
+ * syncing with another computer (0.3.0, `SyncCard`) and how to connect the browser extension.
  * Works while the grades fail to load, which is when it is needed most.
  */
 export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
@@ -231,8 +171,6 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
             <InlineText text={s.extension.rebuild} />
           </p>
         </Card>
-
-        <MotionCard />
       </div>
     </div>
   );

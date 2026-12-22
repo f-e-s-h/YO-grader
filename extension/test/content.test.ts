@@ -418,7 +418,7 @@ test('X1 + E1: result sections collapse, criteria open; a language switch keeps 
   await page.close();
 });
 
-test('point blocks: a waiting wave while grading, a new grade lands block by block; Options can turn motion off', async () => {
+test('point blocks: a waiting wave while grading, a new grade lands block by block; motion can be off', async () => {
   const { page, panel } = await openChemistry('fi');
   await panel.locator('button.grade').click();
   // While grading: empty blocks breathing in a wave next to the stage, hidden from screen readers.
@@ -451,10 +451,49 @@ test('point blocks: a waiting wave while grading, a new grade lands block by blo
   assert.equal(await panel.locator('.hero .pb.land-signature').count(), 0);
   assert.equal(await panel.locator('.score.score-pop').count(), 0);
 
-  // Motion from Options reaches the open panel.
+  // The motion setting from the app reaches the open panel.
   assert.equal(await panel.locator('.card').getAttribute('data-motion'), 'full');
   await page.evaluate(() => (window as any).chrome.storage.sync.set({ motion: 'off' }));
   assert.equal(await panel.locator('.card').getAttribute('data-motion'), 'off');
+  await page.close();
+});
+
+test("X6: the panel has the app's colour, and is light or dark like the exam page around it", async () => {
+  const { page, panel } = await openChemistry('fi');
+  const colours = () =>
+    panel.locator('.card').evaluate((card: HTMLElement) => ({
+      card: getComputedStyle(card).backgroundColor,
+      button: getComputedStyle(card.querySelector('button.grade')!).backgroundColor,
+    }));
+  const orange = { card: 'rgb(255, 255, 255)', button: 'rgb(184, 80, 15)' };
+  assert.deepEqual(await colours(), orange);
+
+  // A new look from the app reaches the open panel; a light page keeps it light.
+  const look = { accent: 'blue', hue: 185, dark: 'black' };
+  await page.evaluate((l: object) => (window as any).chrome.storage.sync.set({ look: l }), look);
+  assert.deepEqual(await colours(), { card: 'rgb(255, 255, 255)', button: 'rgb(37, 101, 157)' });
+
+  // The exam page turns dark, then light again.
+  const paint = (background: string) =>
+    page.evaluate((b: string) => {
+      const style = document.getElementById('theme') ?? document.head.appendChild(document.createElement('style'));
+      style.id = 'theme';
+      style.textContent = `* { background-color: transparent !important; } body { background-color: ${b} !important; }`;
+      document.body.setAttribute('data-theme', b);
+    }, background);
+  const cardIs = (colour: string) =>
+    page.waitForFunction(
+      (c: string) => {
+        const host = document.querySelector('[data-yo-grader]')!;
+        return getComputedStyle(host.shadowRoot!.querySelector('.card')!).backgroundColor === c;
+      },
+      colour,
+      { timeout: 3000 }
+    );
+  await paint('#15171a');
+  await cardIs('rgb(13, 13, 15)');
+  await paint('#ffffff');
+  await cardIs('rgb(255, 255, 255)');
   await page.close();
 });
 
@@ -514,6 +553,9 @@ test('X3: the Options page shows its labels in the saved language and follows th
   });
   await page.click('#save');
   assert.match(await page.textContent('#status'), /^Tallennettu\./);
+  // The look and motion are the app's: saving this page leaves them alone.
+  const stored = await page.evaluate(() => (window as any).chrome.storage.sync.get({}));
+  assert.deepEqual(Object.keys(stored).sort(), ['language', 'serverUrl']);
   await page.close();
 });
 

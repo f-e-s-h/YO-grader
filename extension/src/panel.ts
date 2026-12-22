@@ -7,7 +7,7 @@ import katex from 'katex';
 import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
 import { criterionBlocks, gradePointBlocks, POINT_BLOCK_LIMIT, type PointBlock } from '@domain/pointBlocks';
-import { DEFAULT_STYLE, paletteFor, paletteVars, type Palette } from '@domain/palettes';
+import { DEFAULT_COLOUR, paletteFor, paletteVars, type Palette } from '@domain/palettes';
 import type { GraderInfo, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 import { FONT_STACK, registerFont } from './font';
 import { LANDING_TIMING, effectiveMotion, landing, landingMode, type LandingMode, type MotionLevel } from './landing';
@@ -84,7 +84,7 @@ const TEXT = {
   },
 } as const;
 
-/** The style's colours, as CSS variables on the card (`paletteVars`), so a new look needs no re-render. */
+/** The look's colours, as CSS variables on the card (`paletteVars`), so a new look needs no re-render. */
 const C = {
   ground: 'var(--color-ground)',
   raised: 'var(--color-raised)',
@@ -98,14 +98,11 @@ const C = {
   accent: 'var(--color-accent)',
   accentHover: 'var(--color-accent-hover)',
   onAccent: 'var(--color-on-accent)',
-  block: 'var(--color-block)',
-  blockOff: 'var(--color-block-off)',
-  blockEdge: 'var(--color-block-edge)',
 };
 
 /**
- * The YO Grader app's look: Finlandica, the chosen style's colours, the accent only on the grade button. Scores are point
- * blocks (one square per point) that land when a grade arrives. Motion follows Options and the system's Reduce
+ * The YO Grader app's look: Finlandica, and the colour picked in the app only on the grade button. Scores are point
+ * blocks (one square per point) that land when a grade arrives. Motion follows the app and the system's Reduce
  * motion setting (`data-motion` on the card).
  */
 const STYLES = `
@@ -128,13 +125,13 @@ button[hidden] { display: none; }
 
 .pb-row { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .pb-group { display: flex; gap: 4px; }
-.pb { display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid ${C.blockEdge}; background: ${C.blockOff}; }
+.pb { display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid ${C.faint}; background: ${C.ground}; }
 .pb-row-sm { gap: 8px; }
 .pb-row-sm .pb-group { gap: 3px; }
 .pb-row-sm .pb { width: 11px; height: 11px; border-radius: 3px; }
 .pb-row-wait .pb { width: 14px; height: 14px; border-radius: 4px; }
-.pb.full { background: ${C.block}; border-color: ${C.block}; }
-.pb.half { background: linear-gradient(90deg, ${C.block} 50%, ${C.blockOff} 50%); border-color: ${C.block}; }
+.pb.full { background: ${C.ink}; border-color: ${C.ink}; }
+.pb.half { background: linear-gradient(90deg, ${C.ink} 50%, ${C.ground} 50%); border-color: ${C.ink}; }
 .pb.land-subtle { animation: pb-in 220ms cubic-bezier(.2,.8,.2,1) backwards; }
 .pb.land-signature { animation: pb-pop 520ms cubic-bezier(.2,.7,.3,1) backwards; }
 .pb.wait { animation: pb-wait 1200ms ease-in-out infinite; }
@@ -143,7 +140,7 @@ button[hidden] { display: none; }
 .enter { animation: enter 280ms cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes pb-in { from { opacity: 0; transform: scale(.5); } }
 @keyframes pb-pop { 0% { opacity: 0; transform: translateY(-16px) scale(.5); } 55% { opacity: 1; transform: translateY(0) scale(1.16); } 100% { transform: none; } }
-@keyframes pb-wait { 50% { background: color-mix(in srgb, ${C.block} 16%, ${C.blockOff}); border-color: color-mix(in srgb, ${C.block} 27%, ${C.blockOff}); } }
+@keyframes pb-wait { 50% { background: color-mix(in srgb, ${C.ink} 16%, ${C.ground}); border-color: color-mix(in srgb, ${C.ink} 27%, ${C.ground}); } }
 @keyframes pb-sheen { from { background-position: 100% 0; opacity: 1; } to { background-position: 0 0; opacity: 1; } }
 @keyframes score-pop { 40% { transform: scale(1.14); } }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
@@ -373,9 +370,9 @@ export interface PanelHandle {
   ): void;
   /** The YO Grader address the "Open in YO Grader" link (T8) points to. */
   setServerUrl(serverUrl: string): void;
-  /** The motion setting from Options (full / subtle / off); the system's Reduce motion turns it off anyway. */
+  /** The motion setting from the app (full / subtle / off); the system's Reduce motion turns it off anyway. */
   setMotion(level: MotionLevel): void;
-  /** The colours to use (`paletteFor`): the style, light or dark. */
+  /** The colours to use (`paletteFor`): the student's colour, light or dark. */
   setPalette(palette: Palette): void;
 }
 
@@ -413,7 +410,7 @@ export function createPanel(
   const applyPalette = (palette: Palette) => {
     for (const [name, value] of Object.entries(paletteVars(palette))) card.style.setProperty(name, value);
   };
-  applyPalette(paletteFor(DEFAULT_STYLE, false));
+  applyPalette(paletteFor(DEFAULT_COLOUR, 'light'));
   const applyMotion = () => (card.dataset.motion = motion());
   applyMotion();
   reduceQuery?.addEventListener?.('change', applyMotion);

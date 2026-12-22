@@ -10,6 +10,7 @@ import { PageSkeleton } from './components/Skeleton';
 import { NotFound } from './components/NotFound';
 import { Toasts } from './components/Toasts';
 import { UpdateBanner } from './components/UpdateBanner';
+import { AppearancePanel } from './components/AppearancePanel';
 import { useGrades } from './hooks/useGrades';
 import { usePendingDeletes } from './hooks/usePendingDeletes';
 import { useI18n } from './i18n/I18nProvider';
@@ -46,6 +47,9 @@ export default function App() {
   const { grades, status, refreshFailed, retrying, retry, removeLocal } = useGrades();
   const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
   const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearanceButton = useRef<HTMLButtonElement>(null);
+  const closeAppearance = useCallback(() => setAppearanceOpen(false), []);
   useScrollRestore(route);
   const listRoute = useListRoute(route);
 
@@ -99,23 +103,31 @@ export default function App() {
         <div className="ambient-dots" />
         <div className="ambient-veil" />
       </div>
-      <Navigation currentPage={route.page === 'grade' ? 'answers' : route.page} />
-      <UpdateBanner />
+      <Navigation
+        currentPage={route.page === 'grade' ? 'answers' : route.page}
+        appearanceOpen={appearanceOpen}
+        onToggleAppearance={() => setAppearanceOpen((open) => !open)}
+        appearanceButton={appearanceButton}
+      />
+      <AppearancePanel open={appearanceOpen} onClose={closeAppearance} buttonRef={appearanceButton} />
+      <div className={`side-panel-page flex flex-1 flex-col ${appearanceOpen ? 'side-panel-room' : ''}`}>
+        <UpdateBanner />
 
-      <main className="relative z-[1] flex-1 pb-24 pt-12">
-        <div className={`${PAGE_WIDTH} flex flex-col gap-7`}>
-          {status === 'ready' && refreshFailed && route.page !== 'setup' && (
-            <LoadError stale retrying={retrying} onRetry={retry} />
-          )}
-          <div key={pageKey} className="page-view">
-            {content}
+        <main className="relative z-[1] flex-1 pb-24 pt-12">
+          <div className={`${PAGE_WIDTH} flex flex-col gap-7`}>
+            {status === 'ready' && refreshFailed && route.page !== 'setup' && (
+              <LoadError stale retrying={retrying} onRetry={retry} />
+            )}
+            <div key={pageKey} className="page-view">
+              {content}
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
 
-      <footer className="relative z-[1] border-t border-line py-5 px-10 text-center text-[14px] text-muted">
-        <p className="m-0">{t.app.footer}</p>
-      </footer>
+        <footer className="relative z-[1] border-t border-line py-5 px-10 text-center text-[14px] text-muted">
+          <p className="m-0">{t.app.footer}</p>
+        </footer>
+      </div>
 
       <Toasts pending={pending} failed={failed} onUndo={undo} onDismissFailure={dismissFailure} />
     </div>
