@@ -28,8 +28,9 @@ round are in [`agent-prompts.md`](agent-prompts.md).
    (Part E); the prompts agent is optional (PT7, then PT4–PT5 only with eval results). When their PRs are merged, run
    one app agent and one server agent for the halves that need Round 3's domain exports, then infra for the README.
    **Done** in 0.5.0, except the optional prompts agent: see "Status after Round 3" in Part E.
-7. **Round 4** (dark mode, the prompts against YTL's own rules, old hints; no contract PR first): run the app,
-   extension and prompts agents in parallel, then infra for the README.
+7. **Round 4** (no contract PR first), on two branches. **Dark mode** (U9 and X6) alone on its own branch, merged
+   first. **The rest** on another branch: PT8, PT6 and PT4 can start at any time, U10 only after the dark mode merge,
+   because both change the Setup page, `LoadError.tsx` and the app's texts. Infra's README update goes with the rest.
 8. **Round 5** (server housekeeping): L14, L15 and L17, one server agent.
 9. **When there are answers with trusted points:** PT7, then PT5 (E.3).
 10. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
@@ -346,7 +347,7 @@ tandem item.
 | **Done** | L9, L10, L11, L12, L19, L20 (server) · S7, S10, S12 (domain) · U7 (app) · E4, X4 (extension) · T25 (all lanes; README, `.env.example` and setup texts in 0.5.0) |
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
-| **Next: Round 4** | U9, X6, U10 (below), PT6, PT8, PT4 |
+| **Next: Round 4** | Dark mode, on its own branch: U9, X6. The rest, on another: PT8, PT6, PT4, then U10 (below) |
 | **After that: Round 5** | L14, L15, L17 |
 | **On hold** | PT7 until there are answers with trusted points, and PT5 until PT7 can measure it |
 | **Open: wishlist** | Everything else in E.4 |
@@ -663,7 +664,8 @@ Pick from here when you want a feature; none of it fixes anything.
 | after 2 | 1 (app) | Swap the app's temporary stand-ins (`app/lib/pending-domain.ts`) for the domain exports merged in Round 2 |
 | 3 (done, prompts not run) | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
 | after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
-| 4 (next) | 3 in parallel, then 1 (infra) | **app** U9, U10's app half · **extension** X6, U10's README half · **prompts** PT8, PT6, PT4. Infra: README, minor version bump (dark mode is a feature) |
+| 4, dark mode (next) | 1 (lanes `app` and `extension`), its own branch | U9, X6 |
+| 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 at any time. After the dark mode merge: U10, then the README (dark mode, U10) |
 | 5 | 1 (server) | L14, L15, L17 |
 | when there are graded answers | 1 (prompts) | PT7, then PT5 |
 | later | from the wishlist | Any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
