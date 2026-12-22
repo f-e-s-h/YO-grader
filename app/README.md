@@ -58,7 +58,7 @@ only (`<LatexText rich={false}>`).
 | `i18n/fi.ts`, `i18n/en.ts`    | Every UI string (Finnish is the default); `I18nProvider`, `useI18n` |
 | `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus   |
 | `hooks/usePendingDeletes.ts`  | Delete with Undo (DELETE after `UNDO_DELAY_MS`)                 |
-| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`), names of grades, exams and skills in the UI language (`names.ts`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`) |
+| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`), names of grades and exams in the UI language (`names.ts`; skills are named by `skillLabel` from `@domain/skills`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`) |
 | `hooks/useMotion.tsx`         | `MotionProvider` and `useMotion`: the motion setting, the system's Reduce motion, `data-motion` on `<html>` |
 | `hooks/useAnimatedList.ts`    | Keeps leaving rows for their fold-out; `useDelayedValue` (the queue waits for a landing) |
 | `components/PracticeView.tsx` | The practice page: just-graded strip, the queue, Mastered, By subject, Recently graded |

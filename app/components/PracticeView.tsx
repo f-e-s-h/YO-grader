@@ -5,13 +5,14 @@ import { formatPoints } from '@domain/grades';
 import { gradePointBlocks } from '@domain/pointBlocks';
 import { masteredTasks, newestGrades, PRACTICE_RULE, PracticeItem, practiceQueue } from '@domain/practiceQueue';
 import { PROGRESS_ROLLING_WINDOW, subjectProgress } from '@domain/progress';
+import { skillLabel } from '@domain/skills';
 import { useI18n } from '../i18n/I18nProvider';
 import { useAnimatedList, useDelayedValue } from '../hooks/useAnimatedList';
 import { useMotion } from '../hooks/useMotion';
 import { landingMode, landingSchedule } from '../lib/motion';
 import type { Messages } from '../i18n/fi';
 import type { Language } from '../i18n/language';
-import { gradeContext, gradeName, shortDate, skillName } from '../lib/names';
+import { gradeContext, gradeName, shortDate } from '../lib/names';
 import { routeHash } from '../router';
 import { EmptyState } from './EmptyState';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
@@ -135,12 +136,12 @@ function itemMeta(item: PracticeItem, t: Messages, language: Language): string {
   }
   if (!grade) return '';
   if (item.kind === 'check') return `${gradeContext(grade, t)}. ${score(grade)}, ${t.practice.unsure}.`;
-  const skill = item.skill ? ` ${skillName(item.skill.skill, language)} ${item.skill.averagePerformance} %.` : '';
+  const skill = item.skill ? ` ${skillLabel(item.skill.skill, language)} ${item.skill.averagePerformance} %.` : '';
   return `${gradeContext(grade, t)}. ${score(grade)}.${skill}`;
 }
 
 function itemTitle(item: PracticeItem, t: Messages, language: Language): string {
-  if (item.kind === 'skill' && item.skill) return skillName(item.skill.skill, language);
+  if (item.kind === 'skill' && item.skill) return skillLabel(item.skill.skill, language);
   if (!item.grade) return '';
   return item.kind === 'check' ? t.practice.checkTitle(gradeName(item.grade, t)) : gradeName(item.grade, t);
 }

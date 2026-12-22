@@ -19,7 +19,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Route, routeHash } from '../router';
 import { attemptHistory } from '@domain/attempts';
 import { errorClassLabel } from '@domain/errorClasses';
-import { gradeContext, gradeName, skillName } from '../lib/names';
+import { skillLabel } from '@domain/skills';
+import { gradeContext, gradeName } from '../lib/names';
 import { CopyDebugInfoButton, ReportProblemButton, ReportProblemForm } from './ReportProblem';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
 import { BUTTON_SM, LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE, TAG } from './ui';
@@ -338,7 +339,7 @@ export function GradeDetail({ grade, onDelete, back }: GradeDetailProps) {
                 {task.skills.map((s, i) => (
                   <Fragment key={i}>
                     <span className={TAG}>
-                      {skillName(s.skill, language)}, {t.detail.performance[s.performance] ?? s.performance}
+                      {skillLabel(s.skill, language)}, {t.detail.performance[s.performance] ?? s.performance}
                     </span>
                   </Fragment>
                 ))}

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RevisionGradingResult } from '@contract/types';
-import { examPeriod, gradeContext, gradeName, shortDate, skillName, subjectName } from './names';
+import { examPeriod, gradeContext, gradeName, shortDate, subjectName } from './names';
 import { fi } from '../i18n/fi';
 import { en } from '../i18n/en';
 
@@ -19,13 +19,6 @@ const base = fixture[0];
 function grade(overrides: Partial<RevisionGradingResult>, taskOverrides = {}): RevisionGradingResult {
   return { ...base, ...overrides, tasks: [{ ...base.tasks[0], ...taskOverrides }] };
 }
-
-test('a skill is named in the UI language; an unknown key is shown as it is', () => {
-  assert.equal(skillName('optics', 'fi'), 'Optiikka');
-  assert.equal(skillName('optics', 'en'), 'Optics');
-  assert.equal(skillName('induction', 'fi'), 'Matemaattinen induktio');
-  assert.equal(skillName('no_such_skill', 'fi'), 'no_such_skill');
-});
 
 test("a grade is named after its task's title, else its task number", () => {
   assert.equal(gradeName(grade({}, { taskTitle: 'Pascalin kolmio' }), fi), 'Pascalin kolmio');

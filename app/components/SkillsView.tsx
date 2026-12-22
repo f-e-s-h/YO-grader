@@ -1,7 +1,7 @@
 import { useMemo, useState, Fragment } from 'react';
 import { RevisionGradingResult, SkillStat, Subject } from '@contract/types';
 import { computeSkillStatistics, SKILL_THRESHOLDS } from '@domain/skillStats';
-import { SUBJECTS } from '@domain/skills';
+import { skillLabel, SUBJECTS } from '@domain/skills';
 import { formatPoints } from '@domain/grades';
 import { LatexText } from './LatexText';
 import { InlineText } from './InlineText';
@@ -11,7 +11,6 @@ import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillSta
 import { computeSkillTrends, progressSeries, PROGRESS_ROLLING_WINDOW, SkillTrendDetail } from '@domain/progress';
 import { trendDelta } from '../lib/trend';
 import { ProgressChart } from './ProgressChart';
-import { skillName } from '../lib/names';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, MoveRight, TrendingDown, TrendingUp } from 'lucide-react';
 import { LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE } from './ui';
 
@@ -262,7 +261,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
               displayedStats.map((row) => {
                 const rowKey = rowKeyOf(row);
                 const isExpanded = expandedSkill === rowKey;
-                const label = skillName(row.skill, language);
+                const label = skillLabel(row.skill, language);
                 const detailsId = `skill-details-${rowKey}`;
                 const cell = `border-b border-line py-3.5 pr-4 align-middle ${isExpanded ? 'bg-tint' : ''}`;
 

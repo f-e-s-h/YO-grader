@@ -15,7 +15,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
 - `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
   `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`). Progress and trends come from `@domain/progress`, the
-  attempt history from `@domain/attempts` and error-type labels from `@domain/errorClasses`.
+  attempt history from `@domain/attempts`, error-type labels from `@domain/errorClasses` and skill names from
+  `skillLabel(key, language)` in `@domain/skills`.
 - `components/PracticeView.tsx`: the home page, one practice queue from `@domain/practiceQueue` (retry / check /
   weak skill), the just-graded strip, Mastered, By subject and Recently graded. Grades named with `lib/names.ts`.
 - `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
