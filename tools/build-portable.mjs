@@ -147,10 +147,10 @@ if not exist ".env" (
   copy ".env.example" ".env" >nul
   echo.
   echo  First start: Notepad opens your settings file.
-  echo  Paste your DeepSeek or Gemini API key between the quotes, save, and close Notepad.
+  echo  Paste your DeepSeek API key between the quotes, save, and close Notepad.
   echo.
   echo  Ensimmainen kaynnistys: Muistio avaa asetustiedoston.
-  echo  Liita DeepSeek- tai Gemini-API-avaimesi lainausmerkkien valiin, tallenna ja sulje Muistio.
+  echo  Liita DeepSeek-API-avaimesi lainausmerkkien valiin, tallenna ja sulje Muistio.
   echo.
   start /wait notepad ".env"
 )

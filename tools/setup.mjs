@@ -118,8 +118,8 @@ export function main(root = path.resolve(path.dirname(fileURLToPath(import.meta.
   let n = 1;
   if (!keys.length) {
     lines.push(
-      `  ${n++}. Open ${createdEnv ? 'the new' : 'your'} .env file in a text editor and paste your DeepSeek or Gemini`,
-      '     API key between the quotes, e.g. DEEPSEEK_API_KEY="sk-...". See "Add your AI API key" in README.md.',
+      `  ${n++}. Open ${createdEnv ? 'the new' : 'your'} .env file in a text editor and paste your DeepSeek API`,
+      '     key between the quotes, e.g. DEEPSEEK_API_KEY="sk-...". See "Add your AI API key" in README.md.',
       ''
     );
   }

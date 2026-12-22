@@ -24,6 +24,7 @@ round are in [`agent-prompts.md`](agent-prompts.md).
 6. **Round 3** (fixes and simplification, no contract PR first): run the server, domain, app and extension agents
    (Part E); the prompts agent is optional (PT7, then PT4–PT5 only with eval results). When their PRs are merged, run
    one app agent and one server agent for the halves that need Round 3's domain exports, then infra for the README.
+   **Done** in 0.5.0, except the optional prompts agent: see "Status after Round 3" in Part E.
 7. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
 
 ---
@@ -331,6 +332,36 @@ Round 3 takes the bugs that need no contract change, and the simplification. Gue
 Add-ons wait in E.4 until picked. Within each group, logic is kept apart from UI/UX; an idea that needs both is a
 tandem item.
 
+### Status after Round 3 (checked at `ae0a38d`)
+
+| Status | Items |
+|---|---|
+| **Done** | L9, L10, L11, L12, L19, L20 (server) · S7, S10, S12 (domain) · U7 (app) · E4, X4 (extension) · T25 (all lanes; README, `.env.example` and setup texts in 0.5.0) |
+| **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
+| **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
+| **Open: leftovers** | U10 (below) |
+| **Open: needs a contract change** | T15 |
+| **Open: optional or unmeasured** | PT7, PT4, PT5, PT6, L14, L15, L17 |
+| **Open: wishlist** | Everything else in E.4 |
+| **Dropped** | L13 |
+
+L9, L10 and S7 were checked by running the original reproductions again, the rest by reading the code and its tests.
+L12's check runs in `server/sync/service.ts`, before `mergeRevisions`; `mergeRevisions` itself still trusts its input.
+
+The redesign (PR #23: the practice queue as the home page, point blocks, motion) was not in this plan. It changes the
+app and panel code that the references below point to, so find the code by name, not by line number.
+
+- **U10 P2 bug (read): old hints left in the app and one README.** Found while checking Round 3:
+  - app: the Setup page still tells the user to copy the extension's ID into `.env` (`setup.extension.idNote` in
+    `app/i18n/fi.ts` and `en.ts`). Since L11 that isn't needed. Remove the tip and keep its second sentence (test the
+    connection in the extension's options).
+  - app: the "server isn't answering" texts (`load.errorBody`, `setup.server.down`), the empty state's first step and
+    the Setup page's extension steps assume a git checkout (`npm run dev`, `npm run build:extension`). Portable users
+    need `Start YO Grader.bat` and the `extension` folder. Same fix as X4: remember `installKind` from the last
+    `/api/health`.
+  - extension: `extension/README.md` still asks for `EXTENSION_ID` in `.env` (Set up, step 2) and says an empty one
+    accepts any extension.
+
 ### E.1 Fixes
 
 #### Logic
@@ -504,8 +535,11 @@ Pick from here when you want a feature; none of it fixes anything.
 
 - **S8 P2 add-on: where the points go.** New export `pointsLostByErrorClass(grades, subject | 'all', since?)`: per
   error type, the tasks and the points lost, counting the latest grade of each task. The app card is T19.
-- **S9 P2 add-on: redo queue.** New export `redoQueue(grades, now)`: tasks whose latest grade lost at least a third
-  of the points, each due 1, 3, 7 or 21 days after its latest attempt, with the exam link. The app page is T18.
+- **S9 P3 add-on: spacing for the practice queue.** The redesign's `practiceQueue(grades)`
+  (`shared/domain/practiceQueue.ts`) already lists tasks under 70 %, low-confidence grades and weak skills, most needed
+  first, so a separate `redoQueue` isn't needed. What is missing is time: a task just failed is on top at once. Add a
+  new export (or an optional `now`) that holds a `retry` item back until it is due, 1, 3, 7 or 21 days after its latest
+  attempt depending on how many attempts it has. The app half is T18.
 - **S11 P3 add-on: skills not practised lately.** The skill average weights tasks against the skill's own newest
   task (`shared/domain/skillStats.ts:72`). New export `skillFreshness(stat, now)`: days since the last task and a
   `stale` flag (over 45 days).
@@ -518,7 +552,9 @@ Pick from here when you want a feature; none of it fixes anything.
   Answers filters kept in the URL (`#/answers?subject=physics&q=…`; `parseHash` reads only the path,
   `app/router.ts:12`).
 - **U9 P2 add-on: dark mode in the app.** Follows `prefers-color-scheme`, with a toggle next to FI / EN that is
-  remembered. Wanted by the main user, so it is the first UI item to pick; do it with X6 so the panel matches.
+  remembered. Wanted by the main user, so it is the first UI item to pick; do it with X6 so the panel matches. Since
+  the redesign it means a dark version of the graphite palette: the tokens are in `app/index.css`, but white
+  (`#ffffff`) is also written directly in several rules there, and those have to become tokens first.
 - **X5 P3 add-on: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
   shows them (`renderResult`, `extension/src/panel.ts:524`; `attemptSummary` and `errorClassLabel` exist).
 - **X6 P2 add-on: the panel on dark pages** (with U9). The card's colours are fixed light (`STYLES`,
@@ -533,9 +569,9 @@ Pick from here when you want a feature; none of it fixes anything.
 | T12 P2 | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
 | T13 P2 | **Correct a grade.** The only fix for a wrong grade is to delete or regrade it, and a known-wrong score keeps counting in Skills | `correction?: { totalScore, note?, correctedAt }` and `updatedAt?` on the grade (sync's "newer `createdAt` wins" never carries a later edit, `server/sync/merge.ts:55`); `PUT` and `DELETE /api/revisions/:id/correction` | Server: the routes, `updatedAt`, merge by `updatedAt ?? createdAt`. Domain: `effectiveScore(grade)` for skill stats and progress. Prompts: PT7's `--from-backup` | App: "Korjaa pisteet" on the grade page, a "korjattu" badge. Panel: the corrected score |
 | T14 P3 | **Open a task from the Skills page, titled in the UI language.** Evidence rows are plain text, titled "… · Task 3" even in the Finnish UI (`shared/domain/skillStats.ts:120-122`) | `SkillEvidenceItem.revisionId?`, `taskId?`, `examTitle?` | Domain fills them | App: each row links to `#/answers/<id>`, its title built from the fields |
-| T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, this month's total on Setup. Panel: the cost in the footer |
+| T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, today's and this month's totals on Setup ("today" rather than "since start", because updates restart the app). Panel: the cost in the footer |
 | T17 P2 | **Regrade from the app.** A grade keeps its text (T1), but regrading needs Valkolakki open. A second opinion from another model needs a second provider (T26) | `RevisionSubmission.mathLevel?` and `language?`; `POST /api/revisions/:id/regrade` → 202 `{ jobId }`, polled like a grade | Rebuild the request from `submission`; refuse when `imageCount > 0`, since images aren't stored | App: "Arvioi uudelleen" on the grade page |
-| T18 P2 | **Redo queue** (needs S9) | none | — | App: a "Kertaus" page (`#/review`) with the tasks due and their Valkolakki links |
+| T18 P3 | **Spacing in the practice queue** (needs S9). The page itself exists: `#/practice` | none | — | App: the queue shows what is due, and a line such as "3 tehtävää odottaa, seuraava huomenna" for the rest |
 | T19 P2 | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
 | T20 P3 | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
 | T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
@@ -555,9 +591,9 @@ Pick from here when you want a feature; none of it fixes anything.
 | between | 1 (lanes `infra` + `contract`) | Contract shapes for T1–T10, `npm run setup` (T10), `Needs:` dependencies from Round 1 PRs, root README update |
 | 2 | 5 in parallel | Each lane's half of T1–T10, plus L6's extension-ID pinning |
 | after 2 | 1 (app) | Swap the app's temporary stand-ins (`app/lib/pending-domain.ts`) for the domain exports merged in Round 2 |
-| 3 | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
-| after 3 | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
-| later | from the wishlist | T15 first if errors in English bother anyone (it needs a contract PR). Then any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
+| 3 (done, prompts not run) | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
+| after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
+| later | from the wishlist | U10 with the next app and extension work (small, no contract change). T15 first if errors in English bother anyone (it needs a contract PR). Then any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
 
 ## Verification
 

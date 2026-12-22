@@ -1,8 +1,9 @@
 # YO Grader: notes for agents
 
 YO Grader grades the answers students type in Valkolakki.com practice exams (Finnish matriculation exam: long and short
-math, physics, chemistry) against each task's HVP, using DeepSeek or Gemini. A local Express server grades and saves
-the answers, a React app shows them, and a browser extension adds the grade button to Valkolakki.
+math, physics, chemistry) against each task's HVP, using DeepSeek (Gemini is benched, T25: it works when its key is set
+but gets no new work). A local Express server grades and saves the answers, a React app shows them, and a browser
+extension adds the grade button to Valkolakki.
 
 The full plan, with every item ID (L1, PT2, S3, U1, E2, T4…), is in `docs/plan/IMPROVEMENTS.md`.
 
