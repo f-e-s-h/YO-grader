@@ -7,12 +7,13 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 
 **Key files**
 
-- `skills/index.ts`: `SUBJECTS`, `SKILLS_BY_SUBJECT`, `SKILL_LABELS`, `canonicalizeSkill`, `resolveTaskSkills`,
-  `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore`, `normalizeSkillKey`.
-- `skills/math.ts`, `skills/physics.ts`, `skills/chemistry.ts`: each subject's skill keys, labels, synonyms and
-  patterns. `skills/wordPatterns.ts`: `wordStart()`, the word-start prefix matcher for inference patterns.
+- `skills/index.ts`: `SUBJECTS`, `SKILLS_BY_SUBJECT`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`,
+  `inferTaskSkill`, `performanceFromScore`, `normalizeSkillKey`.
+- `skills/math.ts`, `skills/physics.ts`, `skills/chemistry.ts`: each subject's skill keys, synonyms and patterns.
+  `skills/labels.ts`: `skillLabel(key, 'fi' | 'en')` from one table per language, and `SKILL_LABELS` built from them
+  for older callers. `skills/wordPatterns.ts`: `wordStart()`, the word-start prefix matcher for inference patterns.
 - `skillStats.ts`: `computeSkillStatistics`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, the per-skill
-  score and recency weight. `grades.ts`: `groupByExam`, `formatPoints`, `gradeTitle`, labels.
+  score and recency weight. `grades.ts`: `groupByExam`, `formatPoints`, criterion symbols.
 - `attempts.ts`: `attemptHistory`, `attemptSummary`, `latestGradePerTask` (T2; Skills and progress count each task
   once). `progress.ts`: `progressSeries`, `subjectProgress`, `computeSkillTrends`, `TREND_RULE` (T7).
   `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:

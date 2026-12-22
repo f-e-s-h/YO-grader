@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RevisionGradingResult } from '@contract/types';
 import samples from './__fixtures__/sample-revisions.json' with { type: 'json' };
-import { formatPoints, gradeTitle, groupByExam, valkolakkiExamUrl } from './grades';
+import { formatPoints, groupByExam, valkolakkiExamUrl } from './grades';
 
 const sample = samples[0] as unknown as RevisionGradingResult;
 
@@ -73,9 +73,7 @@ test('groupByExam: newest exam first, tasks in exam order, other grades last', (
   assert.deepEqual(groupByExam([]), []);
 });
 
-test('grade titles and exam URLs', () => {
-  assert.equal(gradeTitle(sample), 'Task 12');
-  assert.equal(gradeTitle({ ...sample, tasks: [], taskLabel: 'Upload' }), 'Upload');
+test('exam URLs', () => {
   assert.equal(valkolakkiExamUrl('valkolakki:kemia/kevat-2025'), 'https://valkolakki.com/yo-kokeet/kemia/kevat-2025');
   assert.equal(valkolakkiExamUrl('kemia/kevat-2025'), undefined);
   assert.equal(valkolakkiExamUrl(undefined), undefined);

@@ -1,5 +1,5 @@
 /**
- * Physics: the skill keys, their labels, and how phrases map onto them.
+ * Physics: the skill keys and how phrases map onto them (labels: labels.ts).
  * shared/domain/skills/index.ts combines the three subjects.
  */
 import { wordStart } from './wordPatterns';
@@ -19,23 +19,6 @@ export const PHYSICS_SKILLS = [
   'experimental_methods',
   'data_analysis',
 ] as const;
-
-/** Also the labels of the lab skills chemistry shares (experimental_methods, data_analysis). */
-export const PHYSICS_SKILL_LABELS: Record<string, string> = {
-  mechanics: 'Mechanics (Mekaniikka & kinematiikka)',
-  energy: 'Energy & Work (Energia & työ)',
-  momentum: 'Momentum & Collisions (Liikemäärä & törmäykset)',
-  circular_motion: 'Circular Motion & Rotational Dynamics (Ympyräliike & pyöriminen)',
-  gravitation: 'Gravitation & Celestial Mechanics (Gravitaatio)',
-  electricity: 'Electricity & Circuits (Sähköoppi & piirit)',
-  magnetism: 'Magnetism & Electromagnetism (Magnetismi & induktio)',
-  waves: 'Waves & Oscillations (Aaltoliike & värähtely)',
-  optics: 'Optics (Optiikka)',
-  thermodynamics: 'Thermodynamics & Heat (Lämpöoppi)',
-  modern_physics: 'Modern Physics & Quantum (Moderni fysiikka & kvantti-ilmiöt)',
-  experimental_methods: 'Experimental Methods (Kokeelliset menetelmät & mittausvirheet)',
-  data_analysis: 'Data Analysis & Graphs (Mittausdatan käsittely & sovitukset)',
-};
 
 export const PHYSICS_SKILL_SYNONYMS: Record<string, string> = {
   // Mechanics (FY1, FY2, FY4)

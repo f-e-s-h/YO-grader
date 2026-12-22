@@ -1,5 +1,5 @@
 /**
- * Math (pitkä and lyhyt): the skill keys, their labels, and how phrases map onto them.
+ * Math (pitkä and lyhyt): the skill keys and how phrases map onto them (labels: labels.ts).
  * shared/domain/skills/index.ts combines the three subjects.
  */
 import { wordStart } from './wordPatterns';
@@ -17,20 +17,6 @@ export const MATH_SKILLS = [
   'proof_and_reasoning',
   'induction',
 ] as const;
-
-export const MATH_SKILL_LABELS: Record<string, string> = {
-  algebra: 'Algebra (Algebra)',
-  functions: 'Functions (Funktiot)',
-  calculus: 'Calculus (Differentiaali- ja integraalilaskenta)',
-  geometry: 'Geometry (Geometria)',
-  vectors: 'Vectors (Vektorit)',
-  trigonometry: 'Trigonometry (Trigonometria)',
-  probability: 'Probability (Todennäköisyyslaskenta)',
-  statistics: 'Statistics (Tilastotiede)',
-  numerical_methods: 'Numerical Methods (Numeeriset menetelmät)',
-  proof_and_reasoning: 'Proof & Reasoning (Matemaattinen päättely & todistaminen)',
-  induction: 'Induction (Matemaattinen induktio)',
-};
 
 /**
  * Comprehensive synonym mapping from student/AI phrasing to canonical YTL curriculum skills.

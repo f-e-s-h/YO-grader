@@ -1,11 +1,5 @@
 import { RevisionCriterionItem, RevisionGradingResult, Subject } from '@contract/types';
 
-export function subjectLabel(subject?: Subject): string {
-  if (subject === 'physics') return 'Physics';
-  if (subject === 'chemistry') return 'Chemistry';
-  return 'Math';
-}
-
 /** "valkolakki:fysiikka/kevat-2025" → https://valkolakki.com/yo-kokeet/fysiikka/kevat-2025 (see extension/src/extract.ts). */
 export function valkolakkiExamUrl(examKey?: string): string | undefined {
   const match = examKey?.match(/^valkolakki:([a-z0-9-]+)\/([a-z0-9-]+)$/);
@@ -15,12 +9,6 @@ export function valkolakkiExamUrl(examKey?: string): string | undefined {
 /** Points with a Finnish decimal comma: 4 → "4", 1.5 → "1,5". Shared with the extension's panel. */
 export function formatPoints(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',');
-}
-
-/** A grade's title: "Task 2.1" for a single-task grade (every Valkolakki grade), else its stored label. */
-export function gradeTitle(grade: RevisionGradingResult): string {
-  const taskId = grade.tasks.length === 1 ? grade.tasks[0].taskId : undefined;
-  return taskId ? `Task ${taskId}` : grade.taskLabel || 'Graded answer';
 }
 
 /** An HVP criterion's status for its checklist mark; an unknown status counts as missed. */
