@@ -79,8 +79,15 @@ export async function shrinkImage(blob: Blob): Promise<{ blob: Blob; mimeType: s
   }
 }
 
+export interface LoadedImages {
+  /** The screenshots to send, in answer order. */
+  images: AnswerImage[];
+  /** E4: how many were left out: not loadable, not shrinkable, or after the first `MAX_IMAGES`. */
+  skipped: number;
+}
+
 /** Pasted screenshots are same-origin (/ktp/authorized/screenshot/...), so the session cookie applies. */
-export async function loadImages(srcs: string[], signal?: AbortSignal): Promise<AnswerImage[]> {
+export async function loadImages(srcs: string[], signal?: AbortSignal): Promise<LoadedImages> {
   const images: AnswerImage[] = [];
   for (const src of srcs.slice(0, MAX_IMAGES)) {
     if (signal?.aborted) break;
@@ -91,8 +98,8 @@ export async function loadImages(srcs: string[], signal?: AbortSignal): Promise<
       if (!shrunk) continue;
       images.push({ mimeType: shrunk.mimeType, dataBase64: await blobToBase64(shrunk.blob) });
     } catch {
-      // A screenshot that can't be read is left out; the text says "[kuva N]" where it was.
+      // A screenshot that can't be read is left out and counted; the text says "[kuva N]" where it was.
     }
   }
-  return images;
+  return { images, skipped: srcs.length - images.length };
 }

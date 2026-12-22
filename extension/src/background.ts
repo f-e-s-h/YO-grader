@@ -6,6 +6,7 @@
  */
 import { ALLOWED_API_PATH, ApiResponse, DEFAULT_SETTINGS, ExtensionMessage } from './messages';
 import { checkForUpdatedFiles, SelfUpdateState } from './selfUpdate';
+import { rememberInstallKind } from './startHint';
 
 const VALKOLAKKI_ORIGIN = 'https://valkolakki.com';
 
@@ -69,7 +70,10 @@ async function selfUpdate() {
       now: () => Date.now(),
       fetchHealth: async () => {
         const response = await fetch(`${await serverUrl()}/api/health`, { signal: AbortSignal.timeout(5000) });
-        return response.ok ? response.json() : null;
+        if (!response.ok) return null;
+        const health = await response.json();
+        await rememberInstallKind(health); // X4: for the panel's and Options' "not responding" texts
+        return health;
       },
       getState: async () => ((await chrome.storage.local.get('selfUpdate')).selfUpdate ?? {}) as SelfUpdateState,
       setState: (selfUpdate) => chrome.storage.local.set({ selfUpdate }),

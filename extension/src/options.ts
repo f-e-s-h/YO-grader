@@ -3,6 +3,7 @@ import { isNewerVersion } from '@domain/version';
 import { registerFont } from './font';
 import { MOTION_LEVELS } from './landing';
 import { DEFAULT_SETTINGS, Settings } from './messages';
+import { lastInstallKind, rememberInstallKind, startCommand } from './startHint';
 
 type Language = Settings['language'];
 
@@ -11,7 +12,8 @@ const TEXT = {
   fi: {
     title: 'YO Grader – asetukset',
     serverLabel: 'YO Grader -palvelimen osoite',
-    serverHint: 'Käynnistä palvelin YO Grader -kansiossa:',
+    serverHint: 'Käynnistä palvelin YO Grader -kansiosta:',
+    or: 'tai',
     languageLabel: 'Kieli (palaute ja paneeli)',
     motionLabel: 'Liike paneelissa',
     motionFull: 'Kaikki',
@@ -27,18 +29,19 @@ const TEXT = {
     keys: 'API-avaimet (.env):',
     keySet: 'avain asetettu',
     keyMissing: 'ei avainta',
-    noKeys:
-      'Yhtään API-avainta ei ole asetettu: lisää DEEPSEEK_API_KEY tai GEMINI_API_KEY .env-tiedostoon ja käynnistä palvelin uudelleen.',
+    noKeys: 'API-avainta ei ole asetettu: lisää DEEPSEEK_API_KEY .env-tiedostoon ja käynnistä palvelin uudelleen.',
     oldServer: 'Palvelin ei kertonut versiotaan eikä avaimiaan (vanha YO Grader?).',
     unexpected: (status: number) => `Palvelin vastasi, mutta ei odotetusti (HTTP ${status}).`,
-    noConnection: (url: string) => `Ei yhteyttä osoitteeseen ${url}.\nOnko YO Grader käynnissä (npm run dev)?`,
+    noConnection: (url: string, start: string) =>
+      `Ei yhteyttä osoitteeseen ${url}.\nOnko YO Grader käynnissä? Käynnistä se YO Grader -kansiosta: ${start}`,
     staleExtension: (running: string, onDisk: string) =>
       `Tämä laajennus on versio ${running}, mutta YO Grader -kansiossasi on ${onDisk}. Chrome lataa laajennuksen toisesta kansiosta: avaa chrome://extensions, poista YO Grader for Valkolakki ja valitse Lataa pakkaamaton → YO Grader -kansion extension-kansio.`,
   },
   en: {
     title: 'YO Grader – options',
     serverLabel: 'YO Grader server address',
-    serverHint: 'Start the server in the YO Grader folder:',
+    serverHint: 'Start the server from the YO Grader folder:',
+    or: 'or',
     languageLabel: 'Language (feedback and panel)',
     motionLabel: 'Motion in the panel',
     motionFull: 'All',
@@ -53,10 +56,11 @@ const TEXT = {
     keys: 'API keys (.env):',
     keySet: 'key set',
     keyMissing: 'no key',
-    noKeys: 'No API key is set: add DEEPSEEK_API_KEY or GEMINI_API_KEY to .env and restart the server.',
+    noKeys: 'No API key is set: add DEEPSEEK_API_KEY to .env and restart the server.',
     oldServer: "The server didn't report its version or keys (an older YO Grader?).",
     unexpected: (status: number) => `The server answered, but not as expected (HTTP ${status}).`,
-    noConnection: (url: string) => `Can't reach ${url}.\nIs YO Grader running (npm run dev)?`,
+    noConnection: (url: string, start: string) =>
+      `Can't reach ${url}.\nIs YO Grader running? Start it from the YO Grader folder: ${start}`,
     staleExtension: (running: string, onDisk: string) =>
       `This extension is version ${running}, but your YO Grader folder has ${onDisk}. Chrome loads the extension from another folder: open chrome://extensions, remove YO Grader for Valkolakki, then Load unpacked → the extension folder inside your YO Grader folder.`,
   },
@@ -65,6 +69,7 @@ const TEXT = {
 type StaticKey =
   | 'serverLabel'
   | 'serverHint'
+  | 'or'
   | 'languageLabel'
   | 'motionLabel'
   | 'motionFull'
@@ -93,6 +98,13 @@ function applyLanguage() {
   }
 }
 
+/** X4: the start step(s) under the server address: this install's own, or both while it is unknown. */
+async function showStartHint() {
+  const kind = await lastInstallKind();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-install]'))
+    el.hidden = kind !== null && el.dataset.install !== kind;
+}
+
 function showStatus(message: string, kind: 'ok' | 'error' | 'warn') {
   statusEl.textContent = message;
   statusEl.className = kind;
@@ -100,7 +112,8 @@ function showStatus(message: string, kind: 'ok' | 'error' | 'warn') {
 
 /**
  * T10: what "Test connection" shows from `GET /api/health`: the server's version and which providers have a key
- * (booleans only; the server never sends key values). Returns the text and whether something needs fixing.
+ * (booleans only; the server never sends key values). T25: Gemini is benched, so its line is there only when a Gemini
+ * key is set. Returns the text and whether something needs fixing.
  */
 function describeHealth(
   serverUrl: string,
@@ -116,11 +129,8 @@ function describeHealth(
   }
   lines.push(text.version(health.version));
   const mark = (on: boolean) => (on ? `✔ ${text.keySet}` : `✘ ${text.keyMissing}`);
-  lines.push(
-    text.keys,
-    `  DeepSeek: ${mark(providers.deepseek === true)}`,
-    `  Gemini: ${mark(providers.gemini === true)}`
-  );
+  lines.push(text.keys, `  DeepSeek: ${mark(providers.deepseek === true)}`);
+  if (providers.gemini === true) lines.push(`  Gemini: ${mark(true)}`);
   const anyKey = providers.deepseek === true || providers.gemini === true;
   if (!anyKey) lines.push(text.noKeys);
   // T11: the portable YO Grader updated the extension's files, but Chrome runs an older copy from another folder.
@@ -144,6 +154,7 @@ async function load() {
   languageSelect.value = settings.language;
   motionSelect.value = MOTION_LEVELS.includes(settings.motion) ? settings.motion : DEFAULT_SETTINGS.motion;
   applyLanguage();
+  await showStartHint();
 }
 
 languageSelect.addEventListener('change', () => {
@@ -162,11 +173,14 @@ document.getElementById('test')!.addEventListener('click', async () => {
     const response = await fetch(`${serverUrl}/api/health`);
     const json = await response.json();
     if (response.ok && json?.status === 'ok') {
+      await rememberInstallKind(json);
+      await showStartHint();
       const { message, kind } = describeHealth(serverUrl, json, t(), chrome.runtime.getManifest?.().version);
       showStatus(message, kind);
     } else showStatus(t().unexpected(response.status), 'error');
   } catch {
-    showStatus(t().noConnection(serverUrl), 'error');
+    const kind = await lastInstallKind();
+    showStatus(t().noConnection(serverUrl, startCommand(kind, selectedLanguage())), 'error');
   }
 });
 

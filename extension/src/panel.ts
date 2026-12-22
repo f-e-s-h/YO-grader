@@ -38,6 +38,7 @@ const TEXT = {
     marks: { passed: 'täytetty', partial: 'osittain', missed: 'puuttuu' },
     confidence: { High: 'varma arvio', Medium: 'kohtalaisen varma arvio', Low: 'epävarma arvio' },
     stale: 'Vastausta on muutettu tämän arvion jälkeen.',
+    skippedImages: (n: number) => `${n} ${n === 1 ? 'kuva' : 'kuvaa'} jäi pois arvioinnista.`,
     elapsed: (s: number) => `${s} s`,
     openInApp: 'Avaa YO Graderissa ↗',
     gradedBy: 'Arvioija',
@@ -66,6 +67,7 @@ const TEXT = {
     marks: { passed: 'met', partial: 'partly met', missed: 'missed' },
     confidence: { High: 'high confidence', Medium: 'medium confidence', Low: 'low confidence' },
     stale: 'The answer has changed since this grade.',
+    skippedImages: (n: number) => `${n} ${n === 1 ? 'image was' : 'images were'} left out of this grade.`,
     elapsed: (s: number) => `${s} s`,
     openInApp: 'Open in YO Grader ↗',
     gradedBy: 'Graded by',
@@ -144,7 +146,7 @@ button[hidden] { display: none; }
 .hero .blocks { justify-self: start; }
 .score { display: inline-block; transform-origin: left center; font-size: 30px; line-height: 1.1; font-weight: 700; color: ${C.ink}; }
 .score small { font-size: 15px; font-weight: 400; color: ${C.muted}; margin-left: 10px; }
-.stale { font-size: 14px; color: ${C.ink}; background: #fff; border: 1px solid ${C.line}; border-radius: 6px; padding: 2px 8px; }
+.stale, .skipped-images { font-size: 14px; color: ${C.ink}; background: #fff; border: 1px solid ${C.line}; border-radius: 6px; padding: 2px 8px; }
 details { margin-top: 12px; border-top: 1px solid ${C.line}; padding-top: 10px; }
 details > .body { margin-top: 6px; }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; color: ${C.ink}; border-radius: 4px; padding: 2px 0; list-style-position: inside; }
@@ -354,8 +356,12 @@ export interface PanelHandle {
   /**
    * A grade. `landing`: how its point blocks arrive: `signature` for a grade that just finished (block by block,
    * criterion by criterion), `subtle` (the default) for one shown again. Motion settings can tone it down.
+   * `skippedImages`: how many of the answer's screenshots the grade was made without (E4).
    */
-  showResult(result: RevisionGradingResult, options?: { stale?: boolean; landing?: 'signature' | 'subtle' }): void;
+  showResult(
+    result: RevisionGradingResult,
+    options?: { stale?: boolean; landing?: 'signature' | 'subtle'; skippedImages?: number }
+  ): void;
   /** The YO Grader address the "Open in YO Grader" link (T8) points to. */
   setServerUrl(serverUrl: string): void;
   /** The motion setting from Options (full / subtle / off); the system's Reduce motion turns it off anyway. */
@@ -455,7 +461,7 @@ export function createPanel(
   let busy = false;
   let statusState: StatusState = { kind: 'none' };
   // `landing` is used by the first render of a result only; a re-render (language, address) doesn't replay it.
-  let shown: { revision: RevisionGradingResult; stale: boolean; landing: LandingMode } | null = null;
+  let shown: { revision: RevisionGradingResult; notes: ResultNotes; landing: LandingMode } | null = null;
   // The waiting wave stays the same element while the stage and seconds change, so the wave runs on smoothly.
   let waiting: { row: HTMLElement; text: HTMLElement } | null = null;
   // Which sections the student opened or closed; kept when the language changes, reset for a new result.
@@ -500,7 +506,7 @@ export function createPanel(
     if (!shown) return result.replaceChildren();
     const mode = landingMode(shown.landing, motion());
     shown.landing = 'none';
-    result.replaceChildren(renderResult(shown.revision, t(), shown.stale, openState, serverUrl, mode));
+    result.replaceChildren(renderResult(shown.revision, t(), shown.notes, openState, serverUrl, mode));
   };
 
   type ReportState =
@@ -593,7 +599,11 @@ export function createPanel(
       setStatus({ kind: 'error', message }, false);
     },
     showResult(revision, options = {}) {
-      shown = { revision, stale: options.stale === true, landing: options.landing ?? 'subtle' };
+      shown = {
+        revision,
+        notes: { stale: options.stale === true, skippedImages: options.skippedImages ?? 0 },
+        landing: options.landing ?? 'subtle',
+      };
       result.replaceChildren();
       openState.clear();
       renderResultArea();
@@ -649,10 +659,16 @@ function renderCriteria(items: RevisionCriterionItem[], t: (typeof TEXT)[UiLangu
   return list;
 }
 
+/** What to know about a grade before trusting it, shown as badges next to the score. */
+interface ResultNotes {
+  stale: boolean;
+  skippedImages: number;
+}
+
 function renderResult(
   revision: RevisionGradingResult,
   t: (typeof TEXT)[UiLanguage],
-  stale: boolean,
+  notes: ResultNotes,
   openState: Map<SectionKey, boolean>,
   serverUrl: string,
   mode: LandingMode
@@ -673,12 +689,14 @@ function renderResult(
   confidence.textContent = t.confidence[revision.confidence] || '';
   score.append(confidence);
   header.append(score);
-  if (stale) {
+  const addBadge = (className: string, text: string) => {
     const badge = document.createElement('span');
-    badge.className = 'stale';
-    badge.textContent = t.stale;
+    badge.className = className;
+    badge.textContent = text;
     header.append(badge);
-  }
+  };
+  if (notes.stale) addBadge('stale', t.stale);
+  if (notes.skippedImages > 0) addBadge('skipped-images', t.skippedImages(notes.skippedImages));
   hero.append(header);
 
   const layout = gradePointBlocks(revision);

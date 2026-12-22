@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_API_PATH } from '../src/messages';
-import { byTaskPath, isStale, revisionFromByTask } from '../src/restore';
+import { byTaskPath, isStale, revisionFromByTask, skippedImages } from '../src/restore';
 import { MAX_IMAGES } from '../src/images';
 import type { RevisionGradingResult } from '@contract/types';
 
@@ -72,6 +72,26 @@ test('T5: an answer with more screenshots than are ever sent is not stale for th
   const sub = { answerText: 'x = 2', questionText: 'q', hvpText: 'h', imageCount: MAX_IMAGES };
   assert.equal(isStale(revision(sub), { answerText: 'x = 2', imageCount: MAX_IMAGES + 3 }), false);
   assert.equal(isStale(revision(sub), { answerText: 'x = 2', imageCount: MAX_IMAGES - 1 }), true);
+});
+
+test('E4: a screenshot left out when the answer was sent does not make the grade stale', () => {
+  const marks = (n: number) => Array.from({ length: n }, (_, i) => `[kuva ${i + 1}]`).join(' ');
+  const graded = (images: number, sent: number) =>
+    revision({ answerText: `x = 2 ${marks(images)}`, questionText: 'q', hvpText: 'h', imageCount: sent });
+  const page = (images: number) => ({ answerText: `x = 2 ${marks(images)}`, imageCount: images });
+
+  assert.equal(skippedImages(graded(3, 2)), 1);
+  assert.equal(isStale(graded(3, 2), page(3)), false);
+  // One of the first MAX_IMAGES failed and two more were over the limit.
+  assert.equal(skippedImages(graded(MAX_IMAGES + 2, MAX_IMAGES - 1)), 3);
+  assert.equal(isStale(graded(MAX_IMAGES + 2, MAX_IMAGES - 1), page(MAX_IMAGES + 2)), false);
+  // A screenshot added or removed since is still a change.
+  assert.equal(isStale(graded(3, 2), page(2)), true);
+  assert.equal(isStale(graded(3, 2), page(4)), true);
+
+  assert.equal(skippedImages(graded(2, 2)), 0);
+  assert.equal(skippedImages(graded(0, 0)), 0);
+  assert.equal(skippedImages(revision()), 0, 'a grade from before contract 0.2.0');
 });
 
 test('T5: revisionFromByTask accepts only a successful answer with a grade', () => {
