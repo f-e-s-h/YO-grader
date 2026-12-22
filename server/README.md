@@ -43,17 +43,18 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
   anything else gets a `403`. This stops a DNS-rebinding page from reading your grades.
 - **Origin check (`/api/*`).** Requests with an `Origin` header are accepted only from `http://localhost:3000`,
   `http://127.0.0.1:3000` and the browser extension. Requests without an `Origin` (page loads, curl) are allowed.
-- **`EXTENSION_ID` (optional, in `.env`).** When set, the only extension origin accepted is
-  `chrome-extension://<EXTENSION_ID>`, so another installed extension can't grade on your API key. When unset, any
-  `chrome-extension://` origin is accepted, as before. Find the ID on `chrome://extensions` (Developer mode) under
-  YO Grader, and restart the server after changing it. The startup log says which applies
-  (`describeExtensionAccess`).
+- **`EXTENSION_ID` (optional, in `.env`).** When empty, the only extension origin accepted is YO Grader's own,
+  `chrome-extension://oogelnpgkehpmjjmddlbbibeknfimnoh` (`PINNED_EXTENSION_ID`, the ID the manifest `key` gives it on
+  every computer), so another installed extension can't read the grades or grade on your API key (L11). A developer
+  who re-keys the extension sets its ID here, or `*` to accept any extension. Restart the server after changing it.
+  The startup log says which applies (`describeExtensionAccess`).
 
 ## Grading
 
 `gradingService.gradeTypedAnswer` builds the prompts (`prompts/loader.ts`), then tries the models in order: DeepSeek
 (when `DEEPSEEK_API_KEY` is set; Pro for text, Flash when there are images) and then the Gemini models (when
-`GEMINI_API_KEY` is set).
+`GEMINI_API_KEY` is set). Gemini is benched (T25): it gets no new work and the no-key messages don't mention it, but it
+still grades for whoever has its key set, and the startup log calls it "Gemini (benched)".
 
 - **Deadline.** The whole cascade, retries included, has `GRADING_DEADLINE_MS` (3.5 minutes). Every provider call
   gets an `AbortSignal` for the time left; when it runs out the job fails with "Grading took too long". It stays
@@ -66,13 +67,17 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
   saved.
 - **Validation.** `toGradingResult` coerces numbers, clamps each criterion's `pointsEarned` to
   `0..pointsAllocated`, and when the criteria don't add up to the score uses their sum (clamped to `maxScore`),
-  lowers the confidence to at most Medium and adds a note to `confidenceNotes`.
+  lowers the confidence to at most Medium and adds a note to `confidenceNotes`. The same confidence limit and a note
+  apply when the criteria's allocated points don't add up to `maxScore`, or a subtask's to its own maximum (L10); the
+  points are not rescaled.
+- **Missing text (L9).** When the model leaves out what is correct or why points were lost, the grade says so in the
+  feedback language.
 - **Subtasks.** A grade holds one task, but the model may return a task's subtasks (5.1, 5.2) as separate entries of
   `tasks`. Every entry counts: their scores are added up (the criteria check runs per subtask), their criteria are
   listed together with the subtask in front (`5.1: …`), their texts are joined under `**5.1:**` headings, and the max
   points, when the page sent none, are the subtasks' sum.
-- **Error types (T4).** `errorClassification` is one of `ERROR_CLASSES` (`grading/errorClass.ts`,
-  `normalizeErrorClass`): case, spaces and hyphens are forgiven, anything else becomes `other`. It follows the saved
+- **Error types (T4).** `errorClassification` is one of `ERROR_CLASSES` (`toErrorClass` from
+  `@domain/errorClasses`): case, spaces and hyphens are forgiven, anything else becomes `other`. It follows the saved
   score, which the criteria sum may have changed: `None` at full points, and never `None` when points were lost (a
   missing type or the model's `None` is then `other`). Old grades are normalized the same way when read.
 - **What was graded (T1).** Each new grade keeps `submission`: the answer, task text, HVP, HVP version and the
@@ -88,7 +93,6 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 | `grading/modelJson.ts`                    | `robustJsonParse`: code fences, surrounding text, truncated JSON        |
 | `grading/toGradingResult.ts`              | Model JSON → `RevisionGradingResult`, with the checks above             |
 | `grading/errors.ts`                       | Error classes and `formatFriendlyErrorMessage`                          |
-| `grading/errorClass.ts`                   | `normalizeErrorClass` (T4)                                              |
 | `providers/deepseek.ts`, `providers/gemini.ts` | The provider calls                                                 |
 
 ## Storage
@@ -118,6 +122,8 @@ earlier grade's `{ createdAt, totalScore, maxScore }`, together with its own `at
   other reason, and merging the same files again changes nothing.
 - **Push:** 2 s after a save, delete or import (`withSync` in `app.ts` wraps the store), after a pull that changed
   something, and on Ctrl + C. The file is written to a temp name and renamed.
+- A grade in another computer's file that fails the import check (`revisionCheck.ts`) is skipped and named in the
+  status's `warnings` (L12); the file's other grades are merged.
 - A file that doesn't parse (still downloading) is skipped with a warning; a missing folder (Drive not running) is an
   error on the status, never a crash.
 
@@ -156,8 +162,8 @@ State lives in `<install>/update/` (`state.json`, `settings.json`, `staged/`, `p
 
 `index.ts` loads `.env`, creates the app (`app.ts`: security checks, `routes/*.ts`, JSON errors) and adds Vite (dev)
 or `dist/` (production). `routes/parseTypedAnswerBody.ts` validates the grading request,
-`routes/parseExportFile.ts` the import file; `routes/backup.ts` has export and import. `version.ts` reads the
-version from `package.json` (bundled in by esbuild).
+`routes/parseExportFile.ts` the import file (each grade with `revisionCheck.ts`, which sync uses too);
+`routes/backup.ts` has export and import. `version.ts` reads the version from `package.json` (bundled in by esbuild).
 
 ## Running
 

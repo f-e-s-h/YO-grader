@@ -51,7 +51,7 @@ export function errorStatus(err: unknown): number | undefined {
 export function formatFriendlyErrorMessage(err: any): string {
   const rawMsg = err?.message || String(err || '');
   if (rawMsg.includes(NO_API_KEY_MESSAGE)) {
-    return 'No AI API key is set: add DEEPSEEK_API_KEY or GEMINI_API_KEY to .env, then restart the server.';
+    return 'No AI API key is set: add DEEPSEEK_API_KEY to .env, then restart the server.';
   }
   if (err instanceof DeadlineExceededError) {
     return 'Grading took too long (over 3.5 minutes), so it was stopped. The AI service may be busy: try again in a few moments.';

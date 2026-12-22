@@ -32,7 +32,7 @@ const limitText = (limit: string | number) =>
 
 export interface AppOptions {
   port?: number;
-  /** Accept only this extension's origin (EXTENSION_ID); any chrome-extension:// origin when unset. */
+  /** Accept only this extension's origin (EXTENSION_ID); YO Grader's pinned ID when unset, any extension for "*". */
   extensionId?: string;
   store?: RevisionStore;
   grade?: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;

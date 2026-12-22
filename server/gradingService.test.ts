@@ -165,3 +165,30 @@ test('T1: a graded answer carries its submission', async () => {
   assert.equal(result.submission?.hvpText, 'x = 2, 6 p.');
   assert.equal(result.submission?.imageCount, 0);
 });
+
+test('T25: with both keys set, a grade still falls back to Gemini when DeepSeek fails', async () => {
+  const realFetch = globalThis.fetch;
+  const realEnv = { ...process.env };
+  const hosts: string[] = [];
+  process.env.DEEPSEEK_API_KEY = 'test-key';
+  process.env.GEMINI_API_KEY = 'test-key';
+  globalThis.fetch = (async (input: any) => {
+    const { hostname } = new URL(String(input?.url ?? input));
+    hosts.push(hostname);
+    const headers = { 'content-type': 'application/json' };
+    if (hostname === 'api.deepseek.com') {
+      return new Response(JSON.stringify({ error: { message: 'Insufficient Balance' } }), { status: 402, headers });
+    }
+    const body = { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: GRADE }] } }] };
+    return new Response(JSON.stringify(body), { status: 200, headers });
+  }) as typeof fetch;
+  try {
+    const result = await gradeTypedAnswer(params);
+    assert.equal(result.totalScore, 6);
+    assert.equal(result.grader?.provider, 'Gemini');
+    assert.deepEqual(hosts, ['api.deepseek.com', 'api.deepseek.com', 'generativelanguage.googleapis.com']);
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env = realEnv;
+  }
+});

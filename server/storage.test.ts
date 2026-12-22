@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { RevisionGradingResult } from '@contract/types';
+import { ERROR_CLASSES, type RevisionGradingResult } from '@contract/types';
 import { createRevisionStore, RevisionsFileUnreadableError } from './storage';
 
 function tempFile(): string {
@@ -220,4 +220,35 @@ test('T9: an import that changes nothing does not write', async () => {
   assert.deepEqual(await store.importRevisions([revision('rev_a', day(1))]), { added: 0, replaced: 0, kept: 1 });
   assert.equal(fs.statSync(file).mtimeMs, before);
   assert.equal(fs.existsSync(`${file}.bak`), bak);
+});
+
+test('T4: every ERROR_CLASSES value reads as itself; case, spaces and hyphens are forgiven; the rest is other', async () => {
+  const cases: [unknown, string][] = [
+    ...ERROR_CLASSES.map((c): [unknown, string] => [c, c]),
+    ['none', 'None'],
+    [' NONE ', 'None'],
+    ['Calculation error', 'calculation_error'],
+    ['units-error', 'units_error'],
+    ['laskuvirhe', 'other'],
+    ['sign_error', 'other'],
+    ['', 'other'],
+    [3, 'other'],
+  ];
+  const file = tempFile();
+  const r = revision('rev_old');
+  const tasks = cases.map(([stored], i) => ({ ...r.tasks[0], taskId: String(i), errorClassification: stored }));
+  fs.writeFileSync(file, JSON.stringify([{ ...r, tasks }]));
+  const [read] = await createRevisionStore(file).getRevisions();
+  assert.deepEqual(
+    read.tasks.map((t) => t.errorClassification),
+    cases.map(([, expected]) => expected)
+  );
+});
+
+test('L19: Valkolakki grades of one exam that lack a task id are not the same task', async () => {
+  const store = createRevisionStore(tempFile());
+  await store.saveRevision(valkolakki('rev_1', day(1), 4, ''));
+  const second = await store.saveRevision(valkolakki('rev_2', day(2), 5, ''));
+  assert.equal(second.attempts, undefined);
+  assert.equal((await store.getRevisions()).length, 2);
 });

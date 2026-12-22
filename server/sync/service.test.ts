@@ -165,3 +165,62 @@ test('changes are pushed once after a burst of grades (debounced)', async () => 
   await sync.flush();
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).revisions.length, 2);
 });
+
+test("L12: broken grades in the other computer's file are skipped and named in a warning; the good ones are merged", async () => {
+  const folder = drive();
+  const home = computer('HOME-PC');
+  await home.sync.enable(folder);
+  await home.store.saveRevision(grade('mine', '2026-01-01T10:00:00Z', '1'));
+  await home.sync.flush();
+  const { tasks: _tasks, ...noTasks } = grade('no-tasks', '2026-01-02T10:00:00Z', '3');
+  const writeSchool = (revisions: unknown[]) =>
+    fs.writeFileSync(
+      path.join(folder, 'YO Grader', 'SCHOOL_abcdef12.yograder-sync.json'),
+      JSON.stringify({
+        format: 1,
+        deviceId: 'abcdef123456',
+        deviceName: 'SCHOOL',
+        updatedAt: '2026-01-03T10:00:00Z',
+        revisions,
+        deleted: [],
+      })
+    );
+
+  writeSchool([{ id: 'bad1' }, grade('good', '2026-01-02T10:00:00Z', '2'), noTasks, null]);
+  const status = await home.sync.syncNow();
+  assert.equal(status.error, undefined);
+  assert.deepEqual(status.lastResult, { added: 1, updated: 0, removed: 0 });
+  assert.deepEqual(await ids(home), ['good', 'mine']);
+  assert.deepEqual(status.warnings, [
+    'Skipped 3 broken grades in SCHOOL_abcdef12.yograder-sync.json: Grade 1 (bad1) has no valid createdAt date; ' +
+      'Grade 3 (no-tasks) needs a tasks list; Grade 4 is not an object.',
+  ]);
+
+  // Many broken grades: the first five are named, the rest counted.
+  writeSchool(Array.from({ length: 7 }, (_, i) => ({ id: `bad${i + 1}` })));
+  const [many] = (await home.sync.syncNow()).warnings!;
+  assert.match(many, /^Skipped 7 broken grades .*\(bad5\) [^;]*; and 2 more\.$/);
+  assert.deepEqual(await ids(home), ['good', 'mine'], 'a grade already here is never dropped');
+
+  // The file is repaired: the warning goes away.
+  writeSchool([grade('good', '2026-01-02T10:00:00Z', '2')]);
+  assert.equal((await home.sync.syncNow()).warnings, undefined);
+});
+
+test('L19: a deleted regrade stays deleted when the other computer still holds the older grade of the task', async () => {
+  const folder = drive();
+  const home = computer('HOME-PC');
+  const school = computer('SCHOOL-LAPTOP');
+  await home.sync.enable(folder);
+  // Graded and regraded at home, deleted there; school comes online with the first grade only.
+  await home.store.saveRevision(grade('first', '2026-01-02T10:00:00Z', '4', 2));
+  await school.base.saveRevision(grade('first', '2026-01-02T10:00:00Z', '4', 2));
+  const regrade = await home.store.saveRevision(grade('second', '2026-01-03T10:00:00Z', '4', 5));
+  assert.equal(regrade.attempts?.length, 1);
+  await home.store.deleteRevision('second');
+  await home.sync.flush();
+  await school.sync.enable(folder);
+  assert.deepEqual(await ids(school), []);
+  await home.sync.syncNow();
+  assert.deepEqual(await ids(home), []);
+});

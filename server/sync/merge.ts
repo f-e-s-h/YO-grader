@@ -1,4 +1,5 @@
 import type { RevisionGradingResult, SyncChangeCounts, SyncDeletion } from '@contract/types';
+import { valkolakkiTaskKey } from '@domain/attempts';
 import { carryAttempts, time } from '../storage';
 
 export interface MergeResult {
@@ -7,17 +8,13 @@ export interface MergeResult {
   changed: boolean;
 }
 
-/** The Valkolakki task a grade belongs to, or null for grades that aren't one task of one exam. */
-function taskKey(r: { source?: string; examKey?: string; taskId?: string }): string | null {
-  return r.source === 'valkolakki' && r.examKey && r.taskId ? `${r.examKey}|${r.taskId}` : null;
-}
-const gradeTaskKey = (r: RevisionGradingResult) =>
-  taskKey({ source: r.source, examKey: r.examKey, taskId: r.tasks?.[0]?.taskId });
+/** The Valkolakki task a deletion record belongs to, in the form `valkolakkiTaskKey` gives for the deleted grade. */
+const deletionTaskKey = (d: SyncDeletion) => (d.examKey && d.taskId ? `${d.examKey}#${d.taskId}` : undefined);
 
 /** True when a deletion covers this grade: its id, or an older grade of the same task that was folded into it. */
 function isDeleted(r: RevisionGradingResult, byId: Set<string>, byTask: Map<string, number>): boolean {
   if (byId.has(r.id)) return true;
-  const key = gradeTaskKey(r);
+  const key = valkolakkiTaskKey(r);
   const cutoff = key ? byTask.get(key) : undefined;
   return cutoff !== undefined && time(r.createdAt) <= cutoff;
 }
@@ -41,7 +38,7 @@ export function mergeRevisions(
   const deletedIds = new Set(deletions.map((d) => d.id));
   const deletedTasks = new Map<string, number>();
   for (const d of deletions) {
-    const key = taskKey({ source: 'valkolakki', examKey: d.examKey, taskId: d.taskId });
+    const key = deletionTaskKey(d);
     if (key && d.createdAt) deletedTasks.set(key, Math.max(deletedTasks.get(key) ?? 0, time(d.createdAt)));
   }
   const keep = (r: RevisionGradingResult) => r?.id && !isDeleted(r, deletedIds, deletedTasks);
@@ -60,7 +57,7 @@ export function mergeRevisions(
   const groups = new Map<string, RevisionGradingResult[]>();
   const result: RevisionGradingResult[] = [];
   for (const r of byId.values()) {
-    const key = gradeTaskKey(r);
+    const key = valkolakkiTaskKey(r);
     if (!key) result.push(r);
     else groups.set(key, [...(groups.get(key) ?? []), r]);
   }

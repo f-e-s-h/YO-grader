@@ -11,6 +11,7 @@ import type {
   SyncFolderCandidate,
   SyncStatus,
 } from '@contract/types';
+import { gradeLabel, revisionProblem } from '../revisionCheck';
 import type { RevisionStore } from '../storage';
 import { detectSyncFolders } from './detect';
 import { mergeRevisions } from './merge';
@@ -95,6 +96,31 @@ async function writeFileAtomic(file: string, content: string) {
     await fs.promises.rm(temp, { force: true }).catch(() => {});
     throw error;
   }
+}
+
+/** How many skipped grades one warning names; the rest are only counted. */
+const MAX_NAMED_SKIPS = 5;
+
+/**
+ * L12: the grades of another computer's file that pass the import check, and a warning naming the ones that don't (a
+ * corrupted or hand-edited file), so a broken grade never reaches this computer's grades.
+ */
+function usableRevisions(
+  revisions: unknown[],
+  fileName: string
+): { usable: RevisionGradingResult[]; warning?: string } {
+  const usable: RevisionGradingResult[] = [];
+  const skipped: string[] = [];
+  revisions.forEach((r, i) => {
+    const problem = revisionProblem(r);
+    if (problem) skipped.push(`${gradeLabel(r, i)} ${problem}`);
+    else usable.push(r as RevisionGradingResult);
+  });
+  if (skipped.length === 0) return { usable };
+  const more = skipped.length - MAX_NAMED_SKIPS;
+  const named = skipped.slice(0, MAX_NAMED_SKIPS).join('; ') + (more > 0 ? `; and ${more} more` : '');
+  const count = skipped.length === 1 ? '1 broken grade' : `${skipped.length} broken grades`;
+  return { usable, warning: `Skipped ${count} in ${fileName}: ${named}.` };
 }
 
 async function isDir(p: string): Promise<boolean> {
@@ -229,7 +255,9 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
           continue;
         }
         if (parsed.deviceId === s.deviceId) continue;
-        remoteRevisions.push(...parsed.revisions);
+        const { usable, warning } = usableRevisions(parsed.revisions, entry.name);
+        if (warning) nextWarnings.push(warning);
+        remoteRevisions.push(...usable);
         if (Array.isArray(parsed.deleted))
           deletions.push(...parsed.deleted.filter((d) => d && typeof d.id === 'string'));
         others.push({

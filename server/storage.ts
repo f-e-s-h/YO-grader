@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import type { RevisionAttempt, RevisionGradingResult } from '@contract/types';
+import { valkolakkiTaskKey } from '@domain/attempts';
+import { toErrorClass } from '@domain/errorClasses';
 import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
-import { normalizeErrorClass } from './grading/errorClass';
 
 /** T2: how many earlier grades of one task are kept on the newest grade. */
 export const MAX_ATTEMPTS = 20;
@@ -30,22 +31,11 @@ function normalizeRevisions(revisions: RevisionGradingResult[]): RevisionGrading
               },
             ];
       const task = { ...t, skills };
-      if (t.errorClassification != null) task.errorClassification = normalizeErrorClass(t.errorClassification);
+      if (t.errorClassification != null) task.errorClassification = toErrorClass(t.errorClassification);
       return task;
     });
     return { ...rev, tasks };
   });
-}
-
-/** True when both grades are for the same task of the same Valkolakki exam. */
-export function isSameValkolakkiTask(a: RevisionGradingResult, b: RevisionGradingResult): boolean {
-  return (
-    a.source === 'valkolakki' &&
-    b.source === 'valkolakki' &&
-    !!a.examKey &&
-    a.examKey === b.examKey &&
-    a.tasks[0]?.taskId === b.tasks[0]?.taskId
-  );
 }
 
 /** Milliseconds of an ISO date; 0 when it doesn't parse, so a bad date sorts as oldest. */
@@ -180,8 +170,10 @@ export function createRevisionStore(filePath: string): RevisionStore {
   function saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult> {
     return serialized(async () => {
       const existing = await getRevisions();
-      const replaced = existing.filter((r) => r.id !== revision.id && isSameValkolakkiTask(r, revision));
-      const revisions = existing.filter((r) => r.id !== revision.id && !isSameValkolakkiTask(r, revision));
+      const key = valkolakkiTaskKey(revision);
+      const isSameTask = (r: RevisionGradingResult) => key !== undefined && valkolakkiTaskKey(r) === key;
+      const replaced = existing.filter((r) => r.id !== revision.id && isSameTask(r));
+      const revisions = existing.filter((r) => r.id !== revision.id && !isSameTask(r));
       let saved = revision;
       if (replaced.length > 0) saved = { ...revision, attempts: carryAttempts(revision, replaced) };
       revisions.unshift(saved);
@@ -247,11 +239,6 @@ export function createRevisionStore(filePath: string): RevisionStore {
 
 /** data/revisions.json, relative to the working directory (gitignored; created by the first save). */
 export const REVISIONS_FILE = path.join(process.cwd(), 'data', 'revisions.json');
-
-const defaultStore = createRevisionStore(REVISIONS_FILE);
-export const getRevisions = defaultStore.getRevisions;
-export const saveRevision = defaultStore.saveRevision;
-export const deleteRevision = defaultStore.deleteRevision;
 
 /** Creates data/ and an empty grades file on first start, as before. Called by the server at startup. */
 export function ensureDataFile(filePath = REVISIONS_FILE): void {
