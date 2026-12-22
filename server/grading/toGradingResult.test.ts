@@ -122,6 +122,33 @@ test('the task keeps the exam task id, defaults its text and canonicalizes skill
   assert.equal(result.rawReport, 'raw');
 });
 
+test('L19: skill tags are mapped, unmappable ones dropped, a missing performance follows the score', () => {
+  const skillsOf = (skills: unknown) =>
+    toGradingResult(
+      { score: 3, taskTitle: 'Induktiolaki', skills },
+      { ...params, subject: 'physics', maxScore: 6 },
+      'raw'
+    ).tasks[0].skills;
+
+  assert.deepEqual(
+    skillsOf([
+      { skill: 'electromagnetic induction', performance: 'strong' },
+      { skill: 'differential equations', performance: 'weak' },
+      'optics',
+      { skill: 'magnetism', performance: 'weak' },
+      null,
+    ]),
+    [
+      { skill: 'magnetism', performance: 'weak' },
+      { skill: 'optics', performance: 'adequate' },
+    ]
+  );
+  // No tag maps: one skill inferred from the task's text, rated by the score.
+  const inferred = [{ skill: 'magnetism', performance: 'adequate' }];
+  assert.deepEqual(skillsOf([{ skill: 'differential equations', performance: 'weak' }]), inferred);
+  assert.deepEqual(skillsOf('optics'), inferred);
+});
+
 test('T1: the answer, task text, HVP and image count are kept; image data never is', () => {
   const image = { mimeType: 'image/png', dataBase64: 'SECRET_IMAGE_BYTES' };
   const result = toGradingResult(
