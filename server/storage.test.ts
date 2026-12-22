@@ -252,3 +252,18 @@ test('L19: Valkolakki grades of one exam that lack a task id are not the same ta
   assert.equal(second.attempts, undefined);
   assert.equal((await store.getRevisions()).length, 2);
 });
+
+test('L19: a saved skill tag that maps to no skill is kept, also after the next save', async () => {
+  const file = tempFile();
+  const old = { ...revision('rev_old', '2026-01-01T10:00:00.000Z'), subject: 'physics' as const };
+  old.tasks[0].skills = [
+    { skill: 'differential equations', performance: 'weak' },
+    { skill: 'optics', performance: 'strong' },
+  ];
+  fs.writeFileSync(file, JSON.stringify([old]));
+  const store = createRevisionStore(file);
+  // Every save writes the normalized grades back, so a tag dropped on read would be gone from the file.
+  await store.saveRevision(revision('rev_new'));
+  const saved: RevisionGradingResult[] = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(saved.find((r) => r.id === 'rev_old')!.tasks[0].skills, old.tasks[0].skills);
+});

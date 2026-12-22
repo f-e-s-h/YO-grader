@@ -1,9 +1,8 @@
-import type { TaskSkill, RevisionGradingResult, RevisionCriterionItem, GraderInfo } from '@contract/types';
+import type { RevisionGradingResult, RevisionCriterionItem, GraderInfo } from '@contract/types';
 import { toErrorClass } from '@domain/errorClasses';
-import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
+import { performanceFromScore, resolveTaskSkills } from '@domain/skills';
 import type { GradeTypedAnswerParams } from './types';
 
-const SKILL_PERFORMANCES: readonly TaskSkill['performance'][] = ['strong', 'adequate', 'weak'];
 const CRITERION_STATUSES: readonly RevisionCriterionItem['status'][] = ['passed', 'missed', 'partial'];
 
 /** A number from the model: numbers, numeric strings ("4", " 2.5 ", "1,5") and nothing else. */
@@ -139,8 +138,6 @@ function mergedText(parts: ModelPart[], field: string): string | undefined {
   return texts.length > 0 ? texts.join('\n\n') : undefined;
 }
 
-const PERFORMANCE_RANK: Record<TaskSkill['performance'], number> = { weak: 0, adequate: 1, strong: 2 };
-
 /**
  * Turns the model's JSON for one graded answer into a RevisionGradingResult: the task id is the
  * exam's task number, numbers are coerced, each criterion is clamped to its allocated points and
@@ -211,7 +208,6 @@ export function toGradingResult(
   const allocationNote = allocationMismatchNote(parts, maxScore, params.language);
   if (allocationNote) lowerConfidence(allocationNote);
 
-  const performance = performanceFromScore(score, maxScore);
   const whatIsCorrect = mergedText(parts, 'whatIsCorrect');
   const pointsLostExplanation = mergedText(parts, 'pointsLostExplanation');
   const correctApproach = mergedText(parts, 'correctApproach');
@@ -219,25 +215,13 @@ export function toGradingResult(
   const titles = [...new Set(parts.map((p) => nonEmpty(p.raw.taskTitle)).filter((x): x is string => !!x))];
   const taskTitle = titles.length > 0 ? titles.join(' · ') : undefined;
 
-  // A skill tagged in several subtasks keeps its weakest performance.
-  const skills: TaskSkill[] = [];
-  for (const sk of parts.flatMap((p) => (Array.isArray(p.raw.skills) ? p.raw.skills : []))) {
-    const skill = canonicalizeSkill(typeof sk === 'string' ? sk : sk?.skill, params.subject);
-    if (!skill) continue;
-    const skillPerformance: TaskSkill['performance'] = SKILL_PERFORMANCES.includes(sk?.performance)
-      ? sk.performance
-      : performance;
-    const known = skills.find((s) => s.skill === skill);
-    if (!known) skills.push({ skill, performance: skillPerformance });
-    else if (PERFORMANCE_RANK[skillPerformance] < PERFORMANCE_RANK[known.performance])
-      known.performance = skillPerformance;
-  }
-  if (skills.length === 0) {
-    skills.push({
-      skill: inferTaskSkill({ taskTitle, whatIsCorrect, correctApproach, pointsLostExplanation }, params.subject),
-      performance,
-    });
-  }
+  // One rule for skill tags (L19): a skill tagged in several subtasks keeps its weakest performance.
+  const skills = resolveTaskSkills(
+    parts.flatMap((p) => (Array.isArray(p.raw.skills) ? p.raw.skills : [])),
+    { taskTitle, whatIsCorrect, correctApproach, pointsLostExplanation },
+    params.subject,
+    performanceFromScore(score, maxScore)
+  );
 
   const fullPoints = score === maxScore;
   const missingText = MISSING_TEXT[params.language === 'en' ? 'en' : 'fi'];

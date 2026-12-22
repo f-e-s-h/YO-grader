@@ -13,13 +13,14 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `gradingService.ts`: `gradeTypedAnswer`: the model cascade (DeepSeek, then Gemini, which is benched: T25) under one
   deadline (`GRADING_DEADLINE_MS`, below the extension's 4-minute poll). The pieces are in `grading/`: `retry.ts`
   (status-based, Retry-After), `modelJson.ts` (`robustJsonParse`), `toGradingResult.ts` (coercion, clamping, sum
-  check, subtasks merged into one task), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
+  check, subtasks merged into one task, skills through `resolveTaskSkills`), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
 - `providers/deepseek.ts`, `providers/gemini.ts`: the provider calls. They take an `AbortSignal`, throw
   `TruncatedOutputError` on an output-limit stop, and put `status` / `retryAfterMs` on HTTP errors.
 - `storage.ts`: `createRevisionStore(file)`; the app's file is `REVISIONS_FILE`, `data/revisions.json` (gitignored).
   Throws on an unparseable file, writes atomically with a `.bak`, serializes writes. A Valkolakki regrade carries the replaced
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
-  `errorClassification` (T4, `toErrorClass` from `@domain/errorClasses`).
+  `errorClassification` (T4, `toErrorClass` from `@domain/errorClasses`). A skill tag that can't be mapped is kept as
+  it is, so storage doesn't use `resolveTaskSkills`, which drops it (L19).
 - `revisionCheck.ts`: `revisionProblem`, the check every grade from outside passes: an import (T9) and the other
   computers' sync files (L12).
 - `sync/`: sync between computers through a Google Drive folder (0.3.0). `service.ts` (pull, push, timer,

@@ -12,6 +12,9 @@ export const MAX_ATTEMPTS = 20;
  * Older grades may store skills as plain or non-canonical strings, or none at all: canonicalize
  * the tags, and infer one skill for an untagged task, so Skills can match tags exactly. A stored
  * error type outside `ERROR_CLASSES` reads as `other` (T4); a missing one stays missing.
+ *
+ * Not `resolveTaskSkills`, which grading uses (L19): it drops a tag it can't map, and since every save writes the
+ * normalized grades back, an old grade would lose that tag for good. Here such a tag is kept as it is.
  */
 function normalizeRevisions(revisions: RevisionGradingResult[]): RevisionGradingResult[] {
   return revisions.map((rev) => {
