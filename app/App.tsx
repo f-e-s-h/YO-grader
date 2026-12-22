@@ -94,7 +94,7 @@ export default function App() {
   const pageKey = route.page === 'grade' ? `grade:${route.id}` : route.page;
 
   return (
-    <div className="relative min-h-screen bg-white text-ink flex flex-col font-sans">
+    <div className="relative min-h-screen bg-ground text-ink flex flex-col font-sans">
       <div className="ambient" aria-hidden="true">
         <div className="ambient-dots" />
         <div className="ambient-veil" />

@@ -14,6 +14,15 @@ export const en: Messages = {
     skills: 'Skills',
     setup: 'Setup',
   },
+  look: {
+    button: 'Appearance',
+    style: 'Style',
+    styles: { graphite: 'Graphite', cobalt: 'Cobalt', calculator: 'Calculator' },
+    mode: 'Light or dark',
+    modes: { light: 'Light', dark: 'Dark', auto: 'Auto' },
+    autoLight: 'Follows your computer: light now.',
+    autoDark: 'Follows your computer: dark now.',
+  },
   load: {
     loading: 'Loading grades…',
     errorTitle: "Couldn't load your grades",

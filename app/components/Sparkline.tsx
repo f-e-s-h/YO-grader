@@ -40,7 +40,7 @@ export function Sparkline({ values, titles, label, width = 96, height = 28 }: Sp
           cx={p.x}
           cy={p.y}
           r={i === last ? 4 : 3}
-          className={i === last ? 'fill-ink stroke-white' : 'fill-white stroke-ink'}
+          className={i === last ? 'fill-ink stroke-raised' : 'fill-raised stroke-ink'}
           strokeWidth={i === last ? 2 : 1.5}
         >
           <title>{titles[i]}</title>

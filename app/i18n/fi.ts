@@ -16,6 +16,15 @@ export const fi = {
     skills: 'Taidot',
     setup: 'Asennus',
   },
+  look: {
+    button: 'Ulkoasu',
+    style: 'Tyyli',
+    styles: { graphite: 'Grafiitti', cobalt: 'Koboltti', calculator: 'Laskin' },
+    mode: 'Vaalea vai tumma',
+    modes: { light: 'Vaalea', dark: 'Tumma', auto: 'Auto' },
+    autoLight: 'Seuraa tietokoneen asetusta: nyt vaalea.',
+    autoDark: 'Seuraa tietokoneen asetusta: nyt tumma.',
+  },
   load: {
     loading: 'Ladataan arvioita…',
     errorTitle: 'Arvioita ei voitu ladata',

@@ -15,6 +15,13 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // The page colour shown last, painted before the app loads so dark mode never flashes white (lib/look.ts).
+      try {
+        var ground = localStorage.getItem('yo-grader.ground');
+        if (/^#[0-9a-f]{6}$/i.test(ground || '')) document.documentElement.style.background = ground;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -43,7 +43,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
   const last = points[points.length - 1];
 
   return (
-    <figure className="m-0 rounded-[14px] border border-line bg-white px-5 py-4">
+    <figure className="m-0 rounded-[14px] border border-line bg-raised px-5 py-4">
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{subjectName}</span>
         {last && <span className="text-[15px] font-semibold">{p.latest(whole(last.rollingAverage))}</span>}
@@ -110,7 +110,7 @@ export function ProgressChart({ subject, points }: ProgressChartProps) {
                   cx={dots[i].x}
                   cy={dots[i].y}
                   r={3.5}
-                  className="fill-faint stroke-white group-hover:fill-ink"
+                  className="fill-faint stroke-raised group-hover:fill-ink"
                   strokeWidth={2}
                 />
                 <title>{title}</title>

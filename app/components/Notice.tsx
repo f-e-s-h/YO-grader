@@ -20,7 +20,7 @@ export function Notice({ kind, children, dismissLabel, onDismiss, className = ''
     <div
       role={kind === 'error' ? 'alert' : 'status'}
       className={`flex items-start gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-[15px] ${
-        kind === 'error' ? 'border-ink bg-white text-ink' : 'border-line bg-tint text-ink-2'
+        kind === 'error' ? 'border-ink bg-raised text-ink' : 'border-line bg-tint text-ink-2'
       } ${className}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -30,7 +30,7 @@ export function Notice({ kind, children, dismissLabel, onDismiss, className = ''
           type="button"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="cursor-pointer rounded p-0.5 hover:bg-black/5"
+          className="cursor-pointer rounded p-0.5 hover:bg-ink/10"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

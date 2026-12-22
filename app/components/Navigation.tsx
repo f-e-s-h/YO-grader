@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { Language, LANGUAGES } from '../i18n/language';
 import { routeHash } from '../router';
+import { AppearanceMenu } from './AppearanceMenu';
 
 export type NavigationPage = 'practice' | 'answers' | 'skills' | 'setup';
 
@@ -64,7 +65,7 @@ export function Navigation({ currentPage }: NavigationProps) {
   return (
     <header
       className={`sticky top-0 z-30 border-b transition-colors ${
-        scrolled ? 'bg-white/95 border-line' : 'bg-transparent border-line'
+        scrolled ? 'bg-ground/95 border-line' : 'bg-transparent border-line'
       }`}
     >
       <div className={`${PAGE_WIDTH} h-16 flex items-center gap-9`}>
@@ -112,6 +113,7 @@ export function Navigation({ currentPage }: NavigationProps) {
         >
           {t.nav.setup}
         </a>
+        <AppearanceMenu />
         <LanguageToggle />
       </div>
     </header>

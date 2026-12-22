@@ -21,7 +21,7 @@ function readDismissed(): Set<string> {
 const TONES = {
   info: 'bg-tint border-line text-ink',
   success: 'bg-tint border-line text-ink',
-  warning: 'bg-white border-ink text-ink',
+  warning: 'bg-raised border-ink text-ink',
 };
 
 function Bar({
@@ -50,7 +50,7 @@ function Bar({
             onClick={onClose}
             aria-label={closeLabel}
             title={closeLabel}
-            className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-black/5 hover:text-ink"
+            className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-ink/10 hover:text-ink"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

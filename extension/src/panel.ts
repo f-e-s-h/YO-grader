@@ -7,6 +7,7 @@ import katex from 'katex';
 import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
 import { criterionBlocks, gradePointBlocks, POINT_BLOCK_LIMIT, type PointBlock } from '@domain/pointBlocks';
+import { DEFAULT_STYLE, paletteFor, paletteVars, type Palette } from '@domain/palettes';
 import type { GraderInfo, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
 import { FONT_STACK, registerFont } from './font';
 import { LANDING_TIMING, effectiveMotion, landing, landingMode, type LandingMode, type MotionLevel } from './landing';
@@ -83,30 +84,38 @@ const TEXT = {
   },
 } as const;
 
+/** The style's colours, as CSS variables on the card (`paletteVars`), so a new look needs no re-render. */
 const C = {
-  ink: '#26262b',
-  ink2: '#45474d',
-  muted: '#5f626a',
-  faint: '#8b8d94',
-  line: '#e6e6e8',
-  tint: '#f4f4f5',
-  accent: '#25659d',
-  accentHover: '#1f5584',
+  ground: 'var(--color-ground)',
+  raised: 'var(--color-raised)',
+  tint: 'var(--color-tint)',
+  line: 'var(--color-line)',
+  faint: 'var(--color-faint)',
+  muted: 'var(--color-muted)',
+  ink2: 'var(--color-ink-2)',
+  ink: 'var(--color-ink)',
+  strong: 'var(--color-strong)',
+  accent: 'var(--color-accent)',
+  accentHover: 'var(--color-accent-hover)',
+  onAccent: 'var(--color-on-accent)',
+  block: 'var(--color-block)',
+  blockOff: 'var(--color-block-off)',
+  blockEdge: 'var(--color-block-edge)',
 };
 
 /**
- * The YO Grader app's look: Finlandica, graphite on white, burnt orange only on the grade button. Scores are point
+ * The YO Grader app's look: Finlandica, the chosen style's colours, the accent only on the grade button. Scores are point
  * blocks (one square per point) that land when a grade arrives. Motion follows Options and the system's Reduce
  * motion setting (`data-motion` on the card).
  */
 const STYLES = `
-:host { all: initial; display: block; margin: 12px 0 20px; font-family: ${FONT_STACK}; color: ${C.ink}; }
-.card { border: 1px solid ${C.line}; border-radius: 14px; background: #fff; padding: 16px 18px; font-size: 16px; line-height: 1.5; }
+:host { all: initial; display: block; margin: 12px 0 20px; font-family: ${FONT_STACK}; }
+.card { border: 1px solid ${C.line}; border-radius: 14px; background: ${C.raised}; color: ${C.ink}; padding: 16px 18px; font-size: 16px; line-height: 1.5; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .brand { font-size: 15px; font-weight: 700; color: ${C.ink}; margin-left: auto; letter-spacing: -0.01em; }
-button { font: inherit; font-weight: 600; border-radius: 10px; padding: 8px 16px; cursor: pointer; border: 1px solid ${C.accent}; background: ${C.accent}; color: #fff; }
+button { font: inherit; font-weight: 600; border-radius: 10px; padding: 8px 16px; cursor: pointer; border: 1px solid ${C.accent}; background: ${C.accent}; color: ${C.onAccent}; }
 button:hover { background: ${C.accentHover}; border-color: ${C.accentHover}; }
-button.secondary { background: #fff; color: ${C.ink}; border-color: ${C.line}; }
+button.secondary { background: ${C.raised}; color: ${C.ink}; border-color: ${C.line}; }
 button.secondary:hover { background: ${C.tint}; }
 button:disabled { opacity: .6; cursor: progress; }
 button:focus-visible, summary:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid ${C.ink}; outline-offset: 2px; }
@@ -119,22 +128,22 @@ button[hidden] { display: none; }
 
 .pb-row { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .pb-group { display: flex; gap: 4px; }
-.pb { display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid ${C.faint}; background: #fff; }
+.pb { display: block; width: 20px; height: 20px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid ${C.blockEdge}; background: ${C.blockOff}; }
 .pb-row-sm { gap: 8px; }
 .pb-row-sm .pb-group { gap: 3px; }
 .pb-row-sm .pb { width: 11px; height: 11px; border-radius: 3px; }
 .pb-row-wait .pb { width: 14px; height: 14px; border-radius: 4px; }
-.pb.full { background: ${C.ink}; border-color: ${C.ink}; }
-.pb.half { background: linear-gradient(90deg, ${C.ink} 50%, #fff 50%); border-color: ${C.ink}; }
+.pb.full { background: ${C.block}; border-color: ${C.block}; }
+.pb.half { background: linear-gradient(90deg, ${C.block} 50%, ${C.blockOff} 50%); border-color: ${C.block}; }
 .pb.land-subtle { animation: pb-in 220ms cubic-bezier(.2,.8,.2,1) backwards; }
 .pb.land-signature { animation: pb-pop 520ms cubic-bezier(.2,.7,.3,1) backwards; }
 .pb.wait { animation: pb-wait 1200ms ease-in-out infinite; }
-.pb-sheen { position: absolute; inset: -4px -8px; pointer-events: none; opacity: 0; background: linear-gradient(100deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .72) 50%, rgb(255 255 255 / 0) 62%) 0 0 / 250% 100% no-repeat; animation: pb-sheen 900ms cubic-bezier(.4,0,.2,1) backwards; }
+.pb-sheen { position: absolute; inset: -4px -8px; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent 38%, color-mix(in srgb, ${C.raised} 72%, transparent) 50%, transparent 62%) 0 0 / 250% 100% no-repeat; animation: pb-sheen 900ms cubic-bezier(.4,0,.2,1) backwards; }
 .score-pop { animation: score-pop 480ms cubic-bezier(.2,.7,.3,1) backwards; }
 .enter { animation: enter 280ms cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes pb-in { from { opacity: 0; transform: scale(.5); } }
 @keyframes pb-pop { 0% { opacity: 0; transform: translateY(-16px) scale(.5); } 55% { opacity: 1; transform: translateY(0) scale(1.16); } 100% { transform: none; } }
-@keyframes pb-wait { 50% { background: #dcdce0; border-color: #c4c5ca; } }
+@keyframes pb-wait { 50% { background: color-mix(in srgb, ${C.block} 16%, ${C.blockOff}); border-color: color-mix(in srgb, ${C.block} 27%, ${C.blockOff}); } }
 @keyframes pb-sheen { from { background-position: 100% 0; opacity: 1; } to { background-position: 0 0; opacity: 1; } }
 @keyframes score-pop { 40% { transform: scale(1.14); } }
 @keyframes enter { from { opacity: 0; transform: translateY(6px); } }
@@ -146,12 +155,12 @@ button[hidden] { display: none; }
 .hero .blocks { justify-self: start; }
 .score { display: inline-block; transform-origin: left center; font-size: 30px; line-height: 1.1; font-weight: 700; color: ${C.ink}; }
 .score small { font-size: 15px; font-weight: 400; color: ${C.muted}; margin-left: 10px; }
-.stale, .skipped-images { font-size: 14px; color: ${C.ink}; background: #fff; border: 1px solid ${C.line}; border-radius: 6px; padding: 2px 8px; }
+.stale, .skipped-images { font-size: 14px; color: ${C.ink}; background: ${C.raised}; border: 1px solid ${C.line}; border-radius: 6px; padding: 2px 8px; }
 details { margin-top: 12px; border-top: 1px solid ${C.line}; padding-top: 10px; }
 details > .body { margin-top: 6px; }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; color: ${C.ink}; border-radius: 4px; padding: 2px 0; list-style-position: inside; }
 summary::marker { color: ${C.faint}; }
-summary:hover { color: #000; }
+summary:hover { color: ${C.strong}; }
 ul.criteria { list-style: none; margin: 0; padding: 0; }
 ul.criteria li { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 8px; padding: 8px 0; border-top: 1px solid ${C.line}; }
 ul.criteria li:first-child { border-top: 0; }
@@ -167,17 +176,17 @@ ul.criteria li:first-child { border-top: 0; }
 .body.rich { color: ${C.ink2}; }
 .footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid ${C.line}; font-size: 14px; color: ${C.muted}; }
 a.open-app { margin-left: auto; color: ${C.ink}; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 4px; }
-a.open-app:hover { color: #000; }
+a.open-app:hover { color: ${C.strong}; }
 .report { margin-top: 10px; font-size: 14px; }
 .report[hidden], .report-box[hidden] { display: none; }
 button.link { background: none; border: 0; padding: 0; color: ${C.muted}; font-weight: 400; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 button.link:hover { color: ${C.ink}; background: none; }
 .report-box { margin-top: 8px; display: grid; gap: 8px; }
 .report-box label { font-weight: 600; color: ${C.ink}; }
-.report-box textarea { font: inherit; font-size: 15px; color: ${C.ink}; padding: 8px 10px; border: 1px solid ${C.line}; border-radius: 10px; resize: vertical; min-height: 64px; }
+.report-box textarea { font: inherit; font-size: 15px; color: ${C.ink}; padding: 8px 10px; border: 1px solid ${C.line}; border-radius: 10px; background: ${C.raised}; resize: vertical; min-height: 64px; }
 .report-box .row button { font-size: 14px; padding: 6px 12px; }
-.report-box button.report-send { background: ${C.ink}; border-color: ${C.ink}; }
-.report-box button.report-send:hover { background: #000; border-color: #000; }
+.report-box button.report-send { background: ${C.ink}; border-color: ${C.ink}; color: ${C.ground}; }
+.report-box button.report-send:hover { background: ${C.strong}; border-color: ${C.strong}; }
 .report-msg { color: ${C.ink2}; white-space: pre-wrap; }
 .report-msg.error { color: ${C.ink}; font-weight: 600; }
 .math-display { display: block; overflow-x: auto; margin: 4px 0; text-align: center; }
@@ -366,6 +375,8 @@ export interface PanelHandle {
   setServerUrl(serverUrl: string): void;
   /** The motion setting from Options (full / subtle / off); the system's Reduce motion turns it off anyway. */
   setMotion(level: MotionLevel): void;
+  /** The colours to use (`paletteFor`): the style, light or dark. */
+  setPalette(palette: Palette): void;
 }
 
 /** Result sections; criteria are open by default, the rest collapsed (X1). */
@@ -399,6 +410,10 @@ export function createPanel(
   style.textContent = STYLES;
   const card = document.createElement('div');
   card.className = 'card';
+  const applyPalette = (palette: Palette) => {
+    for (const [name, value] of Object.entries(paletteVars(palette))) card.style.setProperty(name, value);
+  };
+  applyPalette(paletteFor(DEFAULT_STYLE, false));
   const applyMotion = () => (card.dataset.motion = motion());
   applyMotion();
   reduceQuery?.addEventListener?.('change', applyMotion);
@@ -618,6 +633,7 @@ export function createPanel(
       motionSaved = next;
       applyMotion();
     },
+    setPalette: applyPalette,
   };
   handle.showIdle();
   return handle;

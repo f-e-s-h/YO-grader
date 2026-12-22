@@ -80,7 +80,7 @@ function MotionCard() {
               aria-checked={on}
               onClick={() => setMotion(level)}
               className={`flex cursor-pointer flex-col items-start gap-1 rounded-[10px] border px-4 py-3 text-left ${
-                on ? 'border-ink bg-tint' : 'border-line bg-white hover:bg-tint'
+                on ? 'border-ink bg-tint' : 'border-line bg-raised hover:bg-tint'
               }`}
             >
               <span className="flex items-center gap-2 font-semibold text-ink">

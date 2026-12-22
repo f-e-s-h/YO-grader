@@ -21,7 +21,7 @@ export function LoadError({ stale = false, retrying, onRetry }: LoadErrorProps) 
     <div
       role="alert"
       className={`flex flex-wrap items-start gap-4 rounded-[14px] px-5 py-4 ${
-        stale ? 'border border-line bg-tint' : 'border-[1.5px] border-ink bg-white'
+        stale ? 'border border-line bg-tint' : 'border-[1.5px] border-ink bg-raised'
       }`}
     >
       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-ink" aria-hidden="true" />
