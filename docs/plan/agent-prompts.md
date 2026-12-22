@@ -9,8 +9,8 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 1 | [server](#round-1-server) · [prompts](#round-1-prompts) · [domain](#round-1-domain) · [app](#round-1-app) · [extension](#round-1-extension) | 5 agents in parallel |
 | Between rounds | [Contract](#between-rounds-contract) | 1 agent, alone |
 | Round 2 | [server](#round-2-server) · [prompts](#round-2-prompts) · [domain](#round-2-domain) · [app](#round-2-app) · [extension](#round-2-extension) | 5 agents in parallel |
-| Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | 4 agents in parallel, plus prompts if wanted; no contract PR first |
-| After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | 2 agents, then infra for the README |
+| Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | **Done**, except prompts (optional, not run) |
+| After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | **Done**, infra included (0.5.0) |
 
 **With 3 agents:** paste the server, prompts and domain prompts into one session, replace their lane names with
 `backend`, and run that next to app and extension.
