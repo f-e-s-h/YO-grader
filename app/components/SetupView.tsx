@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { useMotion } from '../hooks/useMotion';
-import { HealthSummary, readHealth } from '../lib/health';
+import { describeProviders, HealthSummary, readHealth } from '../lib/health';
 import { MOTION_LEVELS } from '../lib/motion';
 import { InlineText } from './InlineText';
 import { Notice } from './Notice';
@@ -109,10 +109,10 @@ function MotionCard() {
 }
 
 /**
- * T10: the #/setup "Setup check" page: is the server answering (and which version), which providers have an API
- * key (yes / no only, from GET /api/health), updates (T11, `UpdatesCard`), syncing with another computer (0.3.0,
- * `SyncCard`), how to connect the browser extension, and the motion setting. Works while the grades fail to load,
- * which is when it is needed most.
+ * T10: the #/setup "Setup check" page: is the server answering (and which version), whether the DeepSeek key is set
+ * (yes / no only, from GET /api/health; Gemini shows only while its key is set, T25), updates (T11, `UpdatesCard`),
+ * syncing with another computer (0.3.0, `SyncCard`), how to connect the browser extension, and the motion setting.
+ * Works while the grades fail to load, which is when it is needed most.
  */
 export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
   const { t } = useI18n();
@@ -131,17 +131,7 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
 
   const health = check.state === 'ok' ? check.health : null;
   const providers = health?.providers ?? null;
-  const providerRows: { name: string; value: boolean | null }[] = [
-    { name: 'DeepSeek', value: providers ? providers.deepseek : null },
-    { name: 'Gemini', value: providers ? providers.gemini : null },
-  ];
-
-  let providerNote: string | null = null;
-  if (providers) {
-    if (!providers.deepseek && !providers.gemini) providerNote = s.providers.none;
-    else if (providers.deepseek && providers.gemini) providerNote = s.providers.both;
-    else providerNote = s.providers.one(providers.deepseek ? 'DeepSeek' : 'Gemini');
-  }
+  const { rows: providerRows, note: providerNote } = describeProviders(providers);
 
   return (
     <div className="flex max-w-[820px] flex-col gap-10">
@@ -210,13 +200,13 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
             ))}
           </ul>
           {providerNote &&
-            (providers && !providers.deepseek && !providers.gemini ? (
+            (providerNote === 'none' ? (
               <Notice kind="error">
-                <InlineText text={providerNote} />
+                <InlineText text={s.providers.note[providerNote]} />
               </Notice>
             ) : (
               <p className={HELP}>
-                <InlineText text={providerNote} />
+                <InlineText text={s.providers.note[providerNote]} />
               </p>
             ))}
         </Card>

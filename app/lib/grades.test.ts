@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RevisionGradingResult } from '@contract/types';
-import { EMPTY_FILTER, filterGrades, gradeDisplayTitle, isFilterActive } from './grades';
+import { EMPTY_FILTER, filterGrades, gradeDisplayTitle, gradesInSubject, isFilterActive } from './grades';
 import { fi } from '../i18n/fi';
 import { en } from '../i18n/en';
 
@@ -51,6 +51,13 @@ const grades = [
 
 const ids = (list: RevisionGradingResult[]) => list.map((g) => g.id);
 const titleFi = (g: RevisionGradingResult) => gradeDisplayTitle(g, fi);
+
+test('gradesInSubject: one subject or all; a grade without a subject is math (U7)', () => {
+  assert.deepEqual(ids(gradesInSubject(grades, 'all')), ids(grades));
+  assert.deepEqual(ids(gradesInSubject(grades, 'math')), [base.id, 'nosubject']);
+  assert.deepEqual(ids(gradesInSubject(grades, 'physics')), ['phys']);
+  assert.deepEqual(gradesInSubject([base], 'chemistry'), []);
+});
 
 test('gradeDisplayTitle follows the UI language', () => {
   assert.equal(gradeDisplayTitle(base, fi), 'Tehtävä 12');
