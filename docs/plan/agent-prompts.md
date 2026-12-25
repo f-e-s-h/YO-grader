@@ -12,8 +12,11 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | **Done**, except prompts (optional, not run) |
 | After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | **Done**, infra included (0.5.0) |
 
-**With 3 agents:** paste the server, prompts and domain prompts into one session, replace their lane names with
-`backend`, and run that next to app and extension.
+| Round 4, dark mode | [dark mode](#round-4-dark-mode) | **Next**: 1 agent on its own branch, merged first |
+| Round 4, the rest | [the rest](#round-4-the-rest) | 1 agent on another branch. The prompt fixes can start at any time, U10 after the dark mode merge |
+
+**With 3 agents (Rounds 1–3):** paste the server, prompts and domain prompts into one session, replace their lane names
+with `backend`, and run that next to app and extension.
 
 **Merging:** merge a round's PRs in any order once CI is green. If the lane check fails on a PR, ask that agent to
 move the out-of-lane change into its PR description under `Needs:` instead.
@@ -589,6 +592,8 @@ titled "[extension] Round 3: skipped screenshots reported, the right start hint,
 
 ## Round 3: prompts (optional)
 
+**Replaced:** PT4 is in Round 4, and PT7 and PT5 wait for graded answers. The design of PT7 is in `IMPROVEMENTS.md` E.3.
+
 Run this one only if you want to work on grading quality. Nothing in it fixes a confirmed bug, and every change after
 PT7 needs an API key and eval runs to show it helps.
 
@@ -646,4 +651,85 @@ Do:
 
 Before finishing: npm run verify, npm run lane:check -- server. Push and open a PR titled "[server] After Round 3:
 one skill-tag rule".
+~~~
+
+---
+
+## Round 4: dark mode
+
+This prompt is complete by itself: it works also when the plan isn't merged yet.
+
+~~~text
+You are the dark mode agent for YO Grader, Round 4. Lanes: app and extension. You may edit only files under app/ and
+extension/, and not the version in extension/manifest.json. Work on a fresh branch from main.
+
+Read first: CLAUDE.md, app/CLAUDE.md, extension/CLAUDE.md.
+
+Goal: a dark theme in the app (U9), and a Valkolakki panel that follows Valkolakki's own dark mode (X6). The light theme
+stays exactly as it is now. Don't change layout, texts or behavior otherwise.
+
+Dark values, the same in both places. In brackets the contrast on paper; text needs at least 4.5 : 1:
+  paper #17171a (the page and cards; white in the light theme)    tint #232327    line #37373d
+  ink #f2f2f4 (16.0)    ink-2 #cbccd2 (11.2)    muted #a5a7af (7.5)    faint #7f818a (4.6)
+  accent #b8500f and accent-hover #9a430c, unchanged, with white text
+faint on tint is only 4.0, so text there uses muted.
+
+1. App (U9), its own commit:
+   - A three-way choice next to FI / EN: system (the default), light, dark. Remember it in localStorage the way
+     app/lib/motion.ts and app/hooks/useMotion.tsx do, and follow the system live while "system" is chosen. Labels in fi
+     and en. It must work by keyboard, tell a screen reader which one is chosen, and fit on a phone-wide window.
+   - Set the theme on <html> before the first paint (a small script in app/index.html), so a dark page never flashes
+     white. It must also work when localStorage is blocked. Set color-scheme, so scrollbars and form fields follow.
+   - app/index.css: give the tokens dark values and add the token paper. Replace every bg-white, bg-white/95 and #ffffff
+     that means "the page". Text on an ink fill becomes paper; text on the accent stays white. Also check black hovers
+     (bg-black) and the hard-coded colours in ProgressChart.tsx.
+2. Extension (X6), its own commit:
+   - No new setting. Valkolakki's CSS sets the page's color-scheme from --color-scheme. In extension/src/panel.ts add
+     color-scheme: inherit after all: initial on :host (without it the panel stays light), and make each colour in C and
+     each literal in STYLES light-dark(<light>, <dark>), with the plain light value first as a fallback for Chrome
+     before 123.
+   - extension/options.html follows the system with the same values.
+
+Tests: the theme choice (stored, system, blocked storage). Playwright: the panel is light on a light page and dark on a
+page with --color-scheme: dark on <html>, also when that changes while the panel is open.
+
+Look at every app page and the panel with Playwright in both themes, against local fixture data (uncommitted): charts,
+point blocks and their waiting wave, KaTeX formulas, the dot pattern, toasts, the update bar, the error page and the
+Report a problem dialog. Compare the light screenshots with main: nothing may change except the new control.
+
+Before finishing: npm run verify, npm run lane:check -- app,extension. Push and open a PR titled "[app,extension]
+Round 4: dark mode in the app and the Valkolakki panel", with light and dark screenshots. Say in it whether you could
+check the panel on the real Valkolakki with its dark theme on; if not, ask the user to try it before merging.
+~~~
+
+## Round 4: the rest
+
+~~~text
+You are the agent for the rest of YO Grader's Round 4. Lanes: prompts, app, extension and infra. Work on a fresh branch
+from main, not on the dark mode branch.
+
+Read first: CLAUDE.md, the CLAUDE.md of each lane, and in docs/plan/IMPROVEMENTS.md E.1 "Prompts, checked against YTL's
+scoring instructions" (PT8, PT6, PT4) and U10 (Status after Round 3).
+
+First, only under prompts/, one item per commit. Read extension/src/extract.ts and images.ts (what the answer text and
+images look like), and the general rules at the start of YTL's instructions for 2026-03-18_M, 2024-09-26_M,
+2026-03-20_KE and 2026-03-25_FY (the address is in the plan). If you can't open them, work from the plan and say so.
+- PT8: YTL's scoring words, follow-through, precision and standard deductions in subjects/math-common.md; the one-word
+  physics fix. Remove or change any general sentence that contradicts them.
+- PT6: the follow-through rule and the rest of YTL's general rules in subjects/chemistry.md.
+- PT4: the markers in common-input.md, and the note about missing images in buildTypedAnswerUserPrompt, with a test.
+Write in English like the rest of the prompts, keep the Finnish scoring words as YTL writes them, and add nothing that
+isn't in YTL's text. The task's own HVP always comes first. Don't reorder output-schema.md (PT5 waits for PT7) and
+don't touch eval/. Update the snapshots on purpose (UPDATE_SNAPSHOTS=1 npm test).
+
+Then, only when the dark mode PR is merged and main is merged into your branch:
+- U10: remove the EXTENSION_ID tip from Setup (keep the "test the connection" sentence). The server-down, first-steps and
+  extension-install texts fit the install: remember installKind from the last /api/health in the browser, and show Start
+  YO Grader.bat for a portable copy, npm run dev for a git checkout, both when unknown. Fix extension/README.md. Tests
+  for the start hint of each install kind.
+- README.md: dark mode, and anything U10 changed.
+
+Before finishing: npm run verify, npm run lane:check -- prompts,app,extension,infra. Push and open a PR titled
+"[prompts,app,extension,infra] Round 4: grading follows YTL's own scoring rules", with a table of each new prompt rule
+and the YTL sentence it comes from.
 ~~~
