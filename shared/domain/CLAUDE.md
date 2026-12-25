@@ -24,6 +24,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   The app and the extension panel draw them.
 - `practiceQueue.ts`: `practiceQueue(grades)`, the app's home page: one list of what to practise next (retry,
   check a low-confidence grade, weak skill), most needed first, by `PRACTICE_RULE`; `masteredTasks`, `newestGrades`.
+- `palettes.ts`: `paletteFor(colour, background)`, the colours of the app and the extension panel (orange, blue or any
+  hue; light, tinted or black), `paletteVars`, and the `SharedLook` the app hands to the extension. `oklch.ts`:
+  colour conversion and contrast. A changed colour must keep `palettes.test.ts` (contrast at every hue) passing.
 - `latexSegments.ts`: `parseLatexSegments`. `richText.ts`: `parseRichText` and its tree types.
 - `skills.test.ts` + `__snapshots__/skills.txt`: phrase → skill table. `__fixtures__/sample-revisions.json`: a saved
   grade for tests.

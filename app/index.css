@@ -27,8 +27,9 @@
 }
 
 /*
- * The palette: graphite on white, burnt orange only for the one thing to do next. No other colours: states are
- * told apart by icons, weight and fill, never by hue alone.
+ * The colours, as set in the Appearance panel (`@domain/palettes`, put on <html> by lib/look.ts). The values here are
+ * orange on light, for the moment before that runs. The accent is only for the one thing
+ * to do next: states are told apart by icons, weight and fill, never by hue alone.
  */
 @theme {
   --font-sans: 'Finlandica Variable', 'Segoe UI', system-ui, sans-serif;
@@ -40,11 +41,16 @@
   --color-tint: #f4f4f5;
   --color-accent: #b8500f;
   --color-accent-hover: #9a430c;
+  --color-ground: #ffffff;
+  --color-raised: #ffffff;
+  --color-strong: #000000;
+  --color-on-accent: #ffffff;
+  --color-shade: #26262b2e;
 }
 
 html {
   color: var(--color-ink);
-  background: #ffffff;
+  background: var(--color-ground);
 }
 
 body {
@@ -73,6 +79,187 @@ body {
 .katex {
   font-size: 1.05em;
   text-rendering: auto;
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Changing the colour or background: every colour fades to its new value. Registered as colours so they can. */
+
+@property --color-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-ink-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-faint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-accent-hover {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-raised {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-strong {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+@property --color-on-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #808080;
+}
+
+[data-motion='full'],
+[data-motion='subtle'] {
+  transition:
+    --color-ink 260ms ease,
+    --color-ink-2 260ms ease,
+    --color-muted 260ms ease,
+    --color-faint 260ms ease,
+    --color-line 260ms ease,
+    --color-tint 260ms ease,
+    --color-accent 260ms ease,
+    --color-accent-hover 260ms ease,
+    --color-ground 260ms ease,
+    --color-raised 260ms ease,
+    --color-strong 260ms ease,
+    --color-on-accent 260ms ease;
+}
+
+/*
+ * The Appearance panel: slides in under the header, and the page makes room so nothing hides behind it. Very wide
+ * windows have that room beside the page already, and narrow ones don't have it at all: there it covers the edge.
+ */
+.side-panel {
+  position: fixed;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 344px;
+  overflow-y: auto;
+  transform: translateX(100%);
+  visibility: hidden;
+}
+
+.side-panel.side-panel-open {
+  transform: none;
+  visibility: visible;
+}
+
+[data-motion='full'] .side-panel,
+[data-motion='subtle'] .side-panel {
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s linear 300ms;
+}
+
+[data-motion='full'] .side-panel.side-panel-open,
+[data-motion='subtle'] .side-panel.side-panel-open {
+  transition:
+    transform 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s;
+}
+
+@media (min-width: 1100px) and (max-width: 1839px) {
+  .side-panel-room {
+    padding-right: 344px;
+  }
+
+  [data-motion='full'] .side-panel-page,
+  [data-motion='subtle'] .side-panel-page {
+    transition: padding-right 300ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* The hue slider: the track shows the button colour each hue gives, the thumb is a point block in the picked one. */
+.hue-slider {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hue-slider::-webkit-slider-runnable-track {
+  height: 14px;
+  border-radius: 5px;
+  background: var(--hue-track);
+}
+
+.hue-slider::-moz-range-track {
+  height: 14px;
+  border-radius: 5px;
+  background: var(--hue-track);
+}
+
+.hue-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -6px;
+  border: 3px solid var(--color-raised);
+  border-radius: 8px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+.hue-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--color-raised);
+  border-radius: 8px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -110,7 +297,7 @@ body {
   box-sizing: border-box;
   border-radius: 5px;
   border: 1.5px solid var(--color-faint);
-  background: #ffffff;
+  background: var(--color-ground);
 }
 
 .pb-row-lg .pb {
@@ -132,7 +319,7 @@ body {
 }
 
 .pb.pb-half {
-  background: linear-gradient(90deg, var(--color-ink) 50%, #ffffff 50%);
+  background: linear-gradient(90deg, var(--color-ink) 50%, var(--color-ground) 50%);
   border-color: var(--color-ink);
 }
 
@@ -155,8 +342,13 @@ body {
   inset: -4px -8px;
   pointer-events: none;
   opacity: 0; /* only visible while it runs */
-  background: linear-gradient(100deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / 0.72) 50%, rgb(255 255 255 / 0) 62%) 0
-    0 / 250% 100% no-repeat;
+  background: linear-gradient(
+      100deg,
+      transparent 38%,
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 50%,
+      transparent 62%
+    )
+    0 0 / 250% 100% no-repeat;
   animation: pb-sheen 900ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
 }
 
@@ -188,8 +380,8 @@ body {
 
 @keyframes pb-wait {
   50% {
-    background: #dcdce0;
-    border-color: #c4c5ca;
+    background: color-mix(in srgb, var(--color-ink) 16%, var(--color-ground));
+    border-color: color-mix(in srgb, var(--color-ink) 27%, var(--color-ground));
   }
 }
 
@@ -238,9 +430,9 @@ body {
   width: 200%;
   background: radial-gradient(
     ellipse 17% 42% at 50% 50%,
-    rgb(255 255 255 / 0) 0%,
-    rgb(255 255 255 / 0.6) 60%,
-    #ffffff 100%
+    transparent 0%,
+    color-mix(in srgb, var(--color-ground) 60%, transparent) 60%,
+    var(--color-ground) 100%
   );
   transform: translateX(-25%);
 }
@@ -357,7 +549,7 @@ body {
 
 @keyframes flash {
   from {
-    background: #e6e6e9;
+    background: color-mix(in srgb, var(--color-ink) 12%, var(--color-ground));
   }
 }
 
@@ -397,7 +589,7 @@ body {
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
-/* Motion off (the Setup page's setting, or the system's Reduce motion): nothing moves. */
+/* Motion off (the Appearance panel's setting, or the system's Reduce motion): nothing moves. */
 
 [data-motion='off'] *,
 [data-motion='off'] *::before,

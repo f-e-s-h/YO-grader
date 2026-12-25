@@ -16,7 +16,18 @@ import { gradeContext, gradeName, shortDate } from '../lib/names';
 import { routeHash } from '../router';
 import { EmptyState } from './EmptyState';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
-import { BADGE, CARD, CTA, LINK, LINK_PLAIN, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE } from './ui';
+import {
+  BADGE,
+  BADGE_FILLED,
+  BADGE_OUTLINE,
+  CARD,
+  CTA,
+  LINK,
+  LINK_PLAIN,
+  PAGE_LEAD,
+  PAGE_TITLE,
+  SECTION_TITLE,
+} from './ui';
 
 /** How many queue items the home page shows. */
 const QUEUE_SIZE = 5;
@@ -149,7 +160,7 @@ function itemTitle(item: PracticeItem, t: Messages, language: Language): string 
 /** The link on the right of a queue card that isn't first. */
 function QuickAction({ item }: { item: PracticeItem }) {
   const { t } = useI18n();
-  const cls = 'inline-flex items-center gap-1 font-semibold whitespace-nowrap text-ink hover:text-black';
+  const cls = 'inline-flex items-center gap-1 font-semibold whitespace-nowrap text-ink hover:text-strong';
   if (item.kind === 'skill') {
     return (
       <ExternalLink href={VALKOLAKKI_URL} className={cls}>
@@ -224,10 +235,10 @@ function QueueCard({ item, position, top }: { item: PracticeItem; position: numb
   return (
     <div
       className={`queue-card grid grid-cols-[36px_minmax(0,1fr)] gap-x-4 rounded-[14px] border ${
-        top ? 'border-tint bg-tint px-7 py-[26px]' : 'border-line bg-white px-7 py-5'
+        top ? 'border-tint bg-tint px-7 py-[26px]' : 'border-line bg-raised px-7 py-5'
       }`}
     >
-      <span className={`queue-badge ${BADGE} ${top ? 'bg-ink text-white' : 'bg-white'}`}>{position}</span>
+      <span className={`queue-badge ${BADGE} ${top ? BADGE_FILLED : BADGE_OUTLINE}`}>{position}</span>
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-baseline justify-between gap-4">
           <h2
@@ -285,7 +296,7 @@ function SideRow({ href, label, value }: { href: string; label: string; value?: 
   return (
     <a
       href={href}
-      className="flex justify-between gap-3 border-b border-line pb-2 text-ink no-underline hover:text-black"
+      className="flex justify-between gap-3 border-b border-line pb-2 text-ink no-underline hover:text-strong"
     >
       <span className="min-w-0 truncate">{label}</span>
       {value && <span className="whitespace-nowrap font-semibold">{value}</span>}

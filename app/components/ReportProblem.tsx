@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { copyText } from '../lib/clipboard';
 import { sendBugReport } from '../lib/bugReport';
 import { version as APP_VERSION } from '../../package.json';
-import { BUTTON, BUTTON_SM, CARD, INPUT } from './ui';
+import { BUTTON, BUTTON_DARK, BUTTON_SM, CARD, INPUT } from './ui';
 
 /** "Copy debug info": everything about one grade as text (`formatDebugInfo`), to paste to Claude. */
 export function CopyDebugInfoButton({ grade }: { grade: RevisionGradingResult }) {
@@ -98,7 +98,7 @@ export function ReportProblemForm({ grade, onClose }: { grade: RevisionGradingRe
           type="button"
           onClick={send}
           disabled={!note.trim() || status.kind === 'sending'}
-          className={`${BUTTON} border-ink bg-ink text-white hover:bg-black`}
+          className={BUTTON_DARK}
         >
           {status.kind === 'sending' ? t.detail.report.sending : t.detail.report.send}
         </button>

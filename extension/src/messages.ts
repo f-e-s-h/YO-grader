@@ -1,4 +1,5 @@
 /** Messages between the content script / options page and the background worker. */
+import { DEFAULT_COLOUR, DEFAULT_DARK, type SharedLook } from '@domain/palettes';
 import type { MotionLevel } from './landing';
 
 export interface Settings {
@@ -6,14 +7,17 @@ export interface Settings {
   serverUrl: string;
   /** Language of the grading feedback and the panel. */
   language: 'fi' | 'en';
-  /** How much the panel moves: point blocks landing, the waiting wave (the app has the same setting). */
+  /** How much the panel moves: point blocks landing, the waiting wave. Follows the app (`appLook.ts`). */
   motion: MotionLevel;
+  /** The colour, and the dark background for dark exam pages. Follows the app (`appLook.ts`). */
+  look: Omit<SharedLook, 'motion'>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   serverUrl: 'http://localhost:3000',
   language: 'fi',
   motion: 'full',
+  look: { ...DEFAULT_COLOUR, dark: DEFAULT_DARK },
 };
 
 /**

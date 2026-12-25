@@ -16,7 +16,7 @@ import { LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE } from './ui';
 
 const chipClass = (active: boolean) =>
   `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[15px] cursor-pointer ${
-    active ? 'border-ink bg-ink text-white font-semibold' : 'border-line bg-white text-ink hover:bg-tint'
+    active ? 'border-ink bg-ink text-ground font-semibold' : 'border-line bg-raised text-ink hover:bg-tint'
   }`;
 
 /** A skill's status as words with an icon (never by colour): mastered ✓, weak ⚠, the rest as plain text. */
@@ -306,7 +306,7 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                               row.recentEvidences.map((ev) => (
                                 <div
                                   key={ev.id}
-                                  className="flex items-start justify-between gap-6 rounded-[10px] border border-line bg-white px-4 py-3"
+                                  className="flex items-start justify-between gap-6 rounded-[10px] border border-line bg-raised px-4 py-3"
                                 >
                                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                                     <div className="font-semibold">{ev.sourceTitle}</div>

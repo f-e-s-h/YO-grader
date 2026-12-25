@@ -5,7 +5,7 @@
  */
 import { blockValue, type PointBlock, type PointBlockLayout } from '@domain/pointBlocks';
 
-/** The motion setting (Options), as in the app's Setup page. */
+/** The motion setting, picked in the app's Appearance panel. */
 export type MotionLevel = 'full' | 'subtle' | 'off';
 export const MOTION_LEVELS: readonly MotionLevel[] = ['full', 'subtle', 'off'];
 

@@ -111,7 +111,7 @@ function SubmissionSection({
 }) {
   return (
     <details className="group border-t border-line">
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 font-semibold hover:text-black [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 font-semibold hover:text-strong [&::-webkit-details-marker]:hidden">
         <span className="text-muted">{icon}</span>
         <span>{title}</span>
         {meta && <span className="font-normal text-muted">{meta}</span>}

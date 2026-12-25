@@ -29,9 +29,12 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   Install and go back restart the server, so the page must survive the server being away for a few seconds.
 - `components/LatexText.tsx`: model feedback as rich text (`@domain/richText`, T6); `rich={false}` for text that
   isn't markdown (the student's answer, the task, the HVP).
-- Look: `index.css` has the tokens (`ink`, `ink-2`, `muted`, `faint`, `line`, `tint`, `accent`) and Finlandica
-  (`fonts/`); `components/ui.ts` the shared class lists. Scores are point blocks: `components/PointBlocks.tsx`
+- Look: `index.css` has the tokens (`ground`, `raised`, `tint`, `line`, `faint`, `muted`, `ink-2`, `ink`, `strong`,
+  `accent`, `on-accent`, `shade`) and Finlandica (`fonts/`); `components/ui.ts` the shared class lists. Scores are point blocks: `components/PointBlocks.tsx`
   (layout from `@domain/pointBlocks`, `ScoreNumber` for the number).
+- Appearance: `components/AppearancePanel.tsx` (the side panel), `hooks/useLook.tsx`, `lib/look.ts` (saving, following
+  the system, `applyLook`). The colours are `@domain/palettes`; a test checks that `index.css` starts with its orange
+  on light. `useLook` writes `<html data-yo-look>`, which the extension's `appLook.ts` reads: change both together.
 - Motion: `lib/motion.ts` (levels, `landingSchedule`), `hooks/useMotion.tsx` (`data-motion` on `<html>`),
   `lib/animatedList.ts` + `hooks/useAnimatedList.ts` (rows folding in and out). The CSS lives in `index.css`.
 - `index.css`, `index.html`: Tailwind entry and the page shell (Vite root is `app/`).
@@ -39,11 +42,14 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 **Conventions**
 
 - Style with Tailwind utility classes (Tailwind 4 via `@tailwindcss/vite`); icons from `lucide-react`.
-- Graphite only. The orange `accent` is for the one main action of a page (`CTA`); a card's own main button is
+- Colours only through the tokens, never a fixed `white`, `black` or hex: every page has to work on light, tinted and
+  black, in any hue. Text on `ink` is `ground`, text on `accent` is `on-accent`. Never put two classes for the same
+  property on one element (`text-ink text-ground`): which one wins depends on Tailwind's order, not yours.
+- Neutral ink only. The `accent` is for the one main action of a page (`CTA`); a card's own main button is
   `BUTTON_SM_DARK`. No other colours (no red / green for scores): meaning goes with an icon or a word. Points are
   shown as point blocks next to the number.
-- Anything that moves is in `index.css` under `[data-motion='full']` / `[data-motion='subtle']`, so the Setup
-  page's setting and the system's Reduce motion stop it. Timing that JS needs comes from `lib/motion.ts`.
+- Anything that moves is in `index.css` under `[data-motion='full']` / `[data-motion='subtle']`, so the
+  Appearance panel's setting and the system's Reduce motion stop it. Timing that JS needs comes from `lib/motion.ts`.
 - Finlandica's digits are proportional and look spaced out as tabular figures: use `tabular` only where a number
   changes in place (a count-up).
 - No new dependencies inside a round: write `Needs: <package> (why)` in the PR instead.

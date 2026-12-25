@@ -1,5 +1,5 @@
 /**
- * Motion: the Setup page's setting and the timing of a score landing. Pure, so the timings are tested and the
+ * Motion: the Appearance panel's setting and the timing of a score landing. Pure, so the timings are tested and the
  * extension's panel can follow the same numbers.
  *
  * - `full`: every motion. A new grade lands with the signature drop (blocks fall in by criterion, a sheen

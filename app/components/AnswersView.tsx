@@ -36,7 +36,7 @@ const OTHER_GROUP_KEY = '__other__';
 
 const chipClass = (active: boolean) =>
   `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[15px] cursor-pointer ${
-    active ? 'border-ink bg-ink text-white font-semibold' : 'border-line bg-white text-ink hover:bg-tint'
+    active ? 'border-ink bg-ink text-ground font-semibold' : 'border-line bg-raised text-ink hover:bg-tint'
   }`;
 
 /** "Fysiikka, syksy 2025" when the exam key says the period; else the exam's own title. */

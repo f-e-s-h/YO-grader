@@ -21,7 +21,7 @@ export function Toasts({ pending, failed, onUndo, onDismissFailure }: ToastsProp
         <div
           key={`failed-${item.key}`}
           role="alert"
-          className="toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border-[1.5px] border-ink bg-white px-4 py-3 text-[15px] font-semibold text-ink shadow-[0_8px_24px_rgba(38,38,43,0.18)]"
+          className="toast-in pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border-[1.5px] border-ink bg-raised px-4 py-3 text-[15px] font-semibold text-ink shadow-[0_8px_24px_var(--color-shade)]"
         >
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">{t.toast.deleteFailed(item.title)}</span>
@@ -39,21 +39,21 @@ export function Toasts({ pending, failed, onUndo, onDismissFailure }: ToastsProp
         <div
           key={item.id}
           role="status"
-          className="toast-in pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl bg-ink px-4 py-3 text-[15px] text-white shadow-[0_8px_24px_rgba(38,38,43,0.25)]"
+          className="toast-in pointer-events-auto relative flex w-full max-w-md items-center gap-3 overflow-hidden rounded-xl bg-ink px-4 py-3 text-[15px] text-ground shadow-[0_8px_24px_var(--color-shade)]"
         >
           <Trash2 className="h-4 w-4 shrink-0 text-faint" aria-hidden="true" />
           <span className="flex-1">{t.toast.deleted(item.title)}</span>
           <button
             type="button"
             onClick={() => onUndo(item.id)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-white underline underline-offset-[3px] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-ground underline underline-offset-[3px] hover:bg-ground/10 focus-visible:outline-2 focus-visible:outline-ground"
           >
             <Undo2 className="h-4 w-4" aria-hidden="true" />
             {t.toast.undo}
           </button>
           <div
             aria-hidden="true"
-            className="toast-countdown absolute bottom-0 left-0 h-0.5 bg-white/60"
+            className="toast-countdown absolute bottom-0 left-0 h-0.5 bg-ground/60"
             style={{ animationDuration: `${UNDO_DELAY_MS}ms` }}
           />
         </div>

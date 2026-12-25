@@ -16,6 +16,7 @@ await build({
     content: path.join(src, 'src/content.ts'),
     background: path.join(src, 'src/background.ts'),
     options: path.join(src, 'src/options.ts'),
+    appLook: path.join(src, 'src/appLook.ts'),
   },
   outdir: out,
   bundle: true,

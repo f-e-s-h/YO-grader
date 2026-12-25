@@ -14,6 +14,32 @@ export const en: Messages = {
     skills: 'Skills',
     setup: 'Setup',
   },
+  appearance: {
+    title: 'Appearance',
+    close: 'Close Appearance',
+    colour: 'Colour',
+    colours: { orange: 'Orange', blue: 'Blue', own: 'Your own' },
+    hue: 'Hue of your own colour',
+    background: 'Background',
+    backgrounds: { light: 'Light', tinted: 'Tinted', black: 'Black' },
+    auto: 'Follow your computer',
+    autoHelp: {
+      tinted: 'Light while your computer is light, tinted while it is dark.',
+      black: 'Light while your computer is light, black while it is dark.',
+    },
+    motion: {
+      title: 'Motion',
+      levels: { full: 'All', subtle: 'Subtle', off: 'Off' },
+      help: {
+        full: 'A new grade lands criterion by criterion, and the background light drifts.',
+        subtle: 'Short transitions. No background motion.',
+        off: 'No animations.',
+      },
+      system: 'Your system asks to *reduce motion*, so animations are off.',
+    },
+    panelNote:
+      'The grading panel on Valkolakki uses the same colour and motion. It is light or dark like the exam page.',
+  },
   load: {
     loading: 'Loading grades…',
     errorTitle: "Couldn't load your grades",
@@ -127,21 +153,6 @@ export const en: Messages = {
     intro:
       'Whether YO Grader is ready to grade: is the server answering, is an API key set, how to connect the extension, and syncing grades with your other computer.',
     recheck: 'Check again',
-    motion: {
-      title: 'Motion',
-      intro: 'Points land in place, the queue updates, pages change and the background light drifts slowly.',
-      levels: {
-        full: 'All',
-        subtle: 'Subtle',
-        off: 'Off',
-      },
-      help: {
-        full: 'A new grade lands one criterion at a time, and the background light drifts.',
-        subtle: 'Short transitions. No background motion.',
-        off: 'No animations.',
-      },
-      system: 'Your system asks to *reduce motion*, so animations are off.',
-    },
     checking: 'Checking…',
     server: {
       title: 'Server',
