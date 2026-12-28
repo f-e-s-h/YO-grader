@@ -120,3 +120,38 @@ for (const { subject, mathLevel } of cases) {
 test('error-classes.md describes every value of ERROR_CLASSES', () => {
   assert.deepEqual(undescribedErrorClasses(), [], 'add a "<class>: <description>" line to prompts/error-classes.md');
 });
+
+// PT8: YTL's own rules for reading a mathematics HVP. The request holds only the task's criteria, so the prompt has them.
+const MATH_SCORING_WORDS = [
+  '"täsmälleen"',
+  '"melko täsmälleen"',
+  '"riippumaton"',
+  '"yllä olevista riveistä riippumaton piste"',
+  '"Johtopäätöksenä"',
+  '"STOP"',
+  '"[1 p.]"',
+  '"Vastaus riittää"',
+  '"Alkupiste"',
+  '"max N p."',
+];
+
+for (const level of ['pitka', 'lyhyt', undefined] as const) {
+  test(`math ${level ?? 'without a level'}: explains YTL's scoring words, precision and deductions (PT8)`, () => {
+    const prompt = getTypedAnswerSystemPrompt('math', level);
+    for (const word of MATH_SCORING_WORDS) assert.ok(prompt.includes(word), `prompt does not explain ${word}`);
+    assert.ok(prompt.includes('one significant figure more or fewer than the answer in the HVP'));
+    assert.ok(prompt.includes('STANDARD DEDUCTIONS'));
+  });
+}
+
+test("math's scoring words stay out of the physics and chemistry prompts (PT8)", () => {
+  for (const subject of ['physics', 'chemistry'] as const) {
+    assert.ok(!getTypedAnswerSystemPrompt(subject).includes('täsmälleen'));
+  }
+});
+
+test('physics: a wrong number of significant figures costs a point, it is not optional (PT8)', () => {
+  const prompt = getTypedAnswerSystemPrompt('physics');
+  assert.ok(prompt.includes('one point is deducted for each such answer'));
+  assert.ok(!prompt.includes('may cause a one-point deduction'));
+});

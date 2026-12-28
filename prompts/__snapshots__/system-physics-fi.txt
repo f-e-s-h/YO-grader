@@ -155,7 +155,7 @@ Check:
 
 YTL's physics HVP states that if the final result's unit is wrong or missing, the result is wrong.
 
-When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that a mismatch in significant figures may cause a one-point deduction for the response.
+When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that when the number of significant figures in an answer differs from the HVP's, one point is deducted for each such answer.
 
 Do not invent precision requirements when the relevant official HVP does not impose them.
 
@@ -362,6 +362,7 @@ SCORING THIS ONE ANSWER
 
 - The maximum score is given in the request; if it is missing, take it from the HVP. Never exceed it.
 - Build criteriaChecklist from the HVP: one item per point-bearing criterion, with the points the HVP allocates and the points the answer earns. The earned points must add up to the score.
+- When a general deduction applies, take it off the criterion it concerns (never below 0) and name it in that criterion's feedback. Do not add a deduction as a criterion of its own.
 - If the HVP gives only a model answer without a point split, derive a reasonable split from the essential steps and say so in confidenceNotes.
 - Points are whole numbers unless the HVP explicitly uses fractions.
 
