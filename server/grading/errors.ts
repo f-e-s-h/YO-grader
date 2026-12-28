@@ -1,5 +1,8 @@
 import type { ProviderName } from './types';
 
+/** T12: where a key is added or changed. */
+export const SETUP_URL = 'http://localhost:3000/#/setup';
+
 export const NO_API_KEY_MESSAGE = 'No AI API key is configured';
 /** T25: the same, when `.env` has only a Gemini key, which graded until 0.5. */
 export const GEMINI_REMOVED_MESSAGE = 'Only a Gemini API key is configured';
@@ -53,10 +56,10 @@ export function errorStatus(err: unknown): number | undefined {
 export function formatFriendlyErrorMessage(err: any): string {
   const rawMsg = err?.message || String(err || '');
   if (rawMsg.includes(NO_API_KEY_MESSAGE)) {
-    return 'No AI API key is set: add DEEPSEEK_API_KEY to .env, then restart the server.';
+    return `No AI API key is set: add your DeepSeek key on YO Grader's Setup page (${SETUP_URL}).`;
   }
   if (rawMsg.includes(GEMINI_REMOVED_MESSAGE)) {
-    return 'YO Grader no longer grades with Gemini, so GEMINI_API_KEY is not used. Add a DeepSeek key as DEEPSEEK_API_KEY to .env, then restart the server.';
+    return `YO Grader no longer grades with Gemini, so GEMINI_API_KEY is not used. Add a DeepSeek key on YO Grader's Setup page (${SETUP_URL}).`;
   }
   if (err instanceof DeadlineExceededError) {
     return 'Grading took too long (over 3.5 minutes), so it was stopped. The AI service may be busy: try again in a few moments.';
@@ -67,7 +70,7 @@ export function formatFriendlyErrorMessage(err: any): string {
   const status = errorStatus(err);
   const provider = err?.provider;
   if (provider === 'DeepSeek' && status === 401) {
-    return 'The DeepSeek API key in .env is invalid. Check DEEPSEEK_API_KEY, then restart the server.';
+    return `DeepSeek doesn't accept your API key. Check it on YO Grader's Setup page (${SETUP_URL}).`;
   }
   if (provider === 'DeepSeek' && status === 402) {
     return 'Your DeepSeek balance has run out (402). Top up at platform.deepseek.com and try again.';

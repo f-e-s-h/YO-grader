@@ -11,6 +11,8 @@ import { describeExtensionAccess } from './security';
 import { ADDRESS_IN_USE_EXIT_CODE, readInstallInfo } from './update/layout';
 import { createUpdateService } from './update/service';
 
+// T12: dotenv never replaces a variable that is already set, so a key from the computer's own settings wins over .env.
+const keyFromEnvironment = 'DEEPSEEK_API_KEY' in process.env;
 dotenv.config();
 
 // YO_GRADER_PORT is for tests (the launcher test); the extension and the README expect 3000.
@@ -36,7 +38,15 @@ async function startServer() {
       ? { releasesBase: testReleases, allowUrl: (url: URL) => url.origin === new URL(testReleases).origin }
       : {}),
   });
-  const app = createApp({ port: PORT, extensionId, store, sync, update, version });
+  const app = createApp({
+    port: PORT,
+    extensionId,
+    store,
+    sync,
+    update,
+    version,
+    apiKeys: { fromEnvironment: keyFromEnvironment },
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     // vite.config.ts at the repo root serves the React app from app/.

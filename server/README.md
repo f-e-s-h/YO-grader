@@ -7,6 +7,8 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | Route                                                | What                                                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `GET /api/health`                                    | `HealthResponse`: `{ status: 'ok', version, providers: { deepseek, gemini }, timestamp }` (`gemini` is always false) |
+| `PUT /api/settings/api-keys`                         | Body: `{ deepseek? }` (an empty string removes the key). Saves the key in `.env` and uses it at once; replies `ApiKeysResponse`, never with the key. App only (T12) |
+| `POST /api/health/check-keys`                        | Tests the saved key with DeepSeek's balance endpoint: `ok`, `invalid`, `no_balance` or `unreachable`, and the balance. App only (T12) |
 | `POST /api/grade-answer`                             | Validates the answer, starts a grading job, replies `202 { jobId }`                      |
 | `GET /api/grade-answer/status/:jobId`                | `processing`, `completed` (with the revision as saved) or `failed` (with an error)       |
 | `GET /api/revisions`                                 | All saved grades, newest first, with skill tags and error types normalized               |
@@ -43,6 +45,11 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
   anything else gets a `403`. This stops a DNS-rebinding page from reading your grades.
 - **Origin check (`/api/*`).** Requests with an `Origin` header are accepted only from `http://localhost:3000`,
   `http://127.0.0.1:3000` and the browser extension. Requests without an `Origin` (page loads, curl) are allowed.
+- **API keys (`PUT /api/settings/api-keys`, `POST /api/health/check-keys`).** Accepted only with the app's own `Origin`
+  (`appOriginOnly`): the extension and requests without an `Origin` get a `403`. The key is never in a reply, an error
+  or the log, and a request that can't be parsed isn't quoted. `envFile.ts` changes only the key's line in `.env`.
+  A `DEEPSEEK_API_KEY` in the computer's own environment wins over `.env` at the next start, so the reply says so
+  (`fromEnvironment`).
 - **`EXTENSION_ID` (optional, in `.env`).** When empty, the only extension origin accepted is YO Grader's own,
   `chrome-extension://oogelnpgkehpmjjmddlbbibeknfimnoh` (`PINNED_EXTENSION_ID`, the ID the manifest `key` gives it on
   every computer), so another installed extension can't read the grades or grade on your API key (L11). A developer

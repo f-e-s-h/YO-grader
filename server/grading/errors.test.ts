@@ -10,7 +10,10 @@ import {
 } from './errors';
 
 test('friendly messages come from the status and provider', () => {
-  assert.match(formatFriendlyErrorMessage(new ProviderHttpError('DeepSeek', 401, 'x')), /DeepSeek API key in \.env/);
+  assert.match(
+    formatFriendlyErrorMessage(new ProviderHttpError('DeepSeek', 401, 'x')),
+    /doesn't accept your API key.*localhost:3000\/#\/setup/
+  );
   assert.match(formatFriendlyErrorMessage(new ProviderHttpError('DeepSeek', 402, 'x')), /balance has run out/);
   assert.match(formatFriendlyErrorMessage(Object.assign(new Error('x'), { status: 503 })), /high demand \(503\)/);
   assert.match(formatFriendlyErrorMessage(new ProviderHttpError('DeepSeek', 429, 'x')), /rate limit/);
@@ -27,10 +30,10 @@ test('a message that merely contains "503" is not reported as high demand', () =
 
 test('missing key, deadline and truncation have their own messages', () => {
   const noKey = formatFriendlyErrorMessage(new Error(`${NO_API_KEY_MESSAGE}.`));
-  assert.match(noKey, /add DEEPSEEK_API_KEY to \.env/);
+  assert.match(noKey, /add your DeepSeek key on YO Grader's Setup page/);
   assert.doesNotMatch(noKey, /gemini/i);
   const geminiOnly = formatFriendlyErrorMessage(new Error(`${GEMINI_REMOVED_MESSAGE}.`));
-  assert.match(geminiOnly, /no longer grades with Gemini.*DEEPSEEK_API_KEY/, 'T25');
+  assert.match(geminiOnly, /no longer grades with Gemini.*Setup page/, 'T25');
   assert.match(formatFriendlyErrorMessage(new DeadlineExceededError(210_000)), /^Grading took too long/);
   assert.match(formatFriendlyErrorMessage(new TruncatedOutputError('DeepSeek', 'm')), /cut off/);
 });

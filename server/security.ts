@@ -44,6 +44,18 @@ export function originCheck(port: number, extensionId?: string): RequestHandler 
   };
 }
 
+/**
+ * T12: only the app's own page. Stricter than `originCheck`: the extension and requests without an Origin get a 403
+ * too. Browsers always send an Origin with the PUT and POST requests this guards.
+ */
+export function appOriginOnly(port: number): RequestHandler {
+  const allowed = new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`]);
+  return (req, res, next) => {
+    if (allowed.has(req.get('origin') ?? '')) return next();
+    res.status(403).json({ success: false, error: "Only YO Grader's own Setup page can do this." });
+  };
+}
+
 /** L6, L11: the startup log line about which browser extension may connect (see `originCheck`). */
 export function describeExtensionAccess(extensionId?: string): string {
   const id = extensionId?.trim();

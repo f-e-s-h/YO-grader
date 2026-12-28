@@ -16,6 +16,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   check, subtasks merged into one task, skills through `resolveTaskSkills`), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
 - `providers/deepseek.ts`: the provider call. It takes an `AbortSignal`, throws
   `TruncatedOutputError` on an output-limit stop, and puts `status` / `retryAfterMs` on HTTP errors.
+- `envFile.ts` (T12): changes one value in `.env` and keeps every other byte. `routes/apiKeys.ts` saves and tests the key,
+  `providers/deepseekBalance.ts` asks DeepSeek for the balance. Only the app's own page may call them (`appOriginOnly`).
 - `storage.ts`: `createRevisionStore(file)`; the app's file is `REVISIONS_FILE`, `data/revisions.json` (gitignored).
   Throws on an unparseable file, writes atomically with a `.bak`, serializes writes. A Valkolakki regrade carries the replaced
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
