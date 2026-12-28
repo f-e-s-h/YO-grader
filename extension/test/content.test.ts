@@ -900,7 +900,7 @@ async function testConnection(
   return { status, hint, installKind };
 }
 
-test('T10 + T25: "Test connection" shows the server version and the DeepSeek key, and Gemini only when its key is set', async () => {
+test('T10 + T25: "Test connection" shows the server version and the DeepSeek key, and never Gemini', async () => {
   const { status: deepseek } = await testConnection('fi', {
     status: 200,
     json: { status: 'ok', version: '0.2.0', providers: { deepseek: true, gemini: false } },
@@ -915,13 +915,14 @@ test('T10 + T25: "Test connection" shows the server version and the DeepSeek key
     ].join('\n'),
   });
 
-  // Gemini is benched but still grades for someone who has only its key.
+  // A server from before Gemini was removed can still report its key; DeepSeek's is the one that counts.
   const { status: gemini } = await testConnection('en', {
     status: 200,
     json: { status: 'ok', version: '0.2.0', providers: { deepseek: false, gemini: true } },
   });
-  assert.equal(gemini.kind, 'ok');
-  assert.match(gemini.text, /DeepSeek: ✘ no key\n  Gemini: ✔ key set$/);
+  assert.equal(gemini.kind, 'warn');
+  assert.match(gemini.text, /DeepSeek: ✘ no key\n/);
+  assert.doesNotMatch(gemini.text, /gemini/i);
 
   const { status: noKeys } = await testConnection('en', {
     status: 200,

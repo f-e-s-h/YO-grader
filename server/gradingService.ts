@@ -1,7 +1,7 @@
 import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt } from '../prompts/loader';
 import type { RevisionGradingResult } from '@contract/types';
-import type { GradeTypedAnswerParams, GradingAttempt, ModelRequest, ProviderName } from './grading/types';
-import { DeadlineExceededError, NO_API_KEY_MESSAGE } from './grading/errors';
+import type { GradeTypedAnswerParams, GradingAttempt, ModelRequest } from './grading/types';
+import { DeadlineExceededError, GEMINI_REMOVED_MESSAGE, NO_API_KEY_MESSAGE } from './grading/errors';
 import { callWithRetry } from './grading/retry';
 import { robustJsonParse } from './grading/modelJson';
 import { toGradingResult } from './grading/toGradingResult';
@@ -48,7 +48,9 @@ export async function gradeTypedAnswer(
 ): Promise<RevisionGradingResult> {
   const images = params.answerImages || [];
   const attempts = options.attempts ?? gradingAttempts(images.length > 0);
-  if (attempts.length === 0) throw new Error(`${NO_API_KEY_MESSAGE}.`);
+  if (attempts.length === 0) {
+    throw new Error(`${process.env.GEMINI_API_KEY ? GEMINI_REMOVED_MESSAGE : NO_API_KEY_MESSAGE}.`);
+  }
   const deadlineMs = options.deadlineMs ?? GRADING_DEADLINE_MS;
   const deadline = Date.now() + deadlineMs;
 
@@ -67,9 +69,7 @@ export async function gradeTypedAnswer(
     images,
   };
 
-  // When every model fails, the first provider's error is the one shown: a backup's own failure
-  // (say, Gemini's free quota) would hide why the provider you chose didn't grade.
-  const lastErrorByProvider = new Map<ProviderName, unknown>();
+  let lastError: unknown;
   for (const { provider, model, call } of attempts) {
     if (Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs);
     let signal: AbortSignal | undefined;
@@ -97,9 +97,9 @@ export async function gradeTypedAnswer(
       return toGradingResult(parsed, params, responseText, { provider, model, durationMs });
     } catch (err: any) {
       if (signal?.aborted || Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs, { cause: err });
-      lastErrorByProvider.set(provider, err);
+      lastError = err;
       console.warn(`[gradeTypedAnswer] Model ${model} failed, cascading to next tier...`, err?.message || err);
     }
   }
-  throw lastErrorByProvider.get(attempts[0].provider);
+  throw lastError;
 }

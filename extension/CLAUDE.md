@@ -44,7 +44,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   into "YO Grader was updated: reload this page"; Options warns when Chrome loads the extension from another folder.
 - `options.html`, `src/options.ts`: server address and language, in the app's colours; saving never writes the look
   or motion. The page's own labels follow the language (fi/en). "Test connection" shows `HealthResponse`'s version and the
-  DeepSeek key; Gemini is benched (T25), so its line appears only when `providers.gemini` is true.
+  DeepSeek key.
 - `manifest.json` `key`: the public key that pins the extension ID (L6). The ID is in `README.md` and checked by
   `test/restore.test.ts`; the private key is never committed.
 - `icons/`: `icon.svg` and the PNGs the manifest lists; `scripts/render-icons.mjs` re-renders the PNGs.

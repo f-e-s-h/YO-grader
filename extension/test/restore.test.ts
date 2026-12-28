@@ -116,5 +116,6 @@ test('L6: the manifest key pins the extension ID that README.md documents', () =
   assert.doesNotMatch(manifest.key, /PRIVATE/);
   assert.equal(der.length, 294, 'a 2048-bit RSA SubjectPublicKeyInfo');
   const readme = readFileSync(path.join(here, '../README.md'), 'utf8');
-  assert.ok(readme.includes(`EXTENSION_ID=${PINNED_ID}`), 'README.md tells the user the EXTENSION_ID line');
+  assert.ok(readme.includes(`The card shows the ID \`${id}\``), 'README.md says which ID chrome://extensions shows');
+  assert.doesNotMatch(readme, /EXTENSION_ID=/, 'U10: nobody has to copy the ID into .env');
 });

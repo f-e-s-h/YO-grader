@@ -59,7 +59,7 @@ test('L2: a truncated reply moves on to the next model without a retry', async (
   const first = attempt('DeepSeek', 'deepseek-v4-pro', async () => {
     throw new TruncatedOutputError('DeepSeek', 'deepseek-v4-pro');
   });
-  const second = attempt('Gemini', 'gemini-3.7-flash', async () => GRADE);
+  const second = attempt('DeepSeek', 'deepseek-flash', async () => GRADE);
   const result = await gradeTypedAnswer(params, { attempts: [first.attempt, second.attempt], retryBaseDelayMs: 1 });
   assert.equal(result.totalScore, 6);
   assert.equal(first.calls(), 1);
@@ -67,8 +67,8 @@ test('L2: a truncated reply moves on to the next model without a retry', async (
 });
 
 test('L2: when every model truncates, the job fails with the truncation message', async () => {
-  const only = attempt('Gemini', 'gemini-3.7-flash', async () => {
-    throw new TruncatedOutputError('Gemini', 'gemini-3.7-flash');
+  const only = attempt('DeepSeek', 'deepseek-flash', async () => {
+    throw new TruncatedOutputError('DeepSeek', 'deepseek-flash');
   });
   await assert.rejects(gradeTypedAnswer(params, { attempts: [only.attempt] }), (err) => {
     assert.ok(err instanceof TruncatedOutputError);
@@ -91,7 +91,7 @@ test('L4: the deadline must stay under the extension polling timeout', () => {
 
 test('L4: every call gets an AbortSignal; at the deadline the job fails with "Grading took too long"', async () => {
   const stuck = attempt('DeepSeek', 'deepseek-v4-pro', hangs);
-  const backup = attempt('Gemini', 'gemini-3.7-flash', async () => GRADE);
+  const backup = attempt('DeepSeek', 'deepseek-flash', async () => GRADE);
   const started = Date.now();
   await assert.rejects(
     gradeTypedAnswer(params, { attempts: [stuck.attempt, backup.attempt], deadlineMs: 80 }),
@@ -109,7 +109,7 @@ test('L4/L7: a retry wait that would pass the deadline is skipped and the next m
   const busy = attempt('DeepSeek', 'deepseek-v4-pro', async () => {
     throw new ProviderHttpError('DeepSeek', 429, 'slow down', 60_000);
   });
-  const backup = attempt('Gemini', 'gemini-3.7-flash', async () => GRADE);
+  const backup = attempt('DeepSeek', 'deepseek-flash', async () => GRADE);
   const result = await gradeTypedAnswer(params, { attempts: [busy.attempt, backup.attempt], deadlineMs: 5000 });
   assert.equal(result.totalScore, 6);
   assert.equal(busy.calls(), 1);
@@ -126,14 +126,14 @@ test('L7: a 503 is retried on the same model before cascading', async () => {
   assert.equal(flaky.calls(), 2);
 });
 
-test("when every model fails, the first provider's error is thrown", async () => {
-  const deepseek = attempt('DeepSeek', 'deepseek-v4-pro', async () => {
+test("when every model fails, the last model's error is thrown", async () => {
+  const pro = attempt('DeepSeek', 'deepseek-v4-pro', async () => {
+    throw new ProviderHttpError('DeepSeek', 400, 'bad request');
+  });
+  const flash = attempt('DeepSeek', 'deepseek-flash', async () => {
     throw new ProviderHttpError('DeepSeek', 402, 'DeepSeek API error 402: Insufficient Balance');
   });
-  const gemini = attempt('Gemini', 'gemini-3.7-flash', async () => {
-    throw new ProviderHttpError('Gemini', 400, 'bad request');
-  });
-  await assert.rejects(gradeTypedAnswer(params, { attempts: [deepseek.attempt, gemini.attempt] }), /402/);
+  await assert.rejects(gradeTypedAnswer(params, { attempts: [pro.attempt, flash.attempt] }), /402/);
 });
 
 test('no attempts means no API key', async () => {
@@ -145,15 +145,15 @@ test('T3: grader names the model that succeeded and times its successful call on
     throw new ProviderHttpError('DeepSeek', 400, 'bad request');
   });
   let n = 0;
-  const backup = attempt('Gemini', 'gemini-3.7-flash', async () => {
+  const backup = attempt('DeepSeek', 'deepseek-flash', async () => {
     // The first try waits 120 ms and fails with a 503; the retried, successful call takes ~30 ms.
     await new Promise((r) => setTimeout(r, ++n === 1 ? 120 : 30));
-    if (n === 1) throw new ProviderHttpError('Gemini', 503, 'busy', 1);
+    if (n === 1) throw new ProviderHttpError('DeepSeek', 503, 'busy', 1);
     return GRADE;
   });
   const result = await gradeTypedAnswer(params, { attempts: [failing.attempt, backup.attempt] });
-  assert.equal(result.grader?.provider, 'Gemini');
-  assert.equal(result.grader?.model, 'gemini-3.7-flash');
+  assert.equal(result.grader?.provider, 'DeepSeek');
+  assert.equal(result.grader?.model, 'deepseek-flash');
   assert.ok(result.grader!.durationMs >= 25, `durationMs ${result.grader!.durationMs}`);
   assert.ok(result.grader!.durationMs < 120, `durationMs ${result.grader!.durationMs} includes the failed try`);
 });
@@ -166,27 +166,24 @@ test('T1: a graded answer carries its submission', async () => {
   assert.equal(result.submission?.imageCount, 0);
 });
 
-test('T25: with both keys set, a grade still falls back to Gemini when DeepSeek fails', async () => {
+test('T25: with only a Gemini key nothing is sent, and the message says Gemini was removed', async () => {
   const realFetch = globalThis.fetch;
   const realEnv = { ...process.env };
-  const hosts: string[] = [];
-  process.env.DEEPSEEK_API_KEY = 'test-key';
+  let requests = 0;
+  delete process.env.DEEPSEEK_API_KEY;
   process.env.GEMINI_API_KEY = 'test-key';
-  globalThis.fetch = (async (input: any) => {
-    const { hostname } = new URL(String(input?.url ?? input));
-    hosts.push(hostname);
-    const headers = { 'content-type': 'application/json' };
-    if (hostname === 'api.deepseek.com') {
-      return new Response(JSON.stringify({ error: { message: 'Insufficient Balance' } }), { status: 402, headers });
-    }
-    const body = { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: GRADE }] } }] };
-    return new Response(JSON.stringify(body), { status: 200, headers });
+  globalThis.fetch = (async () => {
+    requests++;
+    return new Response('{}');
   }) as typeof fetch;
   try {
-    const result = await gradeTypedAnswer(params);
-    assert.equal(result.totalScore, 6);
-    assert.equal(result.grader?.provider, 'Gemini');
-    assert.deepEqual(hosts, ['api.deepseek.com', 'api.deepseek.com', 'generativelanguage.googleapis.com']);
+    await assert.rejects(gradeTypedAnswer(params), (err) => {
+      const message = formatFriendlyErrorMessage(err);
+      assert.match(message, /no longer grades with Gemini/);
+      assert.doesNotMatch(message, /test-key/);
+      return true;
+    });
+    assert.equal(requests, 0);
   } finally {
     globalThis.fetch = realFetch;
     process.env = realEnv;

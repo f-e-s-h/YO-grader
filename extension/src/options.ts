@@ -91,8 +91,7 @@ function showStatus(message: string, kind: 'ok' | 'error' | 'warn') {
 
 /**
  * T10: what "Test connection" shows from `GET /api/health`: the server's version and which providers have a key
- * (booleans only; the server never sends key values). T25: Gemini is benched, so its line is there only when a Gemini
- * key is set. Returns the text and whether something needs fixing.
+ * (booleans only; the server never sends key values). Returns the text and whether something needs fixing.
  */
 function describeHealth(
   serverUrl: string,
@@ -109,14 +108,12 @@ function describeHealth(
   lines.push(text.version(health.version));
   const mark = (on: boolean) => (on ? `✔ ${text.keySet}` : `✘ ${text.keyMissing}`);
   lines.push(text.keys, `  DeepSeek: ${mark(providers.deepseek === true)}`);
-  if (providers.gemini === true) lines.push(`  Gemini: ${mark(true)}`);
-  const anyKey = providers.deepseek === true || providers.gemini === true;
-  if (!anyKey) lines.push(text.noKeys);
+  if (!providers.deepseek) lines.push(text.noKeys);
   // T11: the portable YO Grader updated the extension's files, but Chrome runs an older copy from another folder.
   const onDisk = health.extensionVersion;
   const stale = Boolean(runningVersion && onDisk && isNewerVersion(onDisk, runningVersion));
   if (stale) lines.push(text.staleExtension(runningVersion!, onDisk!));
-  return { message: lines.join('\n'), kind: anyKey && !stale ? 'ok' : 'warn' };
+  return { message: lines.join('\n'), kind: providers.deepseek && !stale ? 'ok' : 'warn' };
 }
 
 /** What this page sets. The look and motion come from the app (`appLook.ts`), so saving must not touch them. */

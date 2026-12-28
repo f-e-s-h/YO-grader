@@ -1,4 +1,5 @@
 import type { Messages } from './fi';
+import { byInstall, startStep, type Install } from './install';
 
 /** English UI strings. Same keys as fi.ts (the Messages type enforces it). */
 export const en: Messages = {
@@ -43,7 +44,8 @@ export const en: Messages = {
   load: {
     loading: 'Loading grades…',
     errorTitle: "Couldn't load your grades",
-    errorBody: "The YO Grader server isn't responding. Check that it is running (`npm run dev`) and try again.",
+    errorBody: (install: Install) =>
+      `The YO Grader server isn't responding. Check that it is running (${startStep(install, 'or')}) and try again.`,
     staleBody: "Couldn't refresh the grades. Showing the ones loaded last.",
     retry: 'Retry',
     retrying: 'Loading…',
@@ -140,12 +142,22 @@ export const en: Messages = {
   empty: {
     title: 'No graded answers yet',
     intro: 'Grades from the YO Grader extension on Valkolakki.com show up here:',
-    steps: [
-      'Build the extension (`npm run build:extension`) and load `extension/dist` in `chrome://extensions`.',
+    steps: (install: Install) => [
+      byInstall(install, {
+        portable: 'Load the `extension` folder inside the YO Grader folder in `chrome://extensions`.',
+        source: 'Build the extension (`npm run build:extension`) and load `extension/dist` in `chrome://extensions`.',
+        unknown:
+          'Load the extension in `chrome://extensions`: the `extension` folder in the Windows package, `extension/dist` in a git checkout (build it first: `npm run build:extension`).',
+      }),
       "Open an exam on Valkolakki, write your answer and open the task's *Hyvän vastauksen piirteet*.",
       'Click **Arvioi YO Graderilla**. Keep this app running: the grade is saved here.',
     ],
-    more: 'The full steps are in README.md in the YO Grader folder.',
+    more: (install: Install) =>
+      byInstall(install, {
+        portable: 'The full steps are in `LUE MINUT - README.txt` in the YO Grader folder.',
+        source: 'The full steps are in `README.md` in the YO Grader folder.',
+        unknown: 'The full steps are in the README file in the YO Grader folder.',
+      }),
     setupLink: 'Check your setup: server, API keys and extension',
   },
   setup: {
@@ -157,7 +169,8 @@ export const en: Messages = {
     server: {
       title: 'Server',
       ok: 'The server is answering.',
-      down: "The server isn't answering. Start it with `npm run dev` and keep that terminal open.",
+      down: (install: Install) =>
+        `The server isn't answering. Start it from the YO Grader folder: ${startStep(install, 'or')}. Keep its window open.`,
       version: 'Version',
       unknownVersion: 'unknown',
       oldServer: "The server is older than this app and doesn't report its keys. Pull the latest code and restart it.",
@@ -171,8 +184,6 @@ export const en: Messages = {
       note: {
         none: "The DeepSeek key isn't set, so grading won't work. Add `DEEPSEEK_API_KEY` to `.env` and restart the app.",
         deepseek: 'DeepSeek grades the answers.',
-        gemini: "Gemini grades the answers, because the DeepSeek key isn't set.",
-        both: 'DeepSeek grades, with Gemini as the backup.',
       },
     },
     sync: {
@@ -239,15 +250,30 @@ export const en: Messages = {
     },
     extension: {
       title: 'Browser extension',
-      steps: [
-        '`npm run setup` builds the extension into `extension/dist` (or run `npm run build:extension`).',
+      steps: (install: Install) => [
+        byInstall(install, {
+          portable: 'The extension is ready in the `extension` folder inside the YO Grader folder.',
+          source: '`npm run setup` builds the extension into `extension/dist` (or run `npm run build:extension`).',
+          unknown:
+            'In the Windows package the extension is ready in the `extension` folder. In a git checkout `npm run setup` builds it into `extension/dist`.',
+        }),
         'In Chrome or Edge, open `chrome://extensions` and turn on **Developer mode** (top right).',
-        'Click **Load unpacked** and choose the `extension/dist` folder.',
+        `Click **Load unpacked** and choose ${byInstall(install, {
+          portable: 'the `extension` folder',
+          source: 'the `extension/dist` folder',
+          unknown: 'that folder',
+        })}.`,
         "Open an exam on Valkolakki, open a task's *Hyvän vastauksen piirteet* and press **Arvioi YO Graderilla**.",
       ],
-      idNote:
-        'Optional: copy the extension\'s ID into `.env` as `EXTENSION_ID="..."` so the app accepts requests only from your own extension. The extension\'s Options page (right-click the **YO ✓** icon → Options) can test the connection.',
-      rebuild: 'After pulling new code: `npm run build:extension`, then the reload ↻ icon on `chrome://extensions`.',
+      testNote: "The extension's Options page (right-click the **YO ✓** icon → Options) can test the connection.",
+      update: (install: Install) => {
+        const source = '`npm run build:extension`, then the reload ↻ icon on `chrome://extensions`';
+        return byInstall(install, {
+          portable: 'The extension updates together with YO Grader.',
+          source: `After pulling new code: ${source}.`,
+          unknown: `In the Windows package the extension updates together with YO Grader. In a git checkout, after pulling new code: ${source}.`,
+        });
+      },
     },
   },
   update: {

@@ -20,18 +20,11 @@ Each grade is also saved to YO Grader, where it shows up on the Answers page (gr
 ## Set up (once)
 
 1. In the YO Grader folder, put your DeepSeek key in `.env` (`DEEPSEEK_API_KEY=...`).
-2. Also put the extension's ID in `.env`, so the server accepts requests only from this extension and not from
-   other extensions you have installed:
-
-   ```
-   EXTENSION_ID=oogelnpgkehpmjjmddlbbibeknfimnoh
-   ```
-
-3. Build the extension: `npm run build:extension`. This writes `extension/dist/`.
-4. In Chrome (or Edge), go to `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick
+2. Build the extension: `npm run build:extension`. This writes `extension/dist/`.
+3. In Chrome (or Edge), go to `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick
    the `extension/dist` folder. The card shows the ID `oogelnpgkehpmjjmddlbbibeknfimnoh`.
-5. Open the extension's options and click **Testaa yhteys / Test connection**. It shows the YO Grader version and
-   whether the DeepSeek key is set (and Gemini, only when a Gemini key is set). It never shows the keys themselves.
+4. Open the extension's options and click **Testaa yhteys / Test connection**. It shows the YO Grader version and
+   whether the DeepSeek key is set. It never shows the key itself.
 
 ### The extension ID
 
@@ -49,7 +42,8 @@ openssl genrsa -out yo-grader-extension.pem 2048
 openssl rsa -in yo-grader-extension.pem -pubout -outform DER | base64 -w0
 ```
 
-If the server's `.env` has no `EXTENSION_ID`, the server accepts any `chrome-extension://` origin, as before.
+The server accepts only this ID by default (L11), so `EXTENSION_ID` in its `.env` stays empty. Set it only after changing
+the `key`: to the new ID, or to `*` to accept any extension.
 
 ## Use
 
@@ -137,7 +131,7 @@ To refresh a fixture:
 | Path                   | What                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `manifest.json`        | Manifest V3. Its `version` is bumped by infra between rounds, not by this lane. `key` pins the extension ID (see above). |
-| `options.html`, `src/options.ts` | Options page: server address and language, in the app's colours; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and whether the DeepSeek key is set, plus Gemini only while its key is (`HealthResponse`) |
+| `options.html`, `src/options.ts` | Options page: server address and language, in the app's colours; labels in fi/en (`TEXT` in `options.ts`); "Test connection" shows the server version and whether the DeepSeek key is set (`HealthResponse`) |
 | `src/extract.ts`       | Reads the exam page; every page selector is in `SELECTORS`                                |
 | `src/content.ts`       | Button and panel lifecycle, sending the answer, polling, Cancel, live language and look switch (`chrome.storage.onChanged`) |
 | `src/appLook.ts`       | Content script on the app's own page (`http://localhost/*`, `http://127.0.0.1/*`): saves the colour and motion from `<html data-yo-look>` to the settings. Does nothing on a local page without a valid one |

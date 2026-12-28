@@ -1,3 +1,5 @@
+import { byInstall, startStep, type Install } from './install';
+
 /**
  * Finnish UI strings (the default language). en.ts has the same keys; the type below makes a missing key a
  * type error. Inline markup in strings: `code`, **bold** and *italics* (rendered by components/InlineText.tsx).
@@ -44,7 +46,8 @@ export const fi = {
   load: {
     loading: 'Ladataan arvioita…',
     errorTitle: 'Arvioita ei voitu ladata',
-    errorBody: 'YO Grader -palvelin ei vastaa. Tarkista, että se on käynnissä (`npm run dev`), ja yritä uudelleen.',
+    errorBody: (install: Install) =>
+      `YO Grader -palvelin ei vastaa. Tarkista, että se on käynnissä (${startStep(install, 'tai')}), ja yritä uudelleen.`,
     staleBody: 'Arvioiden päivitys epäonnistui. Näytetään viimeksi ladatut arviot.',
     retry: 'Yritä uudelleen',
     retrying: 'Ladataan…',
@@ -141,12 +144,23 @@ export const fi = {
   empty: {
     title: 'Ei vielä arvioituja vastauksia',
     intro: 'Valkolakki.comin YO Grader -laajennuksella tehdyt arviot näkyvät täällä:',
-    steps: [
-      'Rakenna laajennus (`npm run build:extension`) ja lataa kansio `extension/dist` sivulla `chrome://extensions`.',
+    steps: (install: Install) => [
+      byInstall(install, {
+        portable: 'Lataa YO Grader -kansion alikansio `extension` selaimeen sivulla `chrome://extensions`.',
+        source:
+          'Rakenna laajennus (`npm run build:extension`) ja lataa kansio `extension/dist` sivulla `chrome://extensions`.',
+        unknown:
+          'Lataa laajennus selaimeen sivulla `chrome://extensions`: Windows-paketissa kansio `extension`, git-kopiossa `extension/dist` (tee se ensin: `npm run build:extension`).',
+      }),
       'Avaa koe Valkolakissa, kirjoita vastauksesi ja avaa tehtävän *Hyvän vastauksen piirteet*.',
       'Paina **Arvioi YO Graderilla**. Pidä tämä sovellus käynnissä: arvio tallentuu tänne.',
     ],
-    more: 'Tarkemmat ohjeet ovat YO Grader -kansion README.md-tiedostossa.',
+    more: (install: Install) =>
+      byInstall(install, {
+        portable: 'Tarkemmat ohjeet ovat YO Grader -kansion tiedostossa `LUE MINUT - README.txt`.',
+        source: 'Tarkemmat ohjeet ovat YO Grader -kansion tiedostossa `README.md`.',
+        unknown: 'Tarkemmat ohjeet ovat YO Grader -kansion README-tiedostossa.',
+      }),
     setupLink: 'Tarkista asennus: palvelin, API-avaimet ja laajennus',
   },
   setup: {
@@ -158,7 +172,8 @@ export const fi = {
     server: {
       title: 'Palvelin',
       ok: 'Palvelin vastaa.',
-      down: 'Palvelin ei vastaa. Käynnistä se komennolla `npm run dev` ja pidä pääte auki.',
+      down: (install: Install) =>
+        `Palvelin ei vastaa. Käynnistä se YO Grader -kansiosta: ${startStep(install, 'tai')}. Pidä sen ikkuna auki.`,
       version: 'Versio',
       unknownVersion: 'tuntematon',
       oldServer:
@@ -173,8 +188,6 @@ export const fi = {
       note: {
         none: 'DeepSeek-avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
         deepseek: 'DeepSeek arvioi vastaukset.',
-        gemini: 'Gemini arvioi vastaukset, koska DeepSeek-avainta ei ole asetettu.',
-        both: 'DeepSeek arvioi, ja Gemini on varalla.',
       },
     },
     sync: {
@@ -241,16 +254,30 @@ export const fi = {
     },
     extension: {
       title: 'Selainlaajennus',
-      steps: [
-        '`npm run setup` rakentaa laajennuksen kansioon `extension/dist` (tai `npm run build:extension`).',
+      steps: (install: Install) => [
+        byInstall(install, {
+          portable: 'Laajennus on valmiina YO Grader -kansion alikansiossa `extension`.',
+          source: '`npm run setup` rakentaa laajennuksen kansioon `extension/dist` (tai `npm run build:extension`).',
+          unknown:
+            'Windows-paketissa laajennus on valmiina kansiossa `extension`. Git-kopiossa `npm run setup` rakentaa sen kansioon `extension/dist`.',
+        }),
         'Avaa Chromessa tai Edgessä `chrome://extensions` ja laita **Kehittäjätila** päälle (oikea yläkulma).',
-        'Valitse **Lataa pakkaamaton** ja kansio `extension/dist`.',
+        `Valitse **Lataa pakkaamaton** ja ${byInstall(install, {
+          portable: 'kansio `extension`',
+          source: 'kansio `extension/dist`',
+          unknown: 'tuo kansio',
+        })}.`,
         'Avaa koe Valkolakissa, avaa tehtävän *Hyvän vastauksen piirteet* ja paina **Arvioi YO Graderilla**.',
       ],
-      idNote:
-        'Valinnainen: kopioi laajennuksen tunnus tiedostoon `.env` muodossa `EXTENSION_ID="..."`, niin sovellus hyväksyy vain oman laajennuksesi pyynnöt. Laajennuksen asetuksista (oikea klikkaus **YO ✓** -kuvakkeeseen → Asetukset) voit tarkistaa yhteyden.',
-      rebuild:
-        'Uuden koodin jälkeen: `npm run build:extension` ja laajennuksen päivityspainike ↻ sivulla `chrome://extensions`.',
+      testNote: 'Laajennuksen asetuksista (oikea klikkaus **YO ✓** -kuvakkeeseen → Asetukset) voit tarkistaa yhteyden.',
+      update: (install: Install) => {
+        const source = '`npm run build:extension` ja laajennuksen päivityspainike ↻ sivulla `chrome://extensions`';
+        return byInstall(install, {
+          portable: 'Laajennus päivittyy YO Graderin mukana.',
+          source: `Uuden koodin jälkeen: ${source}.`,
+          unknown: `Windows-paketissa laajennus päivittyy YO Graderin mukana. Git-kopiossa uuden koodin jälkeen: ${source}.`,
+        });
+      },
     },
   },
   update: {

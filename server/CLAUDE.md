@@ -10,12 +10,12 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   127.0.0.1:3000.
 - `app.ts`: `createApp(options)`: Host and Origin checks (`security.ts`), the JSON limit and its 413, the routes in
   `routes/*.ts`, JSON errors. Tests pass a temp store and a stub grader.
-- `gradingService.ts`: `gradeTypedAnswer`: the model cascade (DeepSeek, then Gemini, which is benched: T25) under one
+- `gradingService.ts`: `gradeTypedAnswer`: the model cascade (DeepSeek V4 Pro, then Flash) under one
   deadline (`GRADING_DEADLINE_MS`, below the extension's 4-minute poll). The pieces are in `grading/`: `retry.ts`
   (status-based, Retry-After), `modelJson.ts` (`robustJsonParse`), `toGradingResult.ts` (coercion, clamping, sum
   check, subtasks merged into one task, skills through `resolveTaskSkills`), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
-- `providers/deepseek.ts`, `providers/gemini.ts`: the provider calls. They take an `AbortSignal`, throw
-  `TruncatedOutputError` on an output-limit stop, and put `status` / `retryAfterMs` on HTTP errors.
+- `providers/deepseek.ts`: the provider call. It takes an `AbortSignal`, throws
+  `TruncatedOutputError` on an output-limit stop, and puts `status` / `retryAfterMs` on HTTP errors.
 - `storage.ts`: `createRevisionStore(file)`; the app's file is `REVISIONS_FILE`, `data/revisions.json` (gitignored).
   Throws on an unparseable file, writes atomically with a `.bak`, serializes writes. A Valkolakki regrade carries the replaced
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and

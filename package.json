@@ -21,7 +21,6 @@
     "verify": "npm run format:check && npm run lint && npm test && npm run build && npm run build:extension && npm run test:extension"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "fflate": "^0.8.4",

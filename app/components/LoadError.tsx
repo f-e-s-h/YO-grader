@@ -1,5 +1,6 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
+import { useInstallKind } from '../hooks/useInstallKind';
 import { InlineText } from './InlineText';
 import { routeHash } from '../router';
 import { BUTTON_SM, LINK } from './ui';
@@ -17,6 +18,7 @@ interface LoadErrorProps {
  */
 export function LoadError({ stale = false, retrying, onRetry }: LoadErrorProps) {
   const { t } = useI18n();
+  const install = useInstallKind();
   return (
     <div
       role="alert"
@@ -28,7 +30,7 @@ export function LoadError({ stale = false, retrying, onRetry }: LoadErrorProps) 
       <div className="flex min-w-[12rem] flex-1 flex-col items-start gap-1.5">
         {!stale && <p className="m-0 font-semibold text-ink">{t.load.errorTitle}</p>}
         <p className="m-0 text-ink-2">
-          <InlineText text={stale ? t.load.staleBody : t.load.errorBody} />
+          <InlineText text={stale ? t.load.staleBody : t.load.errorBody(install)} />
         </p>
         {!stale && (
           <a href={routeHash({ page: 'setup' })} className={LINK}>

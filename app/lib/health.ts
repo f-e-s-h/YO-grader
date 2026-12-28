@@ -1,4 +1,5 @@
-import { HealthResponse } from '@contract/types';
+import { HealthResponse, InstallKind } from '@contract/types';
+import { asInstallKind } from '@domain/installKind';
 
 /**
  * What the Setup check page knows from `GET /api/health` (T10). A server from before contract 0.2.0 answers without
@@ -6,27 +7,10 @@ import { HealthResponse } from '@contract/types';
  */
 export interface HealthSummary {
   version: string | null;
-  providers: { deepseek: boolean; gemini: boolean } | null;
-}
-
-export type ProviderName = 'DeepSeek' | 'Gemini';
-/** Which sentence the Setup page shows under the keys (`t.setup.providers.note`). */
-export type ProviderNote = 'none' | 'deepseek' | 'gemini' | 'both';
-
-/**
- * T25: DeepSeek is the provider. Gemini is benched, so its row and its part of the note appear only while a Gemini
- * key is set. A row's value is null, and there is no note, while the keys are unknown.
- */
-export function describeProviders(providers: HealthSummary['providers']): {
-  rows: { name: ProviderName; value: boolean | null }[];
-  note: ProviderNote | null;
-} {
-  if (!providers) return { rows: [{ name: 'DeepSeek', value: null }], note: null };
-  const { deepseek, gemini } = providers;
-  const rows: { name: ProviderName; value: boolean | null }[] = [{ name: 'DeepSeek', value: deepseek }];
-  if (!gemini) return { rows, note: deepseek ? 'deepseek' : 'none' };
-  rows.push({ name: 'Gemini', value: true });
-  return { rows, note: deepseek ? 'both' : 'gemini' };
+  /** Whether the DeepSeek key is set. The payload's `gemini` is ignored: it doesn't grade any more (T25). */
+  providers: { deepseek: boolean } | null;
+  /** U10: null for a server from before 0.4.0. */
+  installKind: InstallKind | null;
 }
 
 export function readHealth(body: unknown): HealthSummary | null {
@@ -35,9 +19,7 @@ export function readHealth(body: unknown): HealthSummary | null {
   const providers = data.providers;
   return {
     version: typeof data.version === 'string' && data.version ? data.version : null,
-    providers:
-      providers && typeof providers === 'object'
-        ? { deepseek: providers.deepseek === true, gemini: providers.gemini === true }
-        : null,
+    providers: providers && typeof providers === 'object' ? { deepseek: providers.deepseek === true } : null,
+    installKind: asInstallKind(data.installKind),
   };
 }
