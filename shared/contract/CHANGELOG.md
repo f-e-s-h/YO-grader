@@ -3,6 +3,11 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.9.0 (what a grade cost, T16)
+
+- `RevisionAttempt.costUsd?`: what a replaced grade cost, so a month's total still counts it after a regrade. The
+  server's storage fills it; `@domain` reads it.
+
 ## 0.8.0 (task index, T28)
 
 New types only; saved grades don't change.
