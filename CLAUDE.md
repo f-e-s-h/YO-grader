@@ -66,7 +66,7 @@ Imports across folders use the aliases `@contract/*` (→ `shared/contract/*`) a
 | `npm run lane:check -- <lane>[,<lane>]` | Fails if the branch changes a path outside the lanes. `--base <ref>` for another base. |
 | `npm run eval`                          | Grading regression set (`prompts/eval/run.ts`) against a running server. Costs API credits. |
 | `npm run verify`                        | format:check, lint, test, build, build:extension, test:extension, in that order.     |
-| `node tools/next-version.mjs`           | The version the next release gets, or nothing when no shipped file changed (T11).    |
+| `node tools/next-version.mjs`           | The version the next release gets, or nothing when there is nothing new to ship (T11). |
 
 Snapshot tests (`__snapshots__/`) are updated with `UPDATE_SNAPSHOTS=1 npm test`, only on purpose. `data/` is runtime
 data and is gitignored; tests use `shared/domain/__fixtures__/` instead.
@@ -77,8 +77,9 @@ Every push to `main` that passes `verify` is released by the `release` job in `.
 `tools/next-version.mjs` picks the next patch version (`0.4.0`, then `0.4.1`, `0.4.2`…), the job sets it in its own
 checkout, builds the portable zip, the update zip and `latest.json` (`npm run build:portable`) and publishes them as
 release `v<version>` with GitHub's generated notes. Merges that only change docs or tests (see `SHIPPED_PATHS` and
-`NOT_SHIPPED` in `tools/next-version.mjs`) release nothing. Portable copies install a new patch by themselves at their
-next start, and show an **Update now** bar for a new minor version, so:
+`NOT_SHIPPED` in `tools/next-version.mjs`) release nothing, and neither does a commit the newest release already
+contains (two quick merges can reach the job in the wrong order). Portable copies install a new patch by themselves at
+their next start, and show an **Update now** bar for a new minor version, so:
 
 - A PR title becomes a line of the release notes that users can open from the app: keep it readable.
 - `server/update/` (the updater) must keep reading old installs: a release that can't update the copies already out
