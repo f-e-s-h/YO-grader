@@ -64,3 +64,9 @@ export const TAG = 'inline-flex items-center gap-1 rounded-md border border-line
 /** Form inputs. */
 export const INPUT =
   'rounded-[10px] border border-line bg-raised px-3 py-2.5 text-ink placeholder:text-faint focus:outline-2 focus:outline-ink focus:outline-offset-2';
+
+/** A round choice in a row of choices (a filter); pair it with `aria-pressed`. */
+export const chipClass = (active: boolean) =>
+  `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[15px] cursor-pointer ${
+    active ? 'border-ink bg-ink text-ground font-semibold' : 'border-line bg-raised text-ink hover:bg-tint'
+  }`;

@@ -25,7 +25,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   the points (T13) and grading again (T17), through `lib/gradeActions.ts`; `components/GradeDetail.tsx`: one
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).
 - `components/SkillsView.tsx`: skill statistics (computed by `@domain/skillStats`), trend arrows and `ProgressChart`
-  (T7, hand-written SVG). `components/SetupView.tsx`: the `#/setup` page (T10), with `ApiKeysCard.tsx` (T12, `lib/apiKeys.ts`), `SyncCard.tsx` (0.3.0, sync
+  (T7, hand-written SVG), `ExamProjection.tsx` (T20; the season in `lib/examSeason.ts`) and `LostPointsCard.tsx` (T19).
+  `components/SetupView.tsx`: the `#/setup` page (T10), with `ApiKeysCard.tsx` (T12, `lib/apiKeys.ts`), `SyncCard.tsx` (0.3.0, sync
   between computers) and `UpdatesCard.tsx` (T11).
 - T11 self-update: `components/UpdateBanner.tsx` (the bar under the header, in `App.tsx`), `hooks/useUpdater.ts`
   (status, install and go back, waiting for the restart) and `lib/update.ts` (pure: `bannerFor`, `waitForVersion`).

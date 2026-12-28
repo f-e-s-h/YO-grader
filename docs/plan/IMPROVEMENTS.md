@@ -356,6 +356,7 @@ tandem item.
 | **Done in Round 7** | Task index: T28 |
 | **Done in Round 8** | Housekeeping: L14, L15, L16, L17 |
 | **Done in Round 9** | Fix and redo grades: T13, T14, T16, T17, T22 |
+| **Done in Round 10** | Where you stand: S8, S11, T19, T20 |
 | **After that** | Rounds 7–11, in the order of the "Rounds" table: the task index first |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
@@ -607,14 +608,14 @@ Pick from here when you want a feature; none of it fixes anything.
 
 #### Logic
 
-- **S8 P2 add-on: where the points go.** New export `pointsLostByErrorClass(grades, subject | 'all', since?)`: per
+- **S8 P2 add-on, done: where the points go.** New export `pointsLostByErrorClass(grades, subject | 'all', since?)`: per
   error type, the tasks and the points lost, counting the latest grade of each task. The app card is T19.
 - **S9 P3 add-on, done: spacing for the practice queue.** The redesign's `practiceQueue(grades)`
   (`shared/domain/practiceQueue.ts`) already lists tasks under 70 %, low-confidence grades and weak skills, most needed
   first, so a separate `redoQueue` isn't needed. What is missing is time: a task just failed is on top at once. Add a
   new export (or an optional `now`) that holds a `retry` item back until it is due, 1, 3, 7 or 21 days after its latest
   attempt depending on how many attempts it has. The app half is T18.
-- **S11 P3 add-on: skills not practised lately.** The skill average weights tasks against the skill's own newest
+- **S11 P3 add-on, done: skills not practised lately.** The skill average weights tasks against the skill's own newest
   task (`shared/domain/skillStats.ts:72`). New export `skillFreshness(stat, now)`: days since the last task and a
   `stale` flag (over 45 days).
 - **S13 P2 add-on, done: what goes on today's sheet** (needs S9; the app card is T27). New export
@@ -676,8 +677,8 @@ Pick from here when you want a feature; none of it fixes anything.
 | T16 P2 (done) | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, today's and this month's totals on Setup ("today" rather than "since start", because updates restart the app). Panel: the cost in the footer |
 | T17 P2 (done) | **Regrade from the app.** A grade keeps its text (T1), but regrading needs Valkolakki open. A second opinion from another model needs a second provider (T26) | `RevisionSubmission.mathLevel?` and `language?`; `POST /api/revisions/:id/regrade` → 202 `{ jobId }`, polled like a grade | Rebuild the request from `submission`; refuse when `imageCount > 0`, since images aren't stored | App: "Arvioi uudelleen" on the grade page |
 | T18 P3 (done) | **Spacing in the practice queue** (needs S9). The page itself exists: `#/practice` | none | — | App: the queue shows what is due, and a line such as "3 tehtävää odottaa, seuraava huomenna" for the rest |
-| T19 P2 | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
-| T20 P3 | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
+| T19 P2 (done) | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
+| T20 P3 (done) | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
 | T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
 | T22 P3 (done) | **Tell a regrade from a better answer** | `RevisionAttempt.answerChanged?` | Storage compares the submissions | App: "sama vastaus" on such attempts |
 | T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
@@ -708,7 +709,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | 7 (done) | contract 0.8.0, then 1 (lanes `server`, `prompts`, `domain`, `app`, `extension`, `infra`) | T28: task index |
 | 8 (done) | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
 | 9 (done) | contract 0.9.0, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T13, T14, T16, T17, T22 |
-| 10 | 1 (lanes `domain`, `app`, `infra`) | S8 and T19, S11, T20 |
+| 10 (done) | 1 (lanes `domain`, `app`, `infra`) | S8 and T19, S11, T20 |
 | 11 | 1 (lanes `server`, `app`, `extension`, `infra`) | U8, X5, X7, T21 |
 | when there are graded answers | 1 (prompts) | PT7, then PT5 and E5 |
 | not planned | from the wishlist | T23, T24, T26 |

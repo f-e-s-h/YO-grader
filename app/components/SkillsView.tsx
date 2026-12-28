@@ -1,6 +1,6 @@
 import { useMemo, useState, Fragment } from 'react';
 import { RevisionGradingResult, SkillStat, Subject } from '@contract/types';
-import { computeSkillStatistics, SKILL_THRESHOLDS } from '@domain/skillStats';
+import { computeSkillStatistics, SKILL_THRESHOLDS, skillFreshness } from '@domain/skillStats';
 import { skillLabel, SUBJECTS } from '@domain/skills';
 import { formatPoints } from '@domain/grades';
 import { LatexText } from './LatexText';
@@ -13,13 +13,19 @@ import { evidenceTitle } from '../lib/names';
 import { routeHash } from '../router';
 import { trendDelta } from '../lib/trend';
 import { ProgressChart } from './ProgressChart';
-import { AlertTriangle, CheckCircle2, ChevronDown, Info, MoveRight, TrendingDown, TrendingUp } from 'lucide-react';
-import { LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE } from './ui';
-
-const chipClass = (active: boolean) =>
-  `inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[15px] cursor-pointer ${
-    active ? 'border-ink bg-ink text-ground font-semibold' : 'border-line bg-raised text-ink hover:bg-tint'
-  }`;
+import { ExamProjection } from './ExamProjection';
+import { LostPointsCard } from './LostPointsCard';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Info,
+  MoveRight,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import { chipClass, LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE } from './ui';
 
 /** A skill's status as words with an icon (never by colour): mastered ✓, weak ⚠, the rest as plain text. */
 function StatusLabel({ status, label }: { status: Exclude<SkillStatus, 'no_data'>; label: string }) {
@@ -133,10 +139,17 @@ export function SkillsView({ revisions }: SkillsViewProps) {
   const evidence = (row: SkillStat) => {
     const status = skillStatus(row);
     if (status === 'no_data') return <span className="text-muted">{t.skills.tasks(0)}</span>;
+    const freshness = skillFreshness(row, new Date());
     return (
       <div className="flex flex-col items-start gap-0.5">
         <span>{t.skills.tasks(row.observations)}</span>
         <StatusLabel status={status} label={t.skills.status[status]} />
+        {freshness?.stale && (
+          <span className="inline-flex items-center gap-1 text-[14px] text-ink-2">
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t.skills.stale(freshness.days)}
+          </span>
+        )}
       </div>
     );
   };
@@ -189,6 +202,8 @@ export function SkillsView({ revisions }: SkillsViewProps) {
         ))}
       </dl>
 
+      <ExamProjection grades={revisions} subject={subjectFilter} />
+
       {/* T7: progress over time, one chart per subject */}
       {revisions.length > 0 && (
         <section aria-labelledby="progress-heading" className="flex flex-col gap-3">
@@ -207,6 +222,8 @@ export function SkillsView({ revisions }: SkillsViewProps) {
           </div>
         </section>
       )}
+
+      <LostPointsCard grades={revisions} subject={subjectFilter} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">

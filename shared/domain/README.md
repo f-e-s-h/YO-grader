@@ -11,6 +11,8 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, `skillScoreForTask`, `recencyWeight`, `SKILL_RECENCY_HALF_LIFE_DAYS` |
 | `grades.ts`        | `groupByExam`, `formatPoints`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
 | `correction.ts` | `effectiveScore(grade)`, `effectiveGrade(grade)`, `isCorrected(grade)`: the score that counts after a correction (T13) |
+| `examBoundaries.ts` | YTL's grade boundaries per subject and sitting, `averageBoundaries`, `projectExam`, `examSubjectOf`, `nextSeason` (T20) |
+| `lostPoints.ts` | `pointsLostByErrorClass(grades, subject, since?)` (S8) |
 | `costs.ts` | `costSummary(grades, { since })`, `formatCost(costUsd, locale)` (T16) |
 | `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `answeredAt(revision)` (T22), `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
 | `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |

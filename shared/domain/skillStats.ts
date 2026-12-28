@@ -183,3 +183,20 @@ export function computeSkillStatistics(
   });
   return results;
 }
+
+/** S11: a skill whose newest task is older than this many days hasn't been practised lately. */
+export const STALE_AFTER_DAYS = 45;
+
+export interface SkillFreshness {
+  /** Whole days since the newest task with this skill was answered. */
+  days: number;
+  stale: boolean;
+}
+
+/** S11: how long ago a skill was last practised; null when it never was. */
+export function skillFreshness(stat: Pick<SkillStat, 'recentEvidences'>, now: Date): SkillFreshness | null {
+  const newest = Math.max(...stat.recentEvidences.map((e) => Date.parse(e.date)).filter(Number.isFinite));
+  if (!Number.isFinite(newest)) return null;
+  const days = Math.max(0, Math.floor((now.getTime() - newest) / (24 * 60 * 60 * 1000)));
+  return { days, stale: days > STALE_AFTER_DAYS };
+}

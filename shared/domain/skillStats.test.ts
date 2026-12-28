@@ -1,7 +1,7 @@
 /** computeSkillStatistics, SKILL_THRESHOLDS / classifySkill (S3) and the per-skill score with recency weights (S4). */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { GradedRevisionTask, RevisionGradingResult, TaskSkill } from '@contract/types';
+import type { GradedRevisionTask, RevisionGradingResult, TaskSkill, SkillEvidenceItem } from '@contract/types';
 import samples from './__fixtures__/sample-revisions.json' with { type: 'json' };
 import {
   SKILL_THRESHOLDS,
@@ -9,6 +9,7 @@ import {
   computeSkillStatistics,
   isSkillMastered,
   recencyWeight,
+  skillFreshness,
   skillScoreForTask,
 } from './skillStats';
 
@@ -246,4 +247,17 @@ test('each task counts once, with its latest grade only (T2)', () => {
     ).observations,
     2
   );
+});
+
+test('S11: a skill is stale when its newest task is over 45 days old', () => {
+  const stat = (...dates: string[]) => ({ recentEvidences: dates.map((date) => ({ date }) as SkillEvidenceItem) });
+  const now = new Date('2026-12-28T12:00:00Z');
+  assert.deepEqual(skillFreshness(stat('2026-10-01T12:00:00Z', '2026-12-26T11:00:00Z'), now), {
+    days: 2,
+    stale: false,
+  });
+  assert.deepEqual(skillFreshness(stat('2026-11-13T12:00:00Z'), now), { days: 45, stale: false });
+  assert.deepEqual(skillFreshness(stat('2026-11-12T12:00:00Z'), now), { days: 46, stale: true });
+  assert.deepEqual(skillFreshness(stat('2027-01-02T12:00:00Z'), now), { days: 0, stale: false });
+  assert.equal(skillFreshness(stat(), now), null);
 });
