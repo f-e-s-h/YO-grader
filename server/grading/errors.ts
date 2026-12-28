@@ -1,6 +1,8 @@
 import type { ProviderName } from './types';
 
 export const NO_API_KEY_MESSAGE = 'No AI API key is configured';
+/** T25: the same, when `.env` has only a Gemini key, which graded until 0.5. */
+export const GEMINI_REMOVED_MESSAGE = 'Only a Gemini API key is configured';
 
 /** A provider answered with an HTTP error. `status` decides retries; `retryAfterMs` comes from Retry-After. */
 export class ProviderHttpError extends Error {
@@ -41,7 +43,7 @@ export class DeadlineExceededError extends Error {
 /** HTTP statuses worth retrying: rate limit, overload, and transient server or gateway errors. */
 export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 500, 502, 503, 504]);
 
-/** The HTTP status of a provider error: ours carry `status`, and so does the Gemini SDK's ApiError. */
+/** The HTTP status of a provider error: ours carry `status`. */
 export function errorStatus(err: unknown): number | undefined {
   const status = (err as any)?.status;
   return typeof status === 'number' && Number.isInteger(status) ? status : undefined;
@@ -52,6 +54,9 @@ export function formatFriendlyErrorMessage(err: any): string {
   const rawMsg = err?.message || String(err || '');
   if (rawMsg.includes(NO_API_KEY_MESSAGE)) {
     return 'No AI API key is set: add DEEPSEEK_API_KEY to .env, then restart the server.';
+  }
+  if (rawMsg.includes(GEMINI_REMOVED_MESSAGE)) {
+    return 'YO Grader no longer grades with Gemini, so GEMINI_API_KEY is not used. Add a DeepSeek key as DEEPSEEK_API_KEY to .env, then restart the server.';
   }
   if (err instanceof DeadlineExceededError) {
     return 'Grading took too long (over 3.5 minutes), so it was stopped. The AI service may be busy: try again in a few moments.';
@@ -75,9 +80,6 @@ export function formatFriendlyErrorMessage(err: any): string {
   }
   if (status === 500 || status === 502 || status === 504) {
     return `The AI service had a temporary server error (${status}). Automatic retries and model cascading were attempted. Please try again in a few moments.`;
-  }
-  if (rawMsg.includes('GEMINI_API_KEY')) {
-    return 'Gemini API key is missing or invalid in the environment settings.';
   }
   try {
     const jsonCandidate = rawMsg.slice(rawMsg.indexOf('{'));

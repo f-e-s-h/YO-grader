@@ -30,7 +30,7 @@ export interface ModelRequest {
   images: TypedAnswerImage[];
 }
 
-export type ProviderName = 'DeepSeek' | 'Gemini';
+export type ProviderName = 'DeepSeek';
 
 /** One model in the cascade. `call` must stop when `signal` aborts (the grading deadline). */
 export interface GradingAttempt {

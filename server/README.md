@@ -6,7 +6,7 @@ An Express server that grades one typed answer at a time and stores the grades. 
 
 | Route                                                | What                                                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET /api/health`                                    | `HealthResponse`: `{ status: 'ok', version, providers: { deepseek, gemini }, timestamp }` |
+| `GET /api/health`                                    | `HealthResponse`: `{ status: 'ok', version, providers: { deepseek, gemini }, timestamp }` (`gemini` is always false) |
 | `POST /api/grade-answer`                             | Validates the answer, starts a grading job, replies `202 { jobId }`                      |
 | `GET /api/grade-answer/status/:jobId`                | `processing`, `completed` (with the revision as saved) or `failed` (with an error)       |
 | `GET /api/revisions`                                 | All saved grades, newest first, with skill tags and error types normalized               |
@@ -52,18 +52,16 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
 ## Grading
 
 `gradingService.gradeTypedAnswer` builds the prompts (`prompts/loader.ts`), then tries the models in order: DeepSeek
-(when `DEEPSEEK_API_KEY` is set; Pro for text, Flash when there are images) and then the Gemini models (when
-`GEMINI_API_KEY` is set). Gemini is benched (T25): it gets no new work and the no-key messages don't mention it, but it
-still grades for whoever has its key set, and the startup log calls it "Gemini (benched)".
+V4 Pro and then Flash for text, Flash alone when there are images. Without `DEEPSEEK_API_KEY` nothing is graded. Gemini
+was removed after 0.5 (T25): a `GEMINI_API_KEY` left in `.env` is ignored, and the startup log and the error say so.
 
 - **Deadline.** The whole cascade, retries included, has `GRADING_DEADLINE_MS` (3.5 minutes). Every provider call
   gets an `AbortSignal` for the time left; when it runs out the job fails with "Grading took too long". It stays
   under the extension's 4-minute polling timeout, so a grade never appears after the extension gave up.
 - **Retries.** A call is retried on HTTP status 429, 503, 500, 502 and 504 (`err.status`, never the message text),
-  waiting for the provider's `Retry-After` (or Gemini's `RetryInfo`) when it sends one, else an exponential backoff.
+  waiting for the provider's `Retry-After` when it sends one, else an exponential backoff.
   A wait that would pass the deadline is skipped and the next model runs.
-- **Truncation.** A reply cut off by the output-token limit (DeepSeek `finish_reason: 'length'`, Gemini
-  `finishReason: 'MAX_TOKENS'`) throws `TruncatedOutputError`, and the next model is tried; a partial grade is never
+- **Truncation.** A reply cut off by the output-token limit (`finish_reason: 'length'`) throws `TruncatedOutputError`, and the next model is tried; a partial grade is never
   saved.
 - **Validation.** `toGradingResult` coerces numbers, clamps each criterion's `pointsEarned` to
   `0..pointsAllocated`, and when the criteria don't add up to the score uses their sum (clamped to `maxScore`),
@@ -93,7 +91,7 @@ still grades for whoever has its key set, and the startup log calls it "Gemini (
 | `grading/modelJson.ts`                    | `robustJsonParse`: code fences, surrounding text, truncated JSON        |
 | `grading/toGradingResult.ts`              | Model JSON → `RevisionGradingResult`, with the checks above             |
 | `grading/errors.ts`                       | Error classes and `formatFriendlyErrorMessage`                          |
-| `providers/deepseek.ts`, `providers/gemini.ts` | The provider calls                                                 |
+| `providers/deepseek.ts` | The provider call |
 
 ## Storage
 
@@ -169,5 +167,5 @@ or `dist/` (production). `routes/parseTypedAnswerBody.ts` validates the grading 
 
 - `npm run dev`: `tsx server/index.ts`, with the app served through Vite middleware.
 - `npm run build && npm start`: bundles the server to `dist/server.cjs` with esbuild and serves the built app.
-- Keys come from `.env` (see `.env.example`): `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and optionally `EXTENSION_ID`
+- Keys come from `.env` (see `.env.example`): `DEEPSEEK_API_KEY`, and optionally `EXTENSION_ID`
   and `UPDATE_CHECK`.

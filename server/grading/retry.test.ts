@@ -35,7 +35,7 @@ test('L7: a message that merely contains "503" or "429" is not retried', async (
 });
 
 test('L7: auth errors and truncated output are not retried', async () => {
-  for (const err of [new ProviderHttpError('DeepSeek', 401, 'bad key'), new TruncatedOutputError('Gemini', 'm')]) {
+  for (const err of [new ProviderHttpError('DeepSeek', 401, 'bad key'), new TruncatedOutputError('DeepSeek', 'm')]) {
     const { op, calls } = failingThen([err], 'ok');
     await assert.rejects(callWithRetry(op, 3, 1, 'test', { sleep: noSleep }));
     assert.equal(calls(), 1);
@@ -43,7 +43,7 @@ test('L7: auth errors and truncated output are not retried', async () => {
 });
 
 test('L7: stops after maxRetries tries', async () => {
-  const errors = Array.from({ length: 5 }, () => new ProviderHttpError('Gemini', 503, 'busy'));
+  const errors = Array.from({ length: 5 }, () => new ProviderHttpError('DeepSeek', 503, 'busy'));
   const { op, calls } = failingThen(errors, 'ok');
   await assert.rejects(callWithRetry(op, 3, 1, 'test', { sleep: noSleep }), /busy/);
   assert.equal(calls(), 3);

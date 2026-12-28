@@ -12,7 +12,8 @@ export interface HealthInfo {
 
 /**
  * T10: `GET /api/health` → `HealthResponse`. `providers` says which API keys are set (read at each request, the
- * same test the grading cascade uses), never their values. T11 adds `installKind` and `extensionVersion`.
+ * same test the grading cascade uses), never their values. `gemini` is always false since Gemini was removed (T25); the
+ * contract keeps it for older apps and extensions. T11 adds `installKind` and `extensionVersion`.
  */
 export function healthRouter(env: NodeJS.ProcessEnv = process.env, info: HealthInfo = {}): Router {
   const router = Router();
@@ -20,7 +21,7 @@ export function healthRouter(env: NodeJS.ProcessEnv = process.env, info: HealthI
     const body: HealthResponse = {
       status: 'ok',
       version: info.version ?? APP_VERSION,
-      providers: { deepseek: Boolean(env.DEEPSEEK_API_KEY), gemini: Boolean(env.GEMINI_API_KEY) },
+      providers: { deepseek: Boolean(env.DEEPSEEK_API_KEY), gemini: false },
       timestamp: new Date().toISOString(),
       installKind: info.installKind,
       extensionVersion: info.extensionVersion?.(),

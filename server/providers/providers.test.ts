@@ -1,7 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { callDeepSeek, deepSeekReplyText } from './deepseek';
-import { callGemini, geminiReplyText, geminiRetryAfterMs } from './gemini';
 import { ProviderHttpError, TruncatedOutputError } from '../grading/errors';
 import type { ModelRequest } from '../grading/types';
 
@@ -58,48 +57,4 @@ test('L7: a DeepSeek HTTP error carries its status and Retry-After', async () =>
     assert.doesNotMatch(err.message, /test-key/);
     return true;
   });
-});
-
-test('L2: Gemini finishReason MAX_TOKENS throws TruncatedOutputError', async () => {
-  process.env.GEMINI_API_KEY = 'test-key';
-  stubFetch({
-    candidates: [{ finishReason: 'MAX_TOKENS', content: { role: 'model', parts: [{ text: '{"score": 4, "ta' }] } }],
-  });
-  await assert.rejects(callGemini('gemini-3.7-flash', request), (err: Error) => {
-    assert.ok(err instanceof TruncatedOutputError);
-    assert.equal(err.provider, 'Gemini');
-    return true;
-  });
-});
-
-test('Gemini returns the reply when it stopped normally', async () => {
-  process.env.GEMINI_API_KEY = 'test-key';
-  stubFetch({ candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: '{"score": 4}' }] } }] });
-  assert.equal(await callGemini('gemini-3.7-flash', request), '{"score": 4}');
-  assert.equal(geminiReplyText('m', { candidates: [{ finishReason: 'STOP' }] }), '');
-});
-
-test('L7: a Gemini HTTP error keeps its status and the RetryInfo delay', async () => {
-  process.env.GEMINI_API_KEY = 'test-key';
-  stubFetch(
-    {
-      error: {
-        code: 429,
-        message: 'Quota exceeded',
-        status: 'RESOURCE_EXHAUSTED',
-        details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '12s' }],
-      },
-    },
-    { status: 429 }
-  );
-  await assert.rejects(callGemini('gemini-3.7-flash', request), (err: any) => {
-    assert.equal(err.status, 429);
-    assert.equal(err.retryAfterMs, 12_000);
-    return true;
-  });
-});
-
-test('geminiRetryAfterMs prefers the Retry-After header', () => {
-  assert.equal(geminiRetryAfterMs('3', '{}'), 3000);
-  assert.equal(geminiRetryAfterMs(null, 'not json'), undefined);
 });

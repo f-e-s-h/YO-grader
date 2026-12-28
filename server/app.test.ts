@@ -78,8 +78,9 @@ test('T10: health returns HealthResponse, providers from which keys exist, never
 
   const none = await (await start({ env: {} }))('GET', '/api/health');
   assert.deepEqual(none.json.providers, { deepseek: false, gemini: false });
-  const both = await (await start({ env: { DEEPSEEK_API_KEY: 'a', GEMINI_API_KEY: 'b' } }))('GET', '/api/health');
-  assert.deepEqual(both.json.providers, { deepseek: true, gemini: true });
+  // T25: Gemini doesn't grade any more, so its key counts for nothing.
+  const gemini = await (await start({ env: { GEMINI_API_KEY: 'b' } }))('GET', '/api/health');
+  assert.deepEqual(gemini.json.providers, { deepseek: false, gemini: false });
 });
 
 test('L1: GET /api/revisions on a corrupt file is a 500 that says the file is unreadable', async () => {
