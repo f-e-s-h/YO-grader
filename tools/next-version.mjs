@@ -4,8 +4,9 @@
  *
  *   node tools/next-version.mjs [--force]
  *
- * Prints the next version (e.g. `0.4.3`), or nothing when no shipped file changed since the newest release tag
- * (`--force` skips that check). Never changes a file: the release job sets the version in its own checkout only.
+ * Prints the next version (e.g. `0.4.3`), or nothing when the newest release already contains this commit or no
+ * shipped file changed since it (`--force` skips both checks). Never changes a file: the release job sets the version in
+ * its own checkout only.
  *
  * - `package.json` holds `MAJOR.MINOR.0`. Infra bumps MINOR between rounds, when features land.
  * - If no `vMAJOR.MINOR.*` tag exists yet, that version is released as it is (`0.4.0`).
@@ -87,21 +88,38 @@ function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 }
 
-export function main(root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')) {
-  const force = process.argv.includes('--force');
+/** True when the checked-out commit is part of `tag`'s history: that release already has everything in it. */
+function isInRelease(tag, root) {
+  try {
+    git(['merge-base', '--is-ancestor', 'HEAD', tag], root);
+    return true;
+  } catch (error) {
+    if (error.status === 1) return false; // git's answer for "no"; anything else is a real failure
+    throw error;
+  }
+}
+
+/** What to release from the checkout at `root`: `{ version }`, or `{ skip }` with the reason not to. */
+export function releaseFor(root, { force = false } = {}) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const tags = git(['tag', '--list', 'v*'], root).split('\n').filter(Boolean);
   const latest = latestTag(tags);
   if (latest && !force) {
+    // Two quick merges can reach the release job in the wrong order. The older one differs from the newer one's
+    // release too, but releasing it would take the newer one's changes away again (0.5.2 did that to 0.5.1).
+    if (isInRelease(latest, root)) return { skip: `This commit is already in ${latest}` };
     const changed = git(['diff', '--name-only', `${latest}..HEAD`], root)
       .split('\n')
       .filter(Boolean);
-    if (!shipsChanges(changed)) {
-      console.error(`Nothing that ships changed since ${latest}: no release.`);
-      return;
-    }
+    if (!shipsChanges(changed)) return { skip: `Nothing that ships changed since ${latest}` };
   }
-  console.log(nextVersion(version, tags));
+  return { version: nextVersion(version, tags) };
+}
+
+export function main(root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')) {
+  const { version, skip } = releaseFor(root, { force: process.argv.includes('--force') });
+  if (skip) console.error(`${skip}: no release.`);
+  else console.log(version);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

@@ -1,7 +1,11 @@
 /** T11: the release version after a merge (tools/next-version.mjs). */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
-import { latestTag, nextVersion, shipsChanges } from './next-version.mjs';
+import { latestTag, nextVersion, releaseFor, shipsChanges } from './next-version.mjs';
 
 test('the first release of a minor version is package.json as it is', () => {
   assert.equal(nextVersion('0.4.0', ['v0.2.0', 'v0.2.1', 'v0.3.0']), '0.4.0');
@@ -47,4 +51,45 @@ test('only changes that reach the portable build make a release', () => {
     assert.equal(shipsChanges([file]), false, file);
   }
   assert.equal(shipsChanges([]), false);
+});
+
+test('two quick merges released in the wrong order: the older one is skipped, the next one has everything', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'yo-release-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root, stdio: 'pipe' });
+  const merge = (file: string) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), file);
+    git('add', '.');
+    git('commit', '-q', '--no-gpg-sign', '-m', file);
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  };
+  try {
+    git('init', '-q');
+    writeFileSync(path.join(root, 'package.json'), '{"version":"0.5.0"}');
+    merge('server/app.ts');
+    assert.deepEqual(releaseFor(root), { version: '0.5.0' }, 'the first release');
+    git('tag', 'v0.5.0');
+
+    const older = merge('docs/plan.md');
+    const newer = merge('app/Appearance.tsx');
+    // The newer merge gets to the release job first.
+    assert.deepEqual(releaseFor(root), { version: '0.5.1' });
+    git('tag', 'v0.5.1');
+    git('checkout', '-q', older);
+    assert.match(releaseFor(root).skip ?? '', /already in v0\.5\.1/);
+    assert.deepEqual(releaseFor(root, { force: true }), { version: '0.5.2' });
+    git('checkout', '-q', newer);
+    assert.match(releaseFor(root).skip ?? '', /already in v0\.5\.1/, 'running the same release again');
+
+    // What really happened: the older commit went out as 0.5.2. The next merge, even docs only, repairs it.
+    git('tag', 'v0.5.2', older);
+    merge('docs/more.md');
+    assert.deepEqual(releaseFor(root), { version: '0.5.3' });
+    git('tag', 'v0.5.3');
+    merge('docs/again.md');
+    assert.match(releaseFor(root).skip ?? '', /Nothing that ships changed since v0\.5\.3/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -82,7 +82,7 @@ jobs:
     permissions:
       contents: write
     # One release at a time, so two quick merges can't take the same number. A newer merge replaces one still
-    # waiting; it releases both merges' changes.
+    # waiting; it releases both merges' changes. When the newer one gets here first, next-version.mjs skips the older.
     concurrency:
       group: release
       cancel-in-progress: false
