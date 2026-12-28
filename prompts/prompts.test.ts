@@ -155,3 +155,21 @@ test('physics: a wrong number of significant figures costs a point, it is not op
   assert.ok(prompt.includes('one point is deducted for each such answer'));
   assert.ok(!prompt.includes('may cause a one-point deduction'));
 });
+
+// PT6: YTL stops the points at a wrong central principle (ei-VSE); the prompt used to give follow-through credit there.
+test('chemistry: a wrong central principle stops the points, other errors carry forward (PT6)', () => {
+  const prompt = getTypedAnswerSystemPrompt('chemistry');
+  assert.ok(prompt.includes('the points stop there'));
+  for (const example of ['a stoichiometry error', 'the wrong limiting reactant', 'a wrong substance in the reaction']) {
+    assert.ok(prompt.includes(example), `prompt does not name ${example}`);
+  }
+  assert.ok(prompt.includes('(VSE): later steps that are done correctly'));
+  assert.ok(!prompt.includes('wrong but reasonable equation'));
+});
+
+test("chemistry: the request's maximum score wins over the 15 / 20 point structure (PT6)", () => {
+  const prompt = getTypedAnswerSystemPrompt('chemistry');
+  assert.ok(prompt.includes('normally worth 15 points'));
+  assert.ok(prompt.includes('normally worth 20 points'));
+  assert.ok(prompt.includes('the request wins'));
+});
