@@ -26,7 +26,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `practiceQueue.ts`: `practiceQueue(grades)`, the app's home page: one list of what to practise next (retry,
   check a low-confidence grade, weak skill), most needed first, by `PRACTICE_RULE`; `masteredTasks`, `newestGrades`.
   `practiceSchedule(grades, now)` sets apart the retries that still rest (S9: 1, 3, 7, 21 local days).
-- `dailySheet.ts`: `dailySheet(grades, { now, keep })`, today's tasks to do again (S13). A grade made today never
+- `dailySheet.ts`: `dailySheet(grades, { now, index, keep })`, today's tasks (S13), new ones from the task index first (T28). A grade made today never
   changes the choice; its rules are in the file's header.
 - `palettes.ts`: `paletteFor(colour, background)`, the colours of the app and the extension panel (orange, blue or any
   hue; light, tinted or black), `paletteVars`, and the `SharedLook` the app hands to the extension. `oklch.ts`:

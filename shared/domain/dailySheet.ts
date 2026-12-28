@@ -1,15 +1,19 @@
 /**
- * S13: today's sheet, a short set of real YO tasks to do again today (the app's "Tänään" card). Chosen by code from
- * the saved grades, not by a model:
+ * S13: today's sheet, a short set of real YO tasks to do today (the app's "Tänään" card). Chosen by code from the
+ * saved grades and the task index (T28), not by a model:
  *
  * - The budget is in points: a YO exam gives about 3 minutes per point (6 h for 120 p), so 15 points is about 45 min.
  * - A skill comes due by its score on the newest task that has it (`SKILL_DUE_DAYS`); the weakest due skill goes first.
  * - A task comes back only when it has rested (`retryDueAt`), and one that went well (90 % or more) after 21 days.
  *   A low-confidence grade never does: its points may be wrong, so the practice queue asks to check it instead.
+ * - T28: a task never done, from an exam that was opened on Valkolakki, goes before a task done before when they train
+ *   an equally weak skill. Only from exam types with a grade, so long and short math don't mix, and only for a skill
+ *   that has a grade: one without any may not have been taught yet. Of a task in parts only the first undone one (3.1
+ *   before 3.2), since a later part often needs the result of an earlier one.
  * - No two tasks in a row train the same skill, and subjects alternate when more than one has something due.
  * - Grades made today don't change the choice, they only mark their task done.
  */
-import type { RevisionGradingResult, Subject } from '@contract/types';
+import type { RevisionGradingResult, Subject, TaskIndexEntry } from '@contract/types';
 import { attemptHistory, latestGradePerTask, valkolakkiTaskKey } from './attempts';
 import { valkolakkiExamUrl } from './grades';
 import { PRACTICE_RULE, dayStart, retryDueAt } from './practiceQueue';
@@ -25,8 +29,12 @@ export interface DailySheetItem {
   /** The task: `valkolakkiTaskKey`, e.g. "valkolakki:fysiikka/syksy-2025#8". Stable when it is graded again. */
   key: string;
   subject: Subject;
-  /** The task's newest grade: today's when `done`, else the earlier one. */
-  grade: RevisionGradingResult;
+  examKey: string;
+  examTitle?: string;
+  /** The task's number, e.g. "8" or "2.1". */
+  taskId: string;
+  /** The task's newest grade: today's when `done`, else the earlier one. Missing for a task never done (T28). */
+  grade?: RevisionGradingResult;
   /** The task's exam on Valkolakki. */
   url: string;
   /** The most points the task gives. */
@@ -40,6 +48,8 @@ export interface DailySheetItem {
 export interface DailySheetOptions {
   now: Date;
   budgetPoints?: number;
+  /** T28: the tasks of the exams opened on Valkolakki (`GET /api/task-index`), for tasks never done. */
+  index?: TaskIndexEntry[];
   /**
    * The keys chosen earlier today. Those tasks stay, in that order. A regrade replaces the old grade and its skills, so
    * choosing again after it could give a different sheet.
@@ -108,14 +118,55 @@ interface Candidate {
   subject: Subject;
   skill: string;
   skillScore: number;
+  /** T28: a task without a grade. */
+  isNew: boolean;
   percent: number;
   points: number;
   ms: number;
 }
 
-function candidates(grades: RevisionGradingResult[], now: number): Candidate[] {
-  const states = skillStates(grades);
+/** "valkolakki:matematiikka-pitka/kevat-2025" → "matematiikka-pitka": which exam it is, whatever the year. */
+const examType = (examKey: string) => examKey.replace(/\/.*$/, '');
+
+const indexKey = (entry: TaskIndexEntry) => `${entry.examKey}#${entry.taskId}`;
+
+/** T28: of each task's parts (3.1, 3.2, …), the first one that isn't in `done`. */
+function firstUndoneParts(index: TaskIndexEntry[], done: Set<string | undefined>): TaskIndexEntry[] {
+  const first = new Map<string, TaskIndexEntry>();
+  for (const entry of index) {
+    if (done.has(indexKey(entry))) continue;
+    const task = `${entry.examKey}#${entry.taskId.split('.')[0]}`;
+    const current = first.get(task);
+    if (!current || entry.taskId.localeCompare(current.taskId, 'en', { numeric: true }) < 0) first.set(task, entry);
+  }
+  return [...first.values()];
+}
+
+/** T28: the tasks of opened exams that have no grade in `grades` and train a skill that is due. */
+function newCandidates(
+  grades: RevisionGradingResult[],
+  index: TaskIndexEntry[],
+  states: Map<string, SkillState>,
+  now: number
+): Candidate[] {
+  const done = new Set(grades.map(valkolakkiTaskKey));
+  const types = new Set(grades.flatMap((g) => (g.source === 'valkolakki' && g.examKey ? [examType(g.examKey)] : [])));
   const found: Candidate[] = [];
+  for (const entry of firstUndoneParts(index, done)) {
+    const key = indexKey(entry);
+    const { subject, maxScore: points } = entry;
+    const skill = entry.skills[0];
+    if (!skill || !points || !types.has(examType(entry.examKey))) continue;
+    const state = states.get(`${subject}:${skill}`);
+    if (!valkolakkiExamUrl(entry.examKey) || !state || skillDueAt(state) > now) continue;
+    found.push({ key, subject, skill, skillScore: state.score, isNew: true, percent: 0, points, ms: 0 });
+  }
+  return found;
+}
+
+function candidates(grades: RevisionGradingResult[], index: TaskIndexEntry[], now: number): Candidate[] {
+  const states = skillStates(grades);
+  const found = newCandidates(grades, index, states, now);
   for (const grade of grades) {
     const key = valkolakkiTaskKey(grade);
     const pct = percent(grade.totalScore, grade.maxScore);
@@ -135,11 +186,17 @@ function candidates(grades: RevisionGradingResult[], now: number): Candidate[] {
       }
     }
     if (skill === undefined) continue;
-    found.push({ key, subject: subjectOf(grade), skill, skillScore, percent: pct, points: grade.maxScore, ms });
+    const points = grade.maxScore;
+    found.push({ key, subject: subjectOf(grade), skill, skillScore, isNew: false, percent: pct, points, ms });
   }
-  // Weakest skill first; then the task that went worst, then the one done longest ago.
+  // Weakest skill first; then a new task; then the task that went worst, then the one done longest ago.
   return found.sort(
-    (a, b) => a.skillScore - b.skillScore || a.percent - b.percent || a.ms - b.ms || a.key.localeCompare(b.key)
+    (a, b) =>
+      a.skillScore - b.skillScore ||
+      Number(b.isNew) - Number(a.isNew) ||
+      a.percent - b.percent ||
+      a.ms - b.ms ||
+      a.key.localeCompare(b.key, 'en', { numeric: true })
   );
 }
 
@@ -166,31 +223,39 @@ function choose(pool: Candidate[], budget: number): Candidate[] {
 /** Today's tasks in the order to do them; empty when nothing is due. */
 export function dailySheet(
   grades: RevisionGradingResult[],
-  { now, budgetPoints = DAILY_SHEET_POINTS, keep }: DailySheetOptions
+  { now, budgetPoints = DAILY_SHEET_POINTS, index = [], keep }: DailySheetOptions
 ): DailySheetItem[] {
   const today = dayStart(now.getTime());
   const past = latestGradePerTask(
     grades.map((g) => beforeToday(g, today)).filter((g): g is RevisionGradingResult => g !== undefined)
   );
-  const pool = candidates(past, now.getTime());
+  const pool = candidates(past, index, now.getTime());
 
   const latest = new Map<string, RevisionGradingResult>();
   for (const grade of latestGradePerTask(grades)) {
     const key = valkolakkiTaskKey(grade);
     if (key) latest.set(key, grade);
   }
+  const entries = new Map(index.map((entry) => [indexKey(entry), entry]));
   const item = (key: string): DailySheetItem | undefined => {
     const grade = latest.get(key);
-    const url = valkolakkiExamUrl(grade?.examKey);
-    if (!grade || !url) return undefined;
+    const entry = entries.get(key);
+    const examKey = grade?.examKey ?? entry?.examKey;
+    const taskId = grade?.tasks[0].taskId ?? entry?.taskId;
+    const points = grade?.maxScore ?? entry?.maxScore;
+    const url = valkolakkiExamUrl(examKey);
+    if (!examKey || !taskId || points === undefined || !url) return undefined;
     return {
       key,
-      subject: subjectOf(grade),
+      subject: grade ? subjectOf(grade) : entry!.subject,
+      examKey,
+      examTitle: grade?.examTitle ?? entry?.examTitle,
+      taskId,
       grade,
       url,
-      points: grade.maxScore,
-      skill: pool.find((c) => c.key === key)?.skill ?? grade.tasks?.[0]?.skills?.[0]?.skill,
-      done: Date.parse(grade.createdAt) >= today,
+      points,
+      skill: pool.find((c) => c.key === key)?.skill ?? grade?.tasks[0].skills?.[0]?.skill ?? entry?.skills[0],
+      done: grade !== undefined && Date.parse(grade.createdAt) >= today,
     };
   };
   const items = (keys: string[]) => keys.map(item).filter((i): i is DailySheetItem => i !== undefined);

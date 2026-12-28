@@ -1,4 +1,4 @@
-import type { RevisionGradingResult } from '@contract/types';
+import type { RevisionGradingResult, TaskIndexEntry } from '@contract/types';
 import { DailySheetItem, dailySheet } from '@domain/dailySheet';
 import { dayStart } from '@domain/practiceQueue';
 
@@ -18,8 +18,13 @@ function savedKeys(day: number, storage?: SheetStorage): string[] | undefined {
 }
 
 /** Today's sheet: the tasks saved for the day, or newly chosen ones. Works without storage too. */
-export function todaysSheet(grades: RevisionGradingResult[], now: Date, storage?: SheetStorage): DailySheetItem[] {
-  return dailySheet(grades, { now, keep: savedKeys(dayStart(now.getTime()), storage) });
+export function todaysSheet(
+  grades: RevisionGradingResult[],
+  index: TaskIndexEntry[],
+  now: Date,
+  storage?: SheetStorage
+): DailySheetItem[] {
+  return dailySheet(grades, { now, index, keep: savedKeys(dayStart(now.getTime()), storage) });
 }
 
 /** Saves the day's tasks. An empty sheet isn't saved, so grades that sync in later can still fill it. */

@@ -202,9 +202,13 @@ the app, see [Change how it looks](#5-change-how-it-looks).
 **Harjoittele** (Practice) is the page that opens at <http://localhost:3000>.
 
 **Tänään** (Today) at the top is a short set of tasks for the day: about 15 points, which is about 45 minutes at exam
-pace. They are real tasks you have done before, picked for the skills that are weakest and haven't been practised for a
-while, with subjects and skills mixed. Do them again on Valkolakki and grade them there: each task gets a tick, and only
-then shows which skill it trained. The set stays the same all day.
+pace. They are real YO tasks, picked for the skills that are weakest and haven't been practised for a while, with
+subjects and skills mixed. Do them on Valkolakki and grade them there: each task gets a tick, and only then shows which
+skill it trained. The set stays the same all day.
+
+Some are tasks you have done before. A task marked **uusi** (new) is one you haven't graded yet, from an exam you have
+opened on Valkolakki with the extension on. An exam you have never opened is never suggested, so it stays fresh for a
+full practice exam. When such a task has several parts, the first one you haven't done comes first.
 
 Under it is the practice queue, most needed first:
 
@@ -308,7 +312,9 @@ wrong.
 - **Stored on your computer.** Grades are saved in `data/revisions.json`, the latest grade for each task. There is
   no account and no database. Before each save, the previous good file is copied to `data/revisions.json.bak`.
 - **Sent to DeepSeek.** Each answer, its task text and the HVP go to DeepSeek's API, which stores what you send on
-  servers in China.
+  servers in China. The first time you open a math, physics or chemistry exam on Valkolakki, the texts of its tasks go
+  there too (not your answers), so that DeepSeek can name the skill each one trains. Only the task numbers, points and
+  skills are saved, in `data/task-index.json`.
 - **Reachable only from your computer.** The app listens on `127.0.0.1` only, and only answers to the addresses
   `http://localhost:3000` and `http://127.0.0.1:3000` (any other host name gets a 403). Its API only answers its own
   page and the YO Grader extension (`EXTENSION_ID="*"` in `.env` would accept any extension). Other devices on your
@@ -560,6 +566,7 @@ YO-grader/
 │   ├── app.ts, routes/       The Express app and its routes (health, grade-answer, revisions)
 │   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, enforces the time limit
 │   ├── grading/              Retries, JSON clean-up and checks that turn the model's reply into a grade
+│   ├── taskIndex/            The tasks of exams you have opened, with the skill DeepSeek gave each
 │   ├── providers/            Calls DeepSeek (Pro for text, Flash for screenshots)
 │   ├── security.ts           Host and origin checks
 │   ├── update/               Self-update of the portable build: check, download, install, launcher, rollback
@@ -569,7 +576,7 @@ YO-grader/
 ├── shared/
 │   ├── contract/             Types shared by the app, the server and the extension
 │   └── domain/               Pure logic: skill lists and matching per subject, skill statistics, the practice
-│                             queue, point blocks, colours, grouping by exam, LaTeX parsing
+│                             queue, the daily sheet, point blocks, colours, grouping by exam, LaTeX parsing
 ├── extension/                Valkolakki browser extension and its build script (see extension/README.md)
 ├── tools/                    Repository tooling (npm run setup, lane check, test helpers)
 ├── data/                     Your grades (JSON, created on first start, not tracked by git)

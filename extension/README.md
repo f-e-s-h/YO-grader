@@ -104,7 +104,8 @@ never touches Valkolakki's fonts; where that fails the panel uses the system fon
   matching start step.
 - `src/background.ts`: forwards requests to the YO Grader server (`POST /api/grade-answer`, then polls
   `/api/grade-answer/status/:jobId`; `/api/revisions/by-task?examKey=…&questionId=…` to restore a grade;
-  `/api/health`; `POST /api/bug-report` for Report a problem). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
+  `POST /api/task-index` with the tasks of an exam when it is opened, open or not; `/api/health`; `POST /api/bug-report` for
+  Report a problem). Any other path is refused (`ALLOWED_API_PATH` in `src/messages.ts`).
 
 - `src/selfUpdate.ts` (T11): in the portable YO Grader, the extension updates with the app. When `/api/health`
   reports a newer `extensionVersion` (the `manifest.json` in the YO Grader folder) than the running one, the service
@@ -140,6 +141,7 @@ To refresh a fixture:
 | `src/panel.ts`         | The result panel with collapsible `<details>` sections, rich text built with DOM APIs from `@domain/richText`'s `parseRichText`, the model footer and the "Open in YO Grader" link (uses `@domain/grades`, `@contract/types`); the score's point blocks (`@domain/pointBlocks`), the waiting wave and the landing |
 | `src/landing.ts`       | Pure: motion levels (`effectiveMotion`, `landingMode`) and the landing's block delays (`landing`, `LANDING_TIMING`), the same timing as the app |
 | `src/font.ts`, `src/fontData.ts`, `fonts/` | Finlandica for the panel and Options: `registerFont` adds it from the embedded bytes; `scripts/embed-font.mjs` regenerates `fontData.ts` from `fonts/` |
+| `src/taskIndex.ts`     | T28: sends an opened exam's tasks to the server once, for the app's daily sheet |
 | `src/restore.ts`       | Restoring a grade from the server: the by-task path, the stale check, reading the answer (node tests in `test/restore.test.ts`) |
 | `src/images.ts`        | Loads pasted screenshots and shrinks them (createImageBitmap + OffscreenCanvas)            |
 | `src/imagePlan.ts`     | Pure size and quality decisions for shrinking (node tests in `test/imagePlan.test.ts`)    |

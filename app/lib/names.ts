@@ -2,7 +2,7 @@
  * How grades and exams are named in the UI language: "Pascalin kolmio", "Fysiikka, syksy 2025, tehtävä 8".
  * Skills are named by skillLabel in @domain/skills.
  */
-import type { RevisionGradingResult } from '@contract/types';
+import type { RevisionGradingResult, Subject } from '@contract/types';
 import type { Messages } from '../i18n/fi';
 import { gradeDisplayTitle, gradeSubject } from './grades';
 
@@ -12,12 +12,24 @@ export function gradeName(grade: RevisionGradingResult, t: Messages): string {
   return title || gradeDisplayTitle(grade, t);
 }
 
-/** The subject, telling long and short math apart when the exam key says which. */
-export function subjectName(grade: RevisionGradingResult, t: Messages): string {
-  const slug = grade.examKey?.match(/^valkolakki:([a-z0-9-]+)\//)?.[1];
+/** A task of an exam, graded or not (T28). */
+export interface TaskPlace {
+  subject: Subject;
+  examKey?: string;
+  examTitle?: string;
+  taskId?: string;
+}
+
+function placeSubjectName({ subject, examKey }: TaskPlace, t: Messages): string {
+  const slug = examKey?.match(/^valkolakki:([a-z0-9-]+)\//)?.[1];
   if (slug === 'matematiikka-pitka') return t.subjects.mathLong;
   if (slug === 'matematiikka-lyhyt') return t.subjects.mathShort;
-  return t.subjects[gradeSubject(grade)];
+  return t.subjects[subject];
+}
+
+/** The subject, telling long and short math apart when the exam key says which. */
+export function subjectName(grade: RevisionGradingResult, t: Messages): string {
+  return placeSubjectName({ subject: gradeSubject(grade), examKey: grade.examKey }, t);
 }
 
 /** "syksy 2025" from an exam key such as "valkolakki:fysiikka/syksy-2025"; undefined for any other key. */
@@ -28,15 +40,21 @@ export function examPeriod(examKey: string | undefined, t: Messages): string | u
 }
 
 /**
- * Where a grade comes from, for the line under its name: "Fysiikka, syksy 2025, tehtävä 8". Without a known
- * exam period the exam's own title stands in ("FI – Kemia, 26.3.2025, tehtävä 4").
+ * Where a task comes from: "Fysiikka, syksy 2025, tehtävä 8". Without a known exam period the exam's own title stands
+ * in ("FI – Kemia, 26.3.2025, tehtävä 4").
  */
-export function gradeContext(grade: RevisionGradingResult, t: Messages): string {
-  const period = examPeriod(grade.examKey, t);
-  const taskId = grade.tasks?.length === 1 ? grade.tasks[0].taskId : undefined;
-  const parts = period ? [subjectName(grade, t), period] : [grade.examTitle?.trim() || subjectName(grade, t)];
-  if (taskId) parts.push(t.exam.task(taskId));
+export function taskContext(place: TaskPlace, t: Messages): string {
+  const period = examPeriod(place.examKey, t);
+  const subject = placeSubjectName(place, t);
+  const parts = period ? [subject, period] : [place.examTitle?.trim() || subject];
+  if (place.taskId) parts.push(t.exam.task(place.taskId));
   return parts.join(', ');
+}
+
+/** Where a grade comes from, for the line under its name. */
+export function gradeContext(grade: RevisionGradingResult, t: Messages): string {
+  const taskId = grade.tasks?.length === 1 ? grade.tasks[0].taskId : undefined;
+  return taskContext({ subject: gradeSubject(grade), examKey: grade.examKey, examTitle: grade.examTitle, taskId }, t);
 }
 
 /** A short date in the UI language: "21.12." this year, "21.12.2025" for another year. */

@@ -12,6 +12,7 @@ import { Toasts } from './components/Toasts';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppearancePanel } from './components/AppearancePanel';
 import { useGrades } from './hooks/useGrades';
+import { useTaskIndex } from './hooks/useTaskIndex';
 import { usePendingDeletes } from './hooks/usePendingDeletes';
 import { useI18n } from './i18n/I18nProvider';
 import { AnswersFilter, EMPTY_FILTER, gradeDisplayTitle } from './lib/grades';
@@ -45,6 +46,7 @@ export default function App() {
   const { t } = useI18n();
   const route = useHashRoute();
   const { grades, status, refreshFailed, retrying, retry, removeLocal } = useGrades();
+  const taskIndex = useTaskIndex();
   const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
   const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -81,7 +83,7 @@ export default function App() {
   } else if (route.page === 'skills') {
     content = <SkillsView revisions={visibleGrades} />;
   } else if (route.page === 'practice') {
-    content = <PracticeView grades={visibleGrades} />;
+    content = taskIndex ? <PracticeView grades={visibleGrades} index={taskIndex} /> : <PageSkeleton />;
   } else {
     content = (
       <AnswersView

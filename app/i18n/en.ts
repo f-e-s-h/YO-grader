@@ -99,8 +99,9 @@ export const en: Messages = {
     total: (points: string, minutes: number) => `${points} p ≈ ${minutes} min.`,
     progress: (done: number, n: number) => `${done} / ${n} done.`,
     done: 'Done',
+    new: 'new',
     allDone: "Today's tasks are done.",
-    nothing: 'No tasks to go over today. Continue with the practice queue.',
+    nothing: 'No tasks for today. Continue with the practice queue.',
   },
   grade: {
     task: (id: string) => `Task ${id}`,

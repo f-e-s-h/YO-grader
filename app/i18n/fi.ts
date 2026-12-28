@@ -101,8 +101,9 @@ export const fi = {
     total: (points: string, minutes: number) => `${points} p ≈ ${minutes} min.`,
     progress: (done: number, n: number) => `${done} / ${n} tehty.`,
     done: 'Tehty',
+    new: 'uusi',
     allDone: 'Päivän tehtävät on tehty.',
-    nothing: 'Tänään ei ole kerrattavia tehtäviä. Jatka harjoitusjonosta.',
+    nothing: 'Tänään ei ole tehtäviä. Jatka harjoitusjonosta.',
   },
   grade: {
     task: (id: string) => `Tehtävä ${id}`,

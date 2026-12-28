@@ -1,7 +1,7 @@
 /** S13: which tasks are on today's sheet. Dates are local, so the tests hold in any time zone. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { RevisionGradingResult, Subject } from '@contract/types';
+import type { RevisionGradingResult, Subject, TaskIndexEntry } from '@contract/types';
 import { dailySheet, sheetMinutes } from './dailySheet';
 
 const NOW = new Date(2026, 2, 30, 9, 0); // The day after the clocks change in Finland.
@@ -41,7 +41,7 @@ function grade(
 }
 
 const keys = (grades: RevisionGradingResult[], options: Partial<Parameters<typeof dailySheet>[1]> = {}) =>
-  dailySheet(grades, { now: NOW, ...options }).map((i) => `${i.subject}#${i.grade.tasks[0].taskId}`);
+  dailySheet(grades, { now: NOW, ...options }).map((i) => `${i.subject}#${i.taskId}`);
 
 test('nothing graded, or nothing due: an empty sheet', () => {
   assert.deepEqual(keys([]), []);
@@ -118,7 +118,7 @@ test('a grade made today marks its task done and leaves the rest as it was', () 
   ];
   const before = dailySheet(morning, { now: NOW });
   assert.deepEqual(
-    before.map((i) => [i.grade.tasks[0].taskId, i.done]),
+    before.map((i) => [i.taskId, i.done]),
     [
       ['1', false],
       ['2', false],
@@ -131,7 +131,7 @@ test('a grade made today marks its task done and leaves the rest as it was', () 
   const newTask = grade('9', 0, 0, 'magnetism');
   const after = dailySheet([regraded, newTask, morning[1], morning[2]], { now: new Date(2026, 2, 30, 23, 59) });
   assert.deepEqual(
-    after.map((i) => [i.grade.tasks[0].taskId, i.done, i.grade.totalScore]),
+    after.map((i) => [i.taskId, i.done, i.grade?.totalScore]),
     [
       ['1', true, 6],
       ['2', false, 1],
@@ -163,4 +163,75 @@ test('tasks chosen earlier today stay, even when the new grade has other skills 
 
 test('time: 3 minutes per point, to the nearest 5', () => {
   assert.deepEqual([15, 6, 14, 1].map(sheetMinutes), [45, 20, 40, 5]);
+});
+
+const entry = (task: string, skill: string | undefined, more: Partial<TaskIndexEntry> = {}): TaskIndexEntry => ({
+  examKey: `valkolakki:${EXAMS[more.subject ?? 'physics']}/kevat-2025`,
+  subject: 'physics',
+  taskId: task,
+  maxScore: 6,
+  skills: skill ? [skill] : [],
+  seenAt: ago(1),
+  ...more,
+});
+
+test('T28: a new task goes before one done before, when its skill is due and equally weak', () => {
+  const grades = [grade('1', 0, 9, 'optics'), grade('2', 1, 9, 'waves')];
+  const sheet = dailySheet(grades, { now: NOW, index: [entry('10', 'optics'), entry('9', 'optics')] });
+  assert.deepEqual(
+    sheet.map((i) => [i.key, i.taskId, i.skill, i.done, i.grade?.id]),
+    [
+      ['valkolakki:fysiikka/kevat-2025#9', '9', 'optics', false, undefined],
+      ['valkolakki:fysiikka/syksy-2025#2', '2', 'waves', false, 'id-physics-2'],
+    ]
+  );
+  assert.equal(sheet[0].url, 'https://valkolakki.com/yo-kokeet/fysiikka/kevat-2025');
+  assert.equal(sheet[0].points, 6);
+  // A resting task can't come back yet, but a new one with the same skill can.
+  const resting = grade('1', 1, 3, 'optics', {
+    attempts: [1, 2, 3].map((n) => ({ ...grades[0], createdAt: ago(n * 9) })),
+  });
+  assert.deepEqual(keys([resting]), []);
+  assert.deepEqual(keys([resting], { index: [entry('9', 'optics')] }), ['physics#9']);
+});
+
+test('T28: a new task is left out without a skill, points, a due skill or a grade from the same kind of exam', () => {
+  const grades = [grade('1', 0, 2, 'optics'), grade('3', 6, 9, 'algebra', { subject: 'math' })];
+  const long = grade('3', 1, 9, 'algebra', { subject: 'math' });
+  const short = { subject: 'math' as const, examKey: 'valkolakki:matematiikka-lyhyt/kevat-2025' };
+  assert.deepEqual(keys(grades, { index: [entry('5', 'optics')] }), [], 'optics rests until tomorrow');
+  assert.deepEqual(keys(grades, { index: [entry('5', 'waves')] }), [], 'waves has no grade');
+  const only = (index: TaskIndexEntry[]) => keys([long], { index, budgetPoints: 6 });
+  assert.deepEqual(only([entry('5', 'algebra', { subject: 'math' })]), ['math#5']);
+  for (const left of [
+    entry('5', 'algebra', short),
+    entry('5', undefined, { subject: 'math' }),
+    entry('5', 'algebra', { subject: 'math', maxScore: undefined }),
+    entry('5', 'algebra', { subject: 'math', examKey: 'valkolakki:Oma koe' }),
+    entry('3', 'algebra', { subject: 'math', examKey: long.examKey }),
+  ]) {
+    assert.deepEqual(only([left]), ['math#3'], JSON.stringify(left));
+  }
+});
+
+test("T28: grading a new task ticks it and doesn't change the choice", () => {
+  const grades = [grade('1', 0, 9, 'optics')];
+  const index = [entry('5', 'optics')];
+  const chosen = dailySheet(grades, { now: NOW, index }).map((i) => i.key);
+  const graded = grade('5', 6, 0, 'energy', { examKey: index[0].examKey });
+  for (const keep of [undefined, chosen]) {
+    const [first, ...rest] = dailySheet([graded, ...grades], { now: NOW, index, keep });
+    assert.deepEqual([first.key, first.done, first.grade?.totalScore], [chosen[0], true, 6]);
+    assert.equal(rest.length, 0);
+  }
+});
+
+test('T28: of a new task in parts, only the first undone part', () => {
+  const grades = [grade('1', 0, 9, 'optics')];
+  const exam = { examKey: 'valkolakki:fysiikka/kevat-2025' };
+  const index = [entry('3.10', 'optics'), entry('3.2', 'optics'), entry('3.1', 'waves'), entry('4.2', 'optics')];
+  const next = (more: RevisionGradingResult[]) => keys([...grades, ...more], { index, budgetPoints: 6 });
+  assert.deepEqual(next([]), ['physics#4.2'], '3.2 waits for 3.1');
+  const done = [grade('3.1', 6, 9, 'energy', exam), grade('4.2', 6, 9, 'energy', exam)];
+  assert.deepEqual(next(done), ['physics#3.2'], 'before 3.10');
 });

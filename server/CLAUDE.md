@@ -23,6 +23,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
   `errorClassification` (T4, `toErrorClass` from `@domain/errorClasses`). A skill tag that can't be mapped is kept as
   it is, so storage doesn't use `resolveTaskSkills`, which drops it (L19).
+- `taskIndex/` (T28): `labelTasks.ts` (one DeepSeek request per exam, `quick`), `store.ts` (`data/task-index.json`, never
+  a task's text). `routes/taskIndex.ts` checks the request and labels each exam once at a time. Tests pass their own `label`.
 - `revisionCheck.ts`: `revisionProblem`, the check every grade from outside passes: an import (T9) and the other
   computers' sync files (L12).
 - `sync/`: sync between computers through a Google Drive folder (0.3.0). `service.ts` (pull, push, timer,

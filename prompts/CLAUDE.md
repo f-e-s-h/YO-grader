@@ -17,6 +17,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   `https://tiedostot.ylioppilastutkinto.fi/kokeet/<date>_<subject>_fi/grading-instructions.html`) have to be in these
   files. Take them from there, and check a new exam's text for changes. Exam-structure blocks say "normally" and defer
   to the request's maximum score; don't write an exam structure from memory.
+- `task-skills.md`: T28's prompt, which labels an opened exam's tasks with their skill. It isn't part of the grading prompt.
 - `roles/*.md`, `languages/*.md`: the role line per subject/level and the feedback-language line.
 - `loader.ts`: reads the files from `<cwd>/prompts` and exports `getTypedAnswerSystemPrompt`,
   `buildTypedAnswerUserPrompt`, `MathLevel`, `FeedbackLanguage`, `TypedAnswerPromptInput`.

@@ -44,6 +44,15 @@ after(async () => {
   await browser?.close();
 });
 
+/** An empty page with the extractor. */
+async function newBlankPage() {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: extractBundle });
+  // tsx wraps named functions inside page.evaluate callbacks in `__name(...)`, which only exists in Node.
+  await page.evaluate('globalThis.__name = (fn) => fn;');
+  return page;
+}
+
 /** Loads a fixture (scripts stripped) into a page at the exam frame's URL, then injects the extractor. */
 async function loadFixture(name: string) {
   const html = readFileSync(path.join(here, 'fixtures', `${name}.html`), 'utf8');
@@ -187,5 +196,34 @@ test('subject detection falls back to the exam heading', async () => {
   assert.equal(exams.heading.examTitle, 'SV – Matematik, kort lärokurs, 1.4.2026');
   assert.equal(exams.history.subject, null);
   assert.equal(exams.slugUnsupported, null);
+  await page.close();
+});
+
+test("T28: the exam's tasks: own HVP and a text answer, open or closed, subtasks instead of their parent", async () => {
+  const page = await newBlankPage();
+  const tasks = await page.evaluate(() => {
+    const hvp = '<div class="e-grading-instruction"></div>';
+    const answer = '<div class="text-answer-container"><div class="text-answer"></div></div>';
+    const task = (id: string, points: number, inner: string) =>
+      `<div class="e-exam-question"><h4 class="exam-question-title"><strong class="exam-question-title__display-number">${id} </strong>Title<span class="e-score">${points} p.</span></h4>${inner}</div>`;
+    document.body.innerHTML =
+      task('1.', 12, answer + hvp) +
+      task(
+        '2.',
+        9,
+        `<div class="exam-question-instruction">Shared</div>` + task('2.1', 4, answer + hvp) + task('2.2', 5, hvp) + hvp
+      ) +
+      task('3.', 12, task('3.1', 6, answer) + task('3.2', 6, answer) + hvp) +
+      task('4.', 12, answer + hvp) +
+      task('4.', 12, answer + hvp) +
+      task('5.', 12, answer);
+    return (window as any).YOExtract.extractTaskIndex(document);
+  });
+  assert.deepEqual(tasks, [
+    { taskId: '1', maxScore: 12, text: '1 Title' },
+    { taskId: '2.1', maxScore: 4, text: '2 Title\n\nShared\n\n2.1 Title' },
+    { taskId: '3', maxScore: 12, text: '3 Title' },
+    { taskId: '4', maxScore: 12, text: '4 Title' },
+  ]);
   await page.close();
 });

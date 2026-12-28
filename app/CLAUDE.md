@@ -19,7 +19,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   attempt history from `@domain/attempts`, error-type labels from `@domain/errorClasses` and skill names from
   `skillLabel(key, language)` in `@domain/skills`.
 - `components/PracticeView.tsx`: the home page: `TodayCard.tsx` (T27, today's sheet from `@domain/dailySheet`, kept for
-  the day by `lib/dailySheet.ts`) and one practice queue from `@domain/practiceQueue` (retry / check /
+  the day by `lib/dailySheet.ts`; new tasks from `hooks/useTaskIndex.ts`, T28) and one practice queue from `@domain/practiceQueue` (retry / check /
   weak skill), the just-graded strip, Mastered, By subject and Recently graded. Grades named with `lib/names.ts`.
 - `components/AnswersView.tsx`: grades grouped by exam, with `BackupControls` (T9); `components/GradeDetail.tsx`: one
   grade, with the submission sections (T1), attempt history and `Sparkline` (T2) and grader badge (T3).

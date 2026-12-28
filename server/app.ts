@@ -11,8 +11,10 @@ import { API_KEY_ROUTES, apiKeysRouter, type ApiKeysOptions } from './routes/api
 import { backupRouter } from './routes/backup';
 import { bugReportRouter } from './routes/bugReport';
 import { syncRouter } from './routes/sync';
+import { taskIndexRouter, type TaskIndexRouterOptions } from './routes/taskIndex';
 import { updateRouter } from './routes/update';
 import { createSyncService, SYNC_STATE_FILE, type SyncService } from './sync/service';
+import { createTaskIndexStore, TASK_INDEX_FILE } from './taskIndex/store';
 import { APP_VERSION } from './version';
 import { createUpdateService, type UpdateService } from './update/service';
 import { RESTART_EXIT_CODE } from './update/layout';
@@ -54,6 +56,8 @@ export interface AppOptions {
   restart?: () => void;
   /** T12: which `.env` the Setup page's key goes to. Its key is read from and set in `env`. */
   apiKeys?: ApiKeysOptions;
+  /** T28: where the tasks of opened exams are kept (`data/task-index.json` by default), and who labels them. */
+  taskIndex?: Partial<Pick<TaskIndexRouterOptions, 'store' | 'label'>>;
   /** The version `GET /api/health` reports; `APP_VERSION` by default. */
   version?: string;
 }
@@ -136,6 +140,13 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use(apiKeysRouter(options.env, options.apiKeys));
   app.use(gradeAnswerRouter({ grade, save: store.saveRevision }));
   app.use(revisionsRouter(store));
+  app.use(
+    taskIndexRouter({
+      store: options.taskIndex?.store ?? createTaskIndexStore(TASK_INDEX_FILE),
+      label: options.taskIndex?.label,
+      env: options.env,
+    })
+  );
   app.use(backupRouter(store));
   app.use(bugReportRouter(store, options.bugReportsFile));
   app.use(syncRouter(sync));

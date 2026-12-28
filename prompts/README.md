@@ -21,6 +21,10 @@ The text the grading model receives, one file per block, assembled by `loader.ts
 answer, image count) in code. When the answer text marks more images (`[kuva N]`) than were attached, it says how many
 are missing and that the numbers may not match the attachments (PT4).
 
+`getTaskSkillsSystemPrompt(subject)` and `buildTaskSkillsUserPrompt(tasks)` are a separate, small prompt (`task-skills.md`):
+it labels the tasks of an opened exam with their skill (T28). A long task text is cut in the middle, because a subtask's
+own question comes last.
+
 The files are read at runtime from `path.join(process.cwd(), 'prompts')` and cached, so the server must run from the
 repo root (as `npm run dev` and `npm start` do). Each file's final newline is not part of the text. An unknown
 placeholder throws.

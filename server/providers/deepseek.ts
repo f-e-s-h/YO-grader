@@ -68,7 +68,7 @@ export async function callDeepSeek(model: string, request: ModelRequest, signal?
         { role: 'user', content: userContent },
       ],
       response_format: { type: 'json_object' },
-      reasoning_effort: 'high',
+      ...(request.quick ? { thinking: { type: 'disabled' } } : { reasoning_effort: 'high' }),
       // Reasoning counts toward this limit, so it is well above the JSON reply's own length.
       max_tokens: 32768,
       temperature: 0.1,

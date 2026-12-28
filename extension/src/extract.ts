@@ -23,6 +23,8 @@
  *   .e-screen-reader-only                                spoken duplicate of a formula (skipped)
  */
 
+import type { TaskIndexTask } from '@contract/types';
+
 export const SELECTORS = {
   examRoot: '.e-exam',
   examTitle: '.e-exam-heading h1',
@@ -362,6 +364,27 @@ export function extractTask(gradingInstruction: Element): ExtractedTask | null {
     hvpText: hvp.text,
     hvpVersion: hvp.version,
   };
+}
+
+/**
+ * T28: the exam's tasks that can be graded one by one, open or not: every task with its own HVP and a text answer. A
+ * task whose subtasks have an HVP of their own is left out, since they are listed themselves. A number that appears
+ * twice (one task with two answer fields) counts once.
+ */
+export function extractTaskIndex(root: ParentNode): TaskIndexTask[] {
+  const scopes = new Set<Element>();
+  for (const block of root.querySelectorAll(SELECTORS.gradingInstruction)) {
+    const scope = gradingScope(block);
+    if (scope && answersInScope(scope).length > 0) scopes.add(scope);
+  }
+  const tasks = new Map<string, TaskIndexTask>();
+  for (const scope of scopes) {
+    const taskId = questionNumber(scope);
+    if (!taskId || tasks.has(taskId)) continue;
+    if ([...scope.querySelectorAll(SELECTORS.question)].some((inner) => scopes.has(inner))) continue;
+    tasks.set(taskId, { taskId, maxScore: questionMaxScore(scope), text: questionText(scope) });
+  }
+  return [...tasks.values()];
 }
 
 // ---------------------------------------------------------------------------

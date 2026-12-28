@@ -12,6 +12,7 @@ import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
 import { isOnDarkPage, readThemeColours } from './pageTheme';
 import { lastInstallKind, startCommand } from './startHint';
+import { createTaskIndexSender } from './taskIndex';
 import { themePalette } from './valkolakkiTheme';
 import { paletteFor } from '@domain/palettes';
 import type { BugReportRequest, RevisionGradingResult } from '@contract/types';
@@ -93,6 +94,8 @@ async function api(request: ApiRequest): Promise<ApiResponse> {
     return { ok: false, status: 0, json: {}, extensionReloaded: true, serverUrl: settings.serverUrl };
   }
 }
+
+const taskIndex = createTaskIndexSender(api);
 
 /** FNV-1a: a short, stable fingerprint of the graded input, for the result cache. */
 function fingerprint(text: string): string {
@@ -292,10 +295,12 @@ function attach(gradingInstruction: Element) {
   applyLook(panel);
   panels.set(gradingInstruction, panel);
   restoreCachedResult(gradingInstruction, panel).catch(() => {});
+  taskIndex.retry();
 }
 
 function scan() {
   const gradingInstructions = document.querySelectorAll(SELECTORS.gradingInstruction);
+  taskIndex.pageChanged(gradingInstructions.length);
   if (gradingInstructions.length === 0 && panels.size === 0) return;
 
   const exam = detectExam(document, location.href);

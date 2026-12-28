@@ -8,7 +8,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ERROR_CLASSES } from '@contract/types';
 import { matchSnapshot } from '../tools/snapshot';
-import { buildTypedAnswerUserPrompt, getTypedAnswerSystemPrompt, undescribedErrorClasses } from './loader';
+import {
+  buildTaskSkillsUserPrompt,
+  buildTypedAnswerUserPrompt,
+  getTaskSkillsSystemPrompt,
+  getTypedAnswerSystemPrompt,
+  undescribedErrorClasses,
+} from './loader';
 
 const snapshots = path.join(path.dirname(fileURLToPath(import.meta.url)), '__snapshots__');
 
@@ -201,4 +207,21 @@ test('buildTypedAnswerUserPrompt: no warning when every marked image is attached
   const prompt = buildTypedAnswerUserPrompt({ ...threeImages, imageCount: 3 });
   assert.match(prompt, /The answer also contains 3 pasted images, attached after this text in answer order/);
   assert.ok(!prompt.includes('could be attached'));
+});
+
+test('T28: the skill-labelling prompt per subject', () => {
+  for (const subject of ['math', 'physics', 'chemistry'] as const) {
+    matchSnapshot(path.join(snapshots, `task-skills-${subject}.txt`), getTaskSkillsSystemPrompt(subject));
+  }
+});
+
+test("T28: a long task text keeps its end, where a subtask's own question is", () => {
+  const long = `3 Shared ${'x'.repeat(5000)} 3.2 How large is the power?`;
+  const prompt = buildTaskSkillsUserPrompt([
+    { taskId: '1', text: ' Solve. ' },
+    { taskId: '3.2', text: long },
+  ]);
+  assert.ok(prompt.startsWith('=== TASK 1 ===\nSolve.\n\n=== TASK 3.2 ===\n3 Shared x'));
+  assert.ok(prompt.endsWith('3.2 How large is the power?'));
+  assert.ok(prompt.length < 2200);
 });

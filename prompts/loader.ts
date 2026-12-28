@@ -17,6 +17,8 @@
  * - subjects/*.md        each subject's YTL grading rules; math is math-common.md with
  *                        {{mathStructure}} filled from math-structure-pitka.md or -lyhyt.md
  * - languages/*.md       which language to write the feedback in
+ * - task-skills.md       T28: labelling the tasks of an opened exam with their skill, with {{subjectName}},
+ *                        {{skillKeys}} and {{exampleSkill}}; not part of the grading prompt
  */
 
 import { readFileSync } from 'node:fs';
@@ -188,4 +190,33 @@ export function buildTypedAnswerUserPrompt(input: TypedAnswerPromptInput): strin
   ]
     .filter((l) => l !== null)
     .join('\n');
+}
+
+const SUBJECT_NAMES: Record<Subject, string> = { math: 'mathematics', physics: 'physics', chemistry: 'chemistry' };
+
+/** T28: how much of a task's text is sent. The end is kept, because a subtask's own question comes last. */
+const TASK_TEXT_START = 700;
+const TASK_TEXT_END = 1300;
+
+/** T28: the instructions for labelling an exam's tasks. The reply is JSON: `{ "<task number>": "<skill>" | "none" }`. */
+export function getTaskSkillsSystemPrompt(subject: Subject): string {
+  return fill(readPrompt('task-skills.md'), {
+    subjectName: SUBJECT_NAMES[subject],
+    skillKeys: skillKeyList(subject),
+    exampleSkill: SKILLS_BY_SUBJECT[subject][0],
+  });
+}
+
+/** T28: the tasks to label, each under its number. */
+export function buildTaskSkillsUserPrompt(tasks: { taskId: string; text: string }[]): string {
+  return tasks
+    .map(({ taskId, text }) => {
+      const full = text.trim();
+      const shown =
+        full.length > TASK_TEXT_START + TASK_TEXT_END
+          ? `${full.slice(0, TASK_TEXT_START)} […] ${full.slice(-TASK_TEXT_END)}`
+          : full;
+      return `=== TASK ${taskId} ===\n${shown}`;
+    })
+    .join('\n\n');
 }

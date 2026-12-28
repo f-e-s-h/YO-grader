@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
  * query parameters, URL-encoded (see `byTaskPath` in restore.ts), so no other query reaches the server.
  */
 export const ALLOWED_API_PATH =
-  /^\/api\/(grade-answer(\/status\/[A-Za-z0-9_-]+)?|health|bug-report|revisions\/by-task\?examKey=[^&#\s]+&questionId=[^&#\s]+)$/;
+  /^\/api\/(grade-answer(\/status\/[A-Za-z0-9_-]+)?|task-index|health|bug-report|revisions\/by-task\?examKey=[^&#\s]+&questionId=[^&#\s]+)$/;
 
 export interface ApiRequest {
   method: 'GET' | 'POST';

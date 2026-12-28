@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { createApp, type AppOptions } from './app';
 import { createRevisionStore } from './storage';
+import { createTaskIndexStore } from './taskIndex/store';
 import { describeExtensionAccess, PINNED_EXTENSION_ID } from './security';
-import type { RevisionGradingResult } from '@contract/types';
+import type { RevisionGradingResult, TaskIndexTask } from '@contract/types';
 
 const servers: http.Server[] = [];
 after(() => servers.forEach((s) => s.close()));
@@ -442,4 +443,94 @@ test('0.3.0: sync routes: status, enable (400 for a missing folder), sync now an
 
   const disabled = await request('POST', '/api/sync/disable');
   assert.equal(disabled.json.status.enabled, false);
+});
+
+test('T28: an opened exam is labelled once, in the background, and saved without its text', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yo-grader-app-')), 'task-index.json');
+  const asked: TaskIndexTask[][] = [];
+  let finish: (labels: Map<string, string[]>) => void = () => {};
+  let fail: (error: Error) => void = () => {};
+  const label = (_: unknown, tasks: TaskIndexTask[]) => {
+    asked.push(tasks);
+    return new Promise<Map<string, string[]>>((resolve, reject) => ((finish = resolve), (fail = reject)));
+  };
+  const env: NodeJS.ProcessEnv = {};
+  const request = await start({ env, taskIndex: { store: createTaskIndexStore(file), label } });
+  const exam = {
+    examKey: 'valkolakki:fysiikka/kevat-2025',
+    examTitle: 'FI – Fysiikka, 21.3.2025',
+    subject: 'physics',
+    mathLevel: 'pitka',
+    tasks: [
+      { taskId: '2.1', maxScore: 7, text: 'SECRET TASK TEXT' },
+      { taskId: '2.2', maxScore: 4, text: 'x' },
+      { taskId: '2.2', maxScore: 9, text: 'twice' },
+    ],
+  };
+  const send = (body: unknown = exam) => request('POST', '/api/task-index', { body: JSON.stringify(body) });
+  const saved = async () => (await request('GET', '/api/task-index')).json.entries;
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  const noKey = await send();
+  assert.equal(noKey.status, 503);
+  assert.match(noKey.json.error, /No AI API key is set/);
+  env.DEEPSEEK_API_KEY = 'sk-test';
+
+  const first = await send();
+  assert.deepEqual([first.status, first.json], [202, { success: true, state: 'labelling' }]);
+  assert.equal((await send()).json.state, 'labelling', 'a second tab');
+  assert.equal(asked.length, 1, 'is not paid for twice');
+  assert.deepEqual(await saved(), []);
+  fail(new Error('503'));
+  await settled();
+  assert.equal(fs.existsSync(file), false, 'nothing is saved when labelling fails');
+
+  await send();
+  finish(new Map([['2.1', ['electricity']]]));
+  await settled();
+  await send();
+  assert.deepEqual(
+    asked[2].map((t) => t.taskId),
+    ['2.2'],
+    'only the task without a label'
+  );
+  finish(new Map([['2.2', []]]));
+  await settled();
+  const entries = await saved();
+  assert.deepEqual(
+    entries.map(({ seenAt, ...rest }: any) => rest),
+    [
+      {
+        examKey: exam.examKey,
+        examTitle: exam.examTitle,
+        subject: 'physics',
+        taskId: '2.1',
+        maxScore: 7,
+        skills: ['electricity'],
+      },
+      { examKey: exam.examKey, examTitle: exam.examTitle, subject: 'physics', taskId: '2.2', maxScore: 4, skills: [] },
+    ]
+  );
+  assert.ok(Date.parse(entries[0].seenAt) > 0);
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /SECRET/);
+  const again = await send();
+  assert.deepEqual([again.status, again.json.state, asked.length], [200, 'known', 3]);
+
+  const task = { taskId: '1', text: 'x' };
+  for (const bad of [
+    null,
+    { ...exam, examKey: 'valkolakki:Oma koe' },
+    { ...exam, subject: 'biology' },
+    { ...exam, tasks: [] },
+    { ...exam, tasks: [{ ...task, taskId: '__proto__' }] },
+    { ...exam, tasks: [{ taskId: '1' }] },
+    { ...exam, tasks: Array(121).fill(task) },
+  ]) {
+    assert.equal((await send(bad)).status, 400, JSON.stringify(bad)?.slice(0, 80));
+  }
+  const evil = await request('POST', '/api/task-index', {
+    headers: { origin: 'https://evil.example' },
+    body: JSON.stringify(exam),
+  });
+  assert.equal(evil.status, 403);
 });
