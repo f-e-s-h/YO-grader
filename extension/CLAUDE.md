@@ -11,9 +11,11 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   often leaves `data-latex` empty). An unreadable one becomes `[kaava]`, never an empty `$$`, and is counted in
   `ExtractedTask.unreadableEquations`; `content.ts` then refuses to grade.
 - `src/content.ts`: the grade button and panel lifecycle, sending the answer, polling (`POLL_TIMEOUT_MS`), Cancel
-  (an `AbortController` per panel) and the live language switch (`chrome.storage.onChanged` → `panel.setLanguage`). `applyLook` gives each
-  panel its palette (`@domain/palettes`): the app's colour, light or dark like the page (`src/pageTheme.ts`, which
-  reads the background shown behind the panel). `watchPageTheme` looks again when the page's theme changes.
+  (an `AbortController` per panel) and the live language switch (`chrome.storage.onChanged` → `panel.setLanguage`). `applyLook` gives
+  each panel its palette: Valkolakki's theme (`themePalette` in `src/valkolakkiTheme.ts`, from the `--color-…` variables
+  that `readThemeColours` in `src/pageTheme.ts` finds on the page's root), else the app's colour, light or dark like the
+  page (`isOnDarkPage`). Valkolakki switches themes by replacing the text of a `<style>` in the exam's frame, with no
+  attribute changed, so the colours are read again after every scan.
 - `src/appLook.ts`: a second content script, for the app's page on localhost. Copies the colour and motion the app
   leaves on `<html data-yo-look>` (`parseSharedLook` checks it) to `chrome.storage.sync` as `Settings.look` and
   `Settings.motion`. It runs on every local page, so it must do nothing without that attribute.
@@ -21,7 +23,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   the other language; sections are `<details>` (criteria open). `richText` renders `parseRichText` blocks with DOM
   APIs (never `innerHTML` for text; only KaTeX's MathML output is set as HTML). The footer has the model (T3) and
   the `<serverUrl>/#/answers/<id>` link (T8); `setServerUrl` follows an Options change. It looks like the app
-  (Finlandica, neutral ink, the accent only on `button.grade`; `setPalette` sets the colours); the score is `.score` (text first, unchanged, the tests read
+  (Finlandica, neutral ink, the accent only on `button.grade`) in Valkolakki's colours (`setPalette`); the score is `.score` (text first, unchanged, the tests read
   it) plus point blocks from `@domain/pointBlocks`. `showResult(…, { landing: 'signature' })` for a grade that just
   finished, the default `subtle` for one shown again; a re-render never replays it. `setMotion` follows the app.
 - `src/landing.ts`: pure motion levels and landing timing (node-tested, the same numbers as the app's

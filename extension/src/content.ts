@@ -10,8 +10,9 @@ import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingI
 import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
-import { isOnDarkPage } from './pageTheme';
+import { isOnDarkPage, readThemeColours } from './pageTheme';
 import { lastInstallKind, startCommand } from './startHint';
+import { themePalette } from './valkolakkiTheme';
 import { paletteFor } from '@domain/palettes';
 import type { BugReportRequest, RevisionGradingResult } from '@contract/types';
 import type { ApiRequest, ApiResponse, ExtensionMessage, Settings } from './messages';
@@ -247,14 +248,19 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   if (!running.has(panel)) panel.showResult(revision, { stale, skippedImages: skippedImages(revision) });
 }
 
-/** The student's colour from the app, light or dark like the page around the panel. */
-function applyLook(panel: PanelHandle) {
+/**
+ * The panel's colours: those of the Valkolakki theme that is on. A page without one gets the colour picked in YO
+ * Grader, light or dark like what is behind the panel.
+ */
+function applyLook(panel: PanelHandle, theme = themePalette(readThemeColours())) {
   const { look } = settings;
-  panel.setPalette(paletteFor(look, isOnDarkPage(panel.host.parentElement) ? look.dark : 'light'));
+  panel.setPalette(theme ?? paletteFor(look, isOnDarkPage(panel.host.parentElement) ? look.dark : 'light'));
 }
 
 function applyLookToAll() {
-  for (const panel of panels.values()) applyLook(panel);
+  if (panels.size === 0) return;
+  const theme = themePalette(readThemeColours());
+  for (const panel of panels.values()) applyLook(panel, theme);
 }
 
 function attach(gradingInstruction: Element) {
@@ -320,6 +326,8 @@ function scheduleScan() {
   setTimeout(() => {
     scheduled = false;
     scan();
+    // Valkolakki switches its theme by replacing the text of a <style>, which only this observer sees.
+    applyLookToAll();
   }, 150);
 }
 
@@ -345,8 +353,8 @@ function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>
 }
 
 /**
- * X6: when the exam page switches between light and dark, open panels switch with it. A theme can fade in, so the page
- * is looked at once more after that.
+ * X6: open panels follow a change of the page's look that adds or replaces no element, so `scheduleScan` doesn't run: an
+ * attribute on <html> or <body>, or the system's light / dark. It can fade in, so the page is looked at once more.
  */
 function watchPageTheme() {
   const timers: ReturnType<typeof setTimeout>[] = [];

@@ -72,15 +72,19 @@ The extension's options (right-click its icon → Options, or the Details page i
 - the language (suomi / English) of the feedback, the panel and the Options page itself. Saving it switches panels
   that are already open; no page reload is needed. The next grade's feedback comes in the new language.
 
-**Colour and motion follow the app.** They are picked in YO Grader's **Ulkoasu / Appearance** panel. While the app is
-open in the same browser, `appLook.js` (a content script for `localhost`) saves them to the extension's settings, and
-open grading panels change at once. The grading panel is light on a light exam page and dark on a dark one, whichever
-the app uses; dark is the tinted or black background picked last in the app. The Options page follows the browser's
-light or dark. With all motion, a new grade's point blocks land one by one, criterion by criterion, and the score pops;
+**The colours follow Valkolakki.** The grading panel takes its background, text, lines and grade button from the theme
+picked in Valkolakki's own menu (**Teematin**), and changes with it while it is open. The text is made lighter or
+darker where a theme's own shade would be hard to read. If Valkolakki's theme can't be read, the panel uses the colour
+picked in YO Grader, light or dark like the page.
+
+**Motion follows the app.** It is picked in YO Grader's **Ulkoasu / Appearance** panel, with the app's colours, which
+the Options page uses (light or dark like the browser). While the app is open in the same browser, `appLook.js` (a
+content script for `localhost`) saves both to the extension's settings, and open grading panels change at once. With all
+motion, a new grade's point blocks land one by one, criterion by criterion, and the score pops;
 a grade shown again fills quickly. The system's Reduce motion setting always turns it off.
 
-The panel looks like the YO Grader app: Finlandica, neutral ink, the score as a number and point blocks (one square per
-point, grouped by HVP criterion), and the picked colour only on the grade button. While a grade runs, the task's points
+The panel is built like the YO Grader app: Finlandica, neutral ink, the score as a number and point blocks (one square per
+point, grouped by HVP criterion), and the theme's bright colour only on the grade button. While a grade runs, the task's points
 wait as empty blocks breathing in a wave. Finlandica is embedded in the scripts (`src/fontData.ts`, SIL OFL 1.1, see
 `fonts/OFL.txt`) and registered with the FontFace API under its own name, so it needs no web-accessible file and
 never touches Valkolakki's fonts; where that fails the panel uses the system font.
@@ -137,7 +141,8 @@ To refresh a fixture:
 | `src/extract.ts`       | Reads the exam page; every page selector is in `SELECTORS`                                |
 | `src/content.ts`       | Button and panel lifecycle, sending the answer, polling, Cancel, live language and look switch (`chrome.storage.onChanged`) |
 | `src/appLook.ts`       | Content script on the app's own page (`http://localhost/*`, `http://127.0.0.1/*`): saves the colour and motion from `<html data-yo-look>` to the settings. Does nothing on a local page without a valid one |
-| `src/pageTheme.ts`     | `isOnDarkPage(element)`: whether the exam page is dark, from the background it shows, so no Valkolakki class name is needed |
+| `src/pageTheme.ts`     | What the exam page looks like: `readThemeColours()` (Valkolakki's `--color-…` variables) and `isOnDarkPage(element)` (from the background it shows, for a page without them) |
+| `src/valkolakkiTheme.ts` | Pure: `themePalette(theme)`, the panel's palette from those colours, or null when they can't be used |
 | `src/panel.ts`         | The result panel with collapsible `<details>` sections, rich text built with DOM APIs from `@domain/richText`'s `parseRichText`, the model footer and the "Open in YO Grader" link (uses `@domain/grades`, `@contract/types`); the score's point blocks (`@domain/pointBlocks`), the waiting wave and the landing |
 | `src/landing.ts`       | Pure: motion levels (`effectiveMotion`, `landingMode`) and the landing's block delays (`landing`, `LANDING_TIMING`), the same timing as the app |
 | `src/font.ts`, `src/fontData.ts`, `fonts/` | Finlandica for the panel and Options: `registerFont` adds it from the embedded bytes; `scripts/embed-font.mjs` regenerates `fontData.ts` from `fonts/` |
@@ -150,4 +155,4 @@ To refresh a fixture:
 | `src/startHint.ts`     | X4: the start step for this install, from the `installKind` remembered in `chrome.storage.local` (node tests in `test/startHint.test.ts`) |
 | `src/messages.ts`      | Message and settings types shared by the scripts                                          |
 | `build.mjs`            | esbuild bundle into `dist/` (`npm run build:extension`), copies the manifest, Options page and icons; resolves the `@domain` / `@contract` aliases from the root `tsconfig.json` |
-| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `landing.test.ts`, `look.test.ts` (the look from the app, light and dark pages; in Chromium), `restore.test.ts`, `selfUpdate.test.ts` and `startHint.test.ts` (node) |
+| `test/`                | `npm run test:extension`: `extract.test.ts` (selectors on saved pages), `content.test.ts` (the content script and Options page in Chromium with a fake `chrome`), `imagePlan.test.ts`, `landing.test.ts`, `look.test.ts` (the look from the app, light and dark pages; in Chromium), `valkolakkiTheme.test.ts` (all seven themes, from `fixtures/themes.ts`), `restore.test.ts`, `selfUpdate.test.ts` and `startHint.test.ts` (node) |

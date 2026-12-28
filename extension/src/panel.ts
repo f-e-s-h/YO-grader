@@ -372,7 +372,7 @@ export interface PanelHandle {
   setServerUrl(serverUrl: string): void;
   /** The motion setting from the app (full / subtle / off); the system's Reduce motion turns it off anyway. */
   setMotion(level: MotionLevel): void;
-  /** The colours to use (`paletteFor`): the student's colour, light or dark. */
+  /** The colours to use: Valkolakki's theme (`themePalette`), else the student's colour (`paletteFor`). */
   setPalette(palette: Palette): void;
 }
 

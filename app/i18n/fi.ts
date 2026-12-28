@@ -39,7 +39,7 @@ export const fi = {
       },
       system: 'Järjestelmän asetus *Vähennä liikettä* on päällä, joten animaatiot ovat pois.',
     },
-    panelNote: 'Arviointipaneeli Valkolakissa käyttää samaa väriä ja liikettä. Se on vaalea tai tumma koesivun mukaan.',
+    panelNote: 'Arviointipaneeli Valkolakissa ottaa värinsä Valkolakin omasta teemasta. Liike on sama kuin täällä.',
   },
   load: {
     loading: 'Ladataan arvioita…',
