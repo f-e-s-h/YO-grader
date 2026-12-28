@@ -4,25 +4,12 @@
  * while the server is down, so the last answer is remembered in `chrome.storage.local`.
  */
 import type { HealthResponse, InstallKind } from '@contract/types';
+import { asInstallKind } from '@domain/installKind';
+
+export { asInstallKind, startCommand } from '@domain/installKind';
 
 /** The key in `chrome.storage.local`. */
 export const INSTALL_KIND_KEY = 'installKind';
-
-const START_COMMAND: Readonly<Record<InstallKind, string>> = {
-  portable: 'Start YO Grader.bat',
-  source: 'npm run dev',
-};
-
-/** The install kind in a stored value or a health answer; null when it is missing or not a known one. */
-export function asInstallKind(value: unknown): InstallKind | null {
-  return value === 'portable' || value === 'source' ? value : null;
-}
-
-/** What to run in the YO Grader folder: the step for this install, or both while the install is unknown. */
-export function startCommand(kind: InstallKind | null, language: 'fi' | 'en'): string {
-  if (kind) return START_COMMAND[kind];
-  return `${START_COMMAND.portable} ${language === 'fi' ? 'tai' : 'or'} ${START_COMMAND.source}`;
-}
 
 /**
  * Keeps the install kind of a health answer. A server that doesn't report one (before 0.4.0) makes it unknown again;

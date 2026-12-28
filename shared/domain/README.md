@@ -14,6 +14,7 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |
 | `errorClasses.ts`  | `errorClassLabel(code, 'fi' \| 'en')`, `toErrorClass(code)`, `ERROR_CLASS_LABELS`, type `LabelLanguage` (T4) |
 | `version.ts`       | `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind(current, latest)` → `'fix'` \| `'feature'` \| `'none'` (T11 self-update) |
+| `installKind.ts`   | `startCommand(kind, 'fi' \| 'en')`, `START_COMMAND`, `asInstallKind(value)`: how a portable copy or a git checkout is started (X4, U10) |
 | `latexSegments.ts` | `parseLatexSegments(text)` → text / inline-math / display-math segments                                   |
 | `richText.ts`      | `parseRichText(text)` → `RichBlock[]` (markdown + math), types `RichBlock`, `RichInline`, `RichListItem`    |
 | `pointBlocks.ts`   | `pointBlocks(earned, max)`, `criterionBlocks(item)`, `pointBlockLayout(earned, max, criteria?)`, `gradePointBlocks(grade)`, `blockValue`, `POINT_BLOCK_LIMIT`, types `PointBlock`, `PointBlockGroup`, `PointBlockLayout`: a score as one square per point (full / half / empty), grouped by criterion when the criteria's whole-point allocations add up to the total; `null` past 20 points |

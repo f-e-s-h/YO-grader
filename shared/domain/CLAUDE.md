@@ -19,6 +19,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:
   `formatDebugInfo` (the Report a problem / Copy debug info text) and `modelMaxScore`.
 - `version.ts`: `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind` (T11 self-update: fix vs feature).
+- `installKind.ts`: `startCommand`, `asInstallKind` (X4, U10: the start step of a portable copy or a git checkout).
 - `pointBlocks.ts`: a score as point blocks (one square per point; full, half or empty), grouped by HVP criterion
   when the criteria add up (`pointBlockLayout`, `gradePointBlocks`, `criterionBlocks`; at most `POINT_BLOCK_LIMIT`).
   The app and the extension panel draw them.
