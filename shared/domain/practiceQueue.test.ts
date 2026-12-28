@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RevisionGradingResult, Subject, TaskSkill } from '@contract/types';
 import samples from './__fixtures__/sample-revisions.json' with { type: 'json' };
-import { PRACTICE_RULE, masteredTasks, newestGrades, practiceQueue } from './practiceQueue';
+import {
+  PRACTICE_RULE,
+  masteredTasks,
+  newestGrades,
+  practiceQueue,
+  practiceSchedule,
+  retryDueAt,
+} from './practiceQueue';
 
 const sample = samples[0] as unknown as RevisionGradingResult;
 
@@ -159,4 +166,34 @@ test('masteredTasks and newestGrades are newest first', () => {
     newestGrades([a, { ...c, createdAt: 'bad' }, b]).map((g) => g.id),
     [b.id, a.id, c.id]
   );
+});
+
+test('S9: a task rests 1, 3, 7, then 21 days, counted in local days', () => {
+  const at = (day: number, hour = 22) => new Date(2026, 9, day, hour).toISOString();
+  const attempt = (day: number, hour?: number) => ({ createdAt: at(day, hour), totalScore: 1, maxScore: 6 });
+  const due = (attempts: RevisionGradingResult['attempts']) =>
+    retryDueAt({ ...grade(1, 6, { attempts }), createdAt: at(20) });
+  const midnight = (day: number) => new Date(2026, 9, day).getTime();
+  assert.equal(due(undefined), midnight(21), 'late in the evening, due the next morning');
+  assert.equal(due([attempt(10)]), midnight(23));
+  assert.equal(due([attempt(10), attempt(12)]), midnight(27));
+  assert.equal(due([attempt(8), attempt(10), attempt(12)]), new Date(2026, 9, 41).getTime());
+  assert.equal(due([attempt(1), attempt(2), attempt(3), attempt(4), attempt(5)]), new Date(2026, 9, 41).getTime());
+  assert.equal(due([attempt(20, 9), attempt(20, 10)]), midnight(21), 'the same day counts once');
+  assert.equal(retryDueAt({ ...grade(1, 6), createdAt: 'x' }), -Infinity);
+});
+
+test('S9: resting retries wait apart, first due first; checks and weak skills never wait', () => {
+  const now = new Date(2026, 9, 20, 12);
+  const on = (g: RevisionGradingResult, day: number) => ({ ...g, createdAt: new Date(2026, 9, day, 10).toISOString() });
+  const old = on(grade(3, 6), 10);
+  const today = on(grade(1, 6), 20);
+  const again = on(grade(0, 6, { attempts: [{ createdAt: old.createdAt, totalScore: 0, maxScore: 6 }] }), 19);
+  const unsure = on(grade(2, 6, { confidence: 'Low' }), 20);
+  const schedule = practiceSchedule([old, today, again, unsure], now);
+  assert.deepEqual(kinds(schedule.due), [`check:${unsure.id}`, `retry:${old.id}`]);
+  assert.deepEqual(kinds(schedule.waiting), [`retry:${today.id}`, `retry:${again.id}`]);
+  assert.equal(schedule.nextDueAt, new Date(2026, 9, 21).getTime());
+  assert.deepEqual(practiceSchedule([], now), { due: [], waiting: [], nextDueAt: undefined });
+  assert.equal(practiceQueue([old, today, again, unsure]).length, 4, 'without a date nothing waits');
 });

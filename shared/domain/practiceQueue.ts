@@ -14,7 +14,7 @@
  * for `skill`. Ties go to the newer grade.
  */
 import type { RevisionGradingResult, SkillStat, Subject } from '@contract/types';
-import { latestGradePerTask } from './attempts';
+import { attemptHistory, latestGradePerTask } from './attempts';
 import { valkolakkiExamUrl } from './grades';
 import { SKILL_THRESHOLDS, computeSkillStatistics } from './skillStats';
 
@@ -111,6 +111,61 @@ export function practiceQueue(grades: RevisionGradingResult[]): PracticeItem[] {
   }
 
   return items.sort((a, b) => b.need - a.need || time(b.grade) - time(a.grade) || a.id.localeCompare(b.id));
+}
+
+/**
+ * S9: how long a task rests before it is worth doing again: 1 day after the first attempt, 3 after the second, 7 after
+ * the third, then 21. Doing it again at once would test the memory of the model answer, not the skill.
+ */
+export const RETRY_INTERVAL_DAYS = [1, 3, 7, 21] as const;
+
+/** Midnight (local time) at the start of the day of `ms`, moved by `days`. Whole days, so nothing comes due mid-day. */
+export function dayStart(ms: number, days = 0): number {
+  const date = new Date(ms);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime();
+}
+
+/** The rest after `attempts` days of trying a task (at least one). */
+export function retryIntervalDays(attempts: number): number {
+  return RETRY_INTERVAL_DAYS[Math.min(Math.max(attempts, 1), RETRY_INTERVAL_DAYS.length) - 1];
+}
+
+/**
+ * The day (its local midnight) from which a task is worth doing again. Attempts on the same day count as one, since
+ * grading an answer twice isn't practice. -Infinity (always due) without a valid date.
+ */
+export function retryDueAt(grade: RevisionGradingResult): number {
+  const ms = time(grade);
+  if (!Number.isFinite(ms)) return -Infinity;
+  const days = new Set(
+    attemptHistory(grade)
+      .map((a) => Date.parse(a.createdAt))
+      .filter(Number.isFinite)
+      .map((attempt) => dayStart(attempt))
+  );
+  return dayStart(ms, retryIntervalDays(days.size));
+}
+
+export interface PracticeSchedule {
+  /** What to practise now, in `practiceQueue` order. Checks and weak skills never wait. */
+  due: PracticeItem[];
+  /** Tasks to do again that still rest, the first one due first. */
+  waiting: PracticeItem[];
+  /** The day (local midnight) when the first waiting task is due; undefined when none waits. */
+  nextDueAt?: number;
+}
+
+/** S9: the practice queue at `now`, with the tasks that still rest set apart. */
+export function practiceSchedule(grades: RevisionGradingResult[], now: Date): PracticeSchedule {
+  const due: PracticeItem[] = [];
+  const waiting: { item: PracticeItem; at: number }[] = [];
+  for (const item of practiceQueue(grades)) {
+    const at = item.kind === 'retry' && item.grade ? retryDueAt(item.grade) : -Infinity;
+    if (at > now.getTime()) waiting.push({ item, at });
+    else due.push(item);
+  }
+  waiting.sort((a, b) => a.at - b.at);
+  return { due, waiting: waiting.map((w) => w.item), nextDueAt: waiting[0]?.at };
 }
 
 /** Tasks whose latest grade is at least `PRACTICE_RULE.masteredFrom` %, newest first. */
