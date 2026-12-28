@@ -12,7 +12,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   `#/setup` (no router library).
 - `i18n/fi.ts`, `i18n/en.ts`: every UI string. Finnish is the default. Never hard-code UI text in a component; model
   feedback is never translated.
-- `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
+- The Answers filters are in the address (U8, `useAnswersFilter` in `App.tsx`): the state changes first and the address
+  follows. An open grade that a regrade replaced gives way to the new one (`useFollowRegrade`).
+- `hooks/useGrades.ts` (loading / error / ready; live through `lib/liveEvents.ts`, T21, connected only while visible), `hooks/usePendingDeletes.ts` (delete with Undo).
 - `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
   `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`, `installKind.ts`: which install this is, for texts that
   say how to start YO Grader or where the extension is; they take it as an argument, see `i18n/install.ts`). Progress and trends come from `@domain/progress`, the

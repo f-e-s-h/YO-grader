@@ -1,5 +1,7 @@
 import { ConfidenceLevel, RevisionGradingResult, Subject } from '@contract/types';
 import { isCorrected } from '@domain/correction';
+import { groupByExam } from '@domain/grades';
+import { SUBJECTS } from '@domain/skills';
 import type { Messages } from '../i18n/fi';
 
 /** A grade's subject; grades saved without one are math, as in @domain/skillStats. */
@@ -36,6 +38,36 @@ export const EMPTY_FILTER: AnswersFilter = { subject: 'all', lowConfidenceOnly: 
 
 export function isFilterActive(filter: AnswersFilter): boolean {
   return filter.subject !== 'all' || filter.lowConfidenceOnly || filter.query.trim() !== '';
+}
+
+/** U8: the filter as the Answers page's query (`subject=physics&low=1&q=…`); empty when nothing is filtered. */
+export function filterToQuery(filter: AnswersFilter): string {
+  const params = new URLSearchParams();
+  if (filter.subject !== 'all') params.set('subject', filter.subject);
+  if (filter.lowConfidenceOnly) params.set('low', '1');
+  if (filter.query) params.set('q', filter.query);
+  return params.toString();
+}
+
+/** U8: the filter a query stands for; anything unknown in it is ignored. */
+export function filterFromQuery(query = ''): AnswersFilter {
+  const params = new URLSearchParams(query);
+  return {
+    subject: SUBJECTS.find((subject) => subject === params.get('subject')) ?? 'all',
+    lowConfidenceOnly: params.get('low') === '1',
+    query: params.get('q') ?? '',
+  };
+}
+
+/** U8: the graded tasks before and after this one in the same exam, in task order. None for a grade without an exam. */
+export function neighbours(
+  grades: RevisionGradingResult[],
+  grade: RevisionGradingResult
+): { previous?: RevisionGradingResult; next?: RevisionGradingResult } {
+  if (!grade.examKey) return {};
+  const exam = groupByExam(grades.filter((g) => g.examKey === grade.examKey))[0]?.grades ?? [];
+  const at = exam.findIndex((g) => g.id === grade.id);
+  return at < 0 ? {} : { previous: exam[at - 1], next: exam[at + 1] };
 }
 
 /** All the text a search looks at: the title, the exam and the model's feedback. */

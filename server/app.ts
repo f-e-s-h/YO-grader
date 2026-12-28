@@ -10,6 +10,7 @@ import { revisionsRouter } from './routes/revisions';
 import { API_KEY_ROUTES, apiKeysRouter, type ApiKeysOptions } from './routes/apiKeys';
 import { backupRouter } from './routes/backup';
 import { bugReportRouter } from './routes/bugReport';
+import { eventsRouter } from './routes/events';
 import { syncRouter } from './routes/sync';
 import { taskIndexRouter, type TaskIndexRouterOptions } from './routes/taskIndex';
 import { updateRouter } from './routes/update';
@@ -145,6 +146,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use(apiKeysRouter(options.env, options.apiKeys));
   app.use(gradeAnswerRouter({ grade, save: store.saveRevision, getRevisions: store.getRevisions }));
   app.use(revisionsRouter(store));
+  app.use(eventsRouter(store));
   app.use(
     taskIndexRouter({
       store: options.taskIndex?.store ?? createTaskIndexStore(TASK_INDEX_FILE),

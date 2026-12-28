@@ -182,6 +182,13 @@ The panel shows:
 Each section can be opened and closed. The criteria start open and the rest closed: click a heading, or press Enter or
 Space on it, to open it.
 
+Under **Pistemenetykset** you also see the kind of error, and a task you have graded before shows its attempts, for
+example *Yritys 3: 4 → 7 → 9 p.*
+
+**Several tasks at once:** open the HVPs of the tasks you've answered, and the topmost panel offers **Arvioi kaikki
+avoimet (3)** (Grade all open tasks). They are graded one after another. Tasks without an answer, and ones whose current
+answer already has a grade, are skipped. **Peruuta** stops the rest too.
+
 Improved your answer? Click **Arvioi uudelleen** to grade it again. The new grade replaces the old one in the app.
 If you close and reopen the HVP, the last grade is shown again, marked if you've changed the answer since.
 
@@ -224,15 +231,19 @@ the top first.
 
 ### 3. Review your answers
 
-Open **Vastaukset** (Answers) in the header. New grades appear when you switch back to the tab.
+Open **Vastaukset** (Answers) in the header. New grades appear by themselves, also while the page is open next to
+Valkolakki.
 
 - Grades are **grouped by exam**. Each exam shows how many tasks you've graded and their points added up, for
   example *6 / 11 p*.
 - **Search** by task, exam or feedback text, filter by **subject**, or show only **low-confidence** grades
-  (*Vain epävarmat arviot*). The filters stay while you open a grade and come back.
+  (*Vain epävarmat arviot*). The filters stay while you open a grade and come back, and
+  they are in the page's address, so you can bookmark a filtered list.
 - **Avaa Valkolakissa ↗** (Open on Valkolakki) takes you back to that exam, to try a task again.
 - Click a task to see the whole grade: the score as point blocks, the HVP checklist, what was correct, points lost and
   why, the model approach, other accepted methods, and the skills the task counted towards.
+- On a grade, **the buttons beside the title** or the ← and → keys go to the previous and next graded task of the same
+  exam.
 - Every page has its own address: `#/practice`, `#/answers`, `#/answers/<grade id>` for one grade, `#/skills` and
   `#/setup`. Back and Forward work, and you can bookmark or refresh a grade.
 - **Korjaa pisteet** (Correct the points) is for a grade you know is wrong: give the right points and, if you like, why.

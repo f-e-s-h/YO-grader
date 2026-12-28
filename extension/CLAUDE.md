@@ -16,6 +16,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   that `readThemeColours` in `src/pageTheme.ts` finds on the page's root), else the app's colour, light or dark like the
   page (`isOnDarkPage`). Valkolakki switches themes by replacing the text of a `<style>` in the exam's frame, with no
   attribute changed, so the colours are read again after every scan.
+  X7: "Grade all open tasks" is in the topmost panel (`offerGradeAll`); `gradeAll` runs a `queue` of HVP blocks one at a
+  time. `shownInput` is the answer each panel's grade was made from, so a task already graded is skipped.
 - `src/appLook.ts`: a second content script, for the app's page on localhost. Copies the colour and motion the app
   leaves on `<html data-yo-look>` (`parseSharedLook` checks it) to `chrome.storage.sync` as `Settings.look` and
   `Settings.motion`. It runs on every local page, so it must do nothing without that attribute.

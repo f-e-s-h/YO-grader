@@ -97,6 +97,7 @@ never touches Valkolakki's fonts; where that fails the panel uses the system fon
   server for the newest saved grade of the task (`GET /api/revisions/by-task`, in `src/restore.ts`). The grade is
   marked "Vastausta on muutettu tämän arvion jälkeen" if your answer on the page differs from the one that was
   graded (or if the grade is older than YO Grader 0.2 and has no saved answer to compare with).
+  With two or more answered tasks open, the topmost panel can grade them all, one after another (X7).
 - `src/images.ts`: shrinks pasted screenshots before sending, with the size and quality decisions in
   `src/imagePlan.ts`. It also counts the ones left out. After a restart the count comes from the saved grade: the
   `[kuva N]` marks in its answer minus its `imageCount` (`skippedImages` in `src/restore.ts`).

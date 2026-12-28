@@ -357,7 +357,7 @@ tandem item.
 | **Done in Round 8** | Housekeeping: L14, L15, L16, L17 |
 | **Done in Round 9** | Fix and redo grades: T13, T14, T16, T17, T22 |
 | **Done in Round 10** | Where you stand: S8, S11, T19, T20 |
-| **After that** | Rounds 7–11, in the order of the "Rounds" table: the task index first |
+| **Done in Round 11** | Comfort: U8, X5, X7, T21 |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
 | **Dropped** | L13, T15 (see E.1) |
@@ -641,7 +641,7 @@ Pick from here when you want a feature; none of it fixes anything.
 
 #### UI/UX
 
-- **U8 P3 add-on: moving around.** Previous and next task of the same exam on the grade page (also ← and →); the
+- **U8 P3 add-on, done: moving around.** Previous and next task of the same exam on the grade page (also ← and →); the
   Answers filters kept in the URL (`#/answers?subject=physics&q=…`; `parseHash` reads only the path,
   `app/router.ts:12`).
 - **U9 P1 add-on: dark mode in the app.** Wanted by the main user; Round 4, with X6. A control next to FI / EN:
@@ -655,7 +655,7 @@ Pick from here when you want a feature; none of it fixes anything.
     `#b8500f` with white text (5.0) in both. `faint` on `tint` is only 4.0, so text there uses `muted`.
   - Check every page in both themes, with the charts, the point blocks, KaTeX, the dot pattern, toasts and the update
     bar. The README's screenshots stay light.
-- **X5 P3 add-on: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
+- **X5 P3 add-on, done: attempts and error type in the panel.** "Yritys 3: 4 → 7 → 9 p" and the error type, as the app
   shows them (`renderResult`, `extension/src/panel.ts:524`; `attemptSummary` and `errorClassLabel` exist).
 - **X6 P1 add-on: the panel follows Valkolakki's own dark mode** (with U9). Valkolakki has one (its "Teematin" menu)
   and its CSS sets the page's `color-scheme` from `--color-scheme`, so the panel needs no setting of its own. That was
@@ -664,7 +664,7 @@ Pick from here when you want a feature; none of it fixes anything.
   each colour in `C` and each literal in `STYLES` `light-dark(<light>, <dark>)` with U9's dark values, the light value
   first as the fallback for Chrome before 123. `options.html` follows the system. Test on a fixture page with
   `--color-scheme: dark` on `<html>`, and switch it while the panel is open.
-- **X7 P3 add-on: grade all open tasks.** With several HVPs open, one button grades them one after another,
+- **X7 P3 add-on, done: grade all open tasks.** With several HVPs open, one button grades them one after another,
   reading the page only.
 
 #### Tandem
@@ -679,7 +679,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | T18 P3 (done) | **Spacing in the practice queue** (needs S9). The page itself exists: `#/practice` | none | — | App: the queue shows what is due, and a line such as "3 tehtävää odottaa, seuraava huomenna" for the rest |
 | T19 P2 (done) | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
 | T20 P3 (done) | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
-| T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
+| T21 P3 (done) | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
 | T22 P3 (done) | **Tell a regrade from a better answer** | `RevisionAttempt.answerChanged?` | Storage compares the submissions | App: "sama vastaus" on such attempts |
 | T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
 | T24 P3 | **More subjects** (biology, geography) | `Subject` gains values; every `switch` on it needs a case, so it takes a round of its own | Domain: a skills file. Prompts: the rules | Extension: the slug map. App: labels |
@@ -710,7 +710,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | 8 (done) | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
 | 9 (done) | contract 0.9.0, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T13, T14, T16, T17, T22 |
 | 10 (done) | 1 (lanes `domain`, `app`, `infra`) | S8 and T19, S11, T20 |
-| 11 | 1 (lanes `server`, `app`, `extension`, `infra`) | U8, X5, X7, T21 |
+| 11 (done) | 1 (lanes `server`, `app`, `extension`, `infra`) | U8, X5, X7, T21 |
 | when there are graded answers | 1 (prompts) | PT7, then PT5 and E5 |
 | not planned | from the wishlist | T23, T24, T26 |
 

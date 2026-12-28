@@ -6,7 +6,9 @@
 import katex from 'katex';
 import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
+import { attemptHistory } from '@domain/attempts';
 import { effectiveScore, isCorrected } from '@domain/correction';
+import { errorClassLabel } from '@domain/errorClasses';
 import { formatCost } from '@domain/costs';
 import { criterionBlocks, gradePointBlocks, POINT_BLOCK_LIMIT, type PointBlock } from '@domain/pointBlocks';
 import { DEFAULT_COLOUR, paletteFor, paletteVars, type Palette } from '@domain/palettes';
@@ -29,6 +31,7 @@ const TEXT = {
   fi: {
     grade: 'Arvioi YO Graderilla',
     regrade: 'Arvioi uudelleen',
+    gradeAll: (n: number) => `Arvioi kaikki avoimet (${n})`,
     cancel: 'Peruuta',
     brand: 'YO Grader',
     points: 'p.',
@@ -38,6 +41,9 @@ const TEXT = {
     approach: 'Mallivastauksen idea',
     alternatives: 'Muut hyväksytyt tavat',
     notes: 'Huomiot',
+    errorType: 'Virhetyyppi',
+    attempt: (n: number, trail: string) => `Yritys ${n}: ${trail}`,
+    sameAnswer: 'sama vastaus',
     marks: { passed: 'täytetty', partial: 'osittain', missed: 'puuttuu' },
     confidence: { High: 'varma arvio', Medium: 'kohtalaisen varma arvio', Low: 'epävarma arvio' },
     corrected: 'Korjasit pisteet',
@@ -59,6 +65,7 @@ const TEXT = {
   en: {
     grade: 'Grade with YO Grader',
     regrade: 'Grade again',
+    gradeAll: (n: number) => `Grade all open tasks (${n})`,
     cancel: 'Cancel',
     brand: 'YO Grader',
     points: 'p.',
@@ -68,6 +75,9 @@ const TEXT = {
     approach: 'Model approach',
     alternatives: 'Other accepted methods',
     notes: 'Notes',
+    errorType: 'Error type',
+    attempt: (n: number, trail: string) => `Attempt ${n}: ${trail}`,
+    sameAnswer: 'same answer',
     marks: { passed: 'met', partial: 'partly met', missed: 'missed' },
     confidence: { High: 'high confidence', Medium: 'medium confidence', Low: 'low confidence' },
     corrected: 'You corrected the points',
@@ -121,6 +131,8 @@ button.secondary:hover { background: ${C.tint}; }
 button:disabled { opacity: .6; cursor: progress; }
 button:focus-visible, summary:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid ${C.ink}; outline-offset: 2px; }
 button[hidden] { display: none; }
+.attempts { font-size: 15px; color: ${C.ink2}; margin-top: 8px; }
+.error-type { font-size: 15px; color: ${C.muted}; margin-top: 8px; }
 .status { margin-top: 12px; font-size: 15px; color: ${C.ink2}; }
 .status:empty { margin-top: 0; }
 .status.loading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -376,6 +388,8 @@ export interface PanelHandle {
     result: RevisionGradingResult,
     options?: { stale?: boolean; landing?: 'signature' | 'subtle'; skippedImages?: number }
   ): void;
+  /** X7: offers to grade all `count` open tasks that need a grade; no button under 2. */
+  setGradeAll(count: number): void;
   /** The YO Grader address the "Open in YO Grader" link (T8) points to. */
   setServerUrl(serverUrl: string): void;
   /** The motion setting from the app (full / subtle / off); the system's Reduce motion turns it off anyway. */
@@ -399,7 +413,8 @@ export function createPanel(
   onCancel?: () => void,
   initialServerUrl = 'http://localhost:3000',
   onReport?: ReportHandler,
-  initialMotion: MotionLevel = 'full'
+  initialMotion: MotionLevel = 'full',
+  onGradeAll?: () => void
 ): PanelHandle {
   let language: UiLanguage = initialLanguage;
   let serverUrl = initialServerUrl;
@@ -429,6 +444,10 @@ export function createPanel(
   button.type = 'button';
   button.className = 'grade';
   button.addEventListener('click', () => onGrade());
+  const gradeAll = document.createElement('button');
+  gradeAll.type = 'button';
+  gradeAll.className = 'grade-all secondary';
+  gradeAll.addEventListener('click', () => onGradeAll?.());
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.className = 'cancel secondary';
@@ -436,7 +455,7 @@ export function createPanel(
   cancel.addEventListener('click', () => onCancel?.());
   const brand = document.createElement('span');
   brand.className = 'brand';
-  row.append(button, cancel, brand);
+  row.append(button, gradeAll, cancel, brand);
 
   const status = document.createElement('div');
   status.className = 'status';
@@ -479,6 +498,7 @@ export function createPanel(
 
   const t = () => TEXT[language];
   let busy = false;
+  let gradeAllCount = 0;
   let statusState: StatusState = { kind: 'none' };
   // `landing` is used by the first render of a result only; a re-render (language, address) doesn't replay it.
   let shown: { revision: RevisionGradingResult; notes: ResultNotes; landing: LandingMode } | null = null;
@@ -494,6 +514,8 @@ export function createPanel(
     button.disabled = busy;
     button.textContent = hasResult ? t().regrade : t().grade;
     button.classList.toggle('secondary', hasResult);
+    gradeAll.textContent = t().gradeAll(gradeAllCount);
+    gradeAll.hidden = busy || gradeAllCount < 2;
     cancel.textContent = t().cancel;
     cancel.hidden = !(busy && onCancel);
     brand.textContent = t().brand;
@@ -629,6 +651,11 @@ export function createPanel(
       renderResultArea();
       setStatus({ kind: 'none' }, false);
     },
+    setGradeAll(count) {
+      if (count === gradeAllCount) return;
+      gradeAllCount = count;
+      renderControls();
+    },
     setServerUrl(next) {
       if (typeof next !== 'string' || next === serverUrl) return;
       serverUrl = next;
@@ -739,11 +766,44 @@ function renderResult(
   }
   wrap.append(hero);
 
+  const trail = attemptTrail(revision, t);
+  if (trail) hero.append(trail);
+
   if (task) renderSections(wrap, task, revision, t, openState);
 
   const footer = renderFooter(revision, t, serverUrl);
   if (footer) wrap.append(footer);
   return wrap;
+}
+
+/** X5: "Yritys 3: 4 → 7 → 9 p.", when the task was graded before. */
+function attemptTrail(revision: RevisionGradingResult, t: (typeof TEXT)[UiLanguage]): HTMLElement | null {
+  const history = attemptHistory(revision);
+  if (history.length < 2) return null;
+  const sameMax = history.every((a) => a.maxScore === revision.maxScore);
+  const trail = history.map((a, i) => {
+    const points = formatPoints(a.totalScore) + (sameMax ? '' : ` / ${formatPoints(a.maxScore)}`);
+    const unit = !sameMax || i === history.length - 1 ? ` ${t.points}` : '';
+    // T22: this attempt graded the same answer as the one before it.
+    const same = i > 0 && history[i - 1].answerChanged === false ? ` (${t.sameAnswer})` : '';
+    return points + unit + same;
+  });
+  const line = document.createElement('div');
+  line.className = 'attempts';
+  line.textContent = t.attempt(history.length, trail.join(' → '));
+  return line;
+}
+
+/** The lost points and, X5, the kind of error behind them. */
+function lostPoints(task: RevisionGradingResult['tasks'][number], t: (typeof TEXT)[UiLanguage]): HTMLElement {
+  const body = richText(task.pointsLostExplanation ?? '');
+  if (task.errorClassification && task.errorClassification !== 'None') {
+    const line = document.createElement('div');
+    line.className = 'error-type';
+    line.textContent = `${t.errorType}: ${errorClassLabel(task.errorClassification, t === TEXT.en ? 'en' : 'fi')}`;
+    body.append(line);
+  }
+  return body;
 }
 
 function renderSections(
@@ -757,7 +817,7 @@ function renderSections(
     wrap.append(section('criteria', t.criteria, renderCriteria(task.criteriaChecklist, t), openState));
   if (task.whatIsCorrect) wrap.append(section('correct', t.correct, richText(task.whatIsCorrect), openState));
   if (task.score < task.maxScore && task.pointsLostExplanation)
-    wrap.append(section('lost', t.lost, richText(task.pointsLostExplanation), openState));
+    wrap.append(section('lost', t.lost, lostPoints(task, t), openState));
   if (task.correctApproach) wrap.append(section('approach', t.approach, richText(task.correctApproach), openState));
   if (task.alternativePaths)
     wrap.append(section('alternatives', t.alternatives, richText(task.alternativePaths), openState));

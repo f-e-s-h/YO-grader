@@ -25,11 +25,15 @@ import { skillLabel } from '@domain/skills';
 import { gradeContext, gradeName } from '../lib/names';
 import { GradeActions } from './GradeActions';
 import { CopyDebugInfoButton, ReportProblemButton, ReportProblemForm } from './ReportProblem';
+import { TaskPager } from './TaskPager';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
 import { BUTTON_SM, LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE, TAG } from './ui';
 
 interface GradeDetailProps {
   grade: RevisionGradingResult;
+  /** U8: the graded tasks before and after it in the same exam. */
+  previous?: RevisionGradingResult;
+  next?: RevisionGradingResult;
   onDelete: () => void;
   /** The grade changed (T13), or a new one took its place (T17). */
   onSaved: (saved: RevisionGradingResult, replacedId: string) => void;
@@ -260,7 +264,7 @@ function CorrectionNote({ grade }: { grade: RevisionGradingResult }) {
   );
 }
 
-export function GradeDetail({ grade, onDelete, onSaved, back }: GradeDetailProps) {
+export function GradeDetail({ grade, previous, next, onDelete, onSaved, back }: GradeDetailProps) {
   const { t, language } = useI18n();
   const [showRawReport, setShowRawReport] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -293,11 +297,14 @@ export function GradeDetail({ grade, onDelete, onSaved, back }: GradeDetailProps
 
       {reportOpen && <ReportProblemForm grade={grade} onClose={() => setReportOpen(false)} />}
 
-      <div className="flex flex-col gap-2">
-        <h1 className={PAGE_TITLE}>{gradeName(grade, t)}</h1>
-        <p className={PAGE_LEAD}>
-          {gradeContext(grade, t)}. {t.detail.graded(graded)}.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className={PAGE_TITLE}>{gradeName(grade, t)}</h1>
+          <p className={PAGE_LEAD}>
+            {gradeContext(grade, t)}. {t.detail.graded(graded)}.
+          </p>
+        </div>
+        <TaskPager previous={previous} next={next} />
       </div>
 
       <ScoreHero grade={grade} />

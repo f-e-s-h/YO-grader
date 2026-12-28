@@ -715,6 +715,112 @@ test('T13 + T16: the panel shows the corrected points and what the grade cost', 
   await page.close();
 });
 
+test('X5: the panel shows the attempts and the error type, in both languages', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const revision = {
+    ...RICH_REVISION,
+    totalScore: 7,
+    attempts: [
+      { createdAt: '2026-01-01T00:00:00Z', totalScore: 4, maxScore: 10, answerChanged: true },
+      { createdAt: '2026-01-02T00:00:00Z', totalScore: 5.5, maxScore: 10, answerChanged: false },
+    ],
+    createdAt: '2026-01-03T00:00:00Z',
+    tasks: [{ ...RICH_REVISION.tasks[0], errorClassification: 'missing_justification' }],
+  };
+  await page.evaluate((r: unknown) => ((window as any).__yo.job = { status: 'completed', revision: r }), revision);
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await panel.locator('.attempts').textContent(), 'Yritys 3: 4 → 5,5 → 7 p. (sama vastaus)');
+  assert.equal(await panel.locator('.error-type').textContent(), 'Virhetyyppi: Perustelu puuttuu');
+  if (SCREENSHOT_DIR) {
+    await panel.locator('details[data-section="lost"] summary').click();
+    await panel.screenshot({ path: path.join(SCREENSHOT_DIR, 'panel-attempts.png') });
+  }
+  await setLanguage(page, 'en');
+  assert.match((await panel.locator('.attempts').textContent())!, /^Attempt 3: .*\(same answer\)$/);
+  assert.equal(await panel.locator('.error-type').textContent(), 'Error type: Missing justification');
+  await page.close();
+});
+
+/** Opens the other two HVPs of the chemistry fixture too. Their tasks have no answer yet. */
+async function openAllHvps(page: any) {
+  await page.evaluate(() => {
+    document.querySelectorAll('.e-grading-instruction:not(.e-grading-instruction--open)').forEach((gi, i) => {
+      gi.insertAdjacentHTML('beforeend', `<div class="e-grading-instruction__content">HVP ${i}: 5 p.</div>`);
+      gi.classList.add('e-grading-instruction--open');
+    });
+  });
+  await page.locator('[data-yo-grader]').nth(2).waitFor();
+}
+
+/** Types an answer into every empty answer field. */
+async function answerAll(page: any) {
+  await page.evaluate(() => {
+    for (const answer of document.querySelectorAll('.text-answer')) {
+      if (answer.textContent!.trim()) continue;
+      answer.textContent = 'Kaliumkloridi liukenee veteen.';
+      answer.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+  });
+}
+
+test('X7: one button grades every open task that needs it, one after another, from the top of the page', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const all = page.locator('[data-yo-grader] button.grade-all:visible');
+  assert.equal(await all.count(), 0, 'no button for one open task');
+  await openAllHvps(page);
+  assert.equal(await all.count(), 0, 'nor for open tasks without an answer');
+  await answerAll(page);
+  await all.waitFor();
+  assert.equal(await all.textContent(), 'Arvioi kaikki avoimet (3)');
+  const count = 3;
+  assert.equal(await panel.first().locator('button.grade-all').isVisible(), true, 'it is in the topmost panel');
+
+  await all.click();
+  await page.waitForFunction(() => (window as any).__yo.polls >= 1, null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => (window as any).__yo.posts.length), 1, 'the next one waits for the first');
+  assert.equal(await all.count(), 0);
+  assert.equal(await panel.locator('.status.note').count(), count - 1);
+  if (SCREENSHOT_DIR) await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'grade-all.png'), fullPage: true });
+  assert.match((await panel.locator('.status.note').first().textContent())!, /^Jonossa/);
+
+  await page.evaluate((r: unknown) => ((window as any).__yo.job = { status: 'completed', revision: r }), REVISION);
+  await page.waitForFunction((n: number) => (window as any).__yo.posts.length === n, count, { timeout: 20000 });
+  await panel
+    .locator('.score')
+    .nth(count - 1)
+    .waitFor({ timeout: 15000 });
+  const sent: string[] = await page.evaluate(() => (window as any).__yo.posts.map((p: any) => p.questionId));
+  assert.equal(new Set(sent).size, count);
+  assert.deepEqual(
+    sent,
+    [...sent].sort((a, b) => a.localeCompare(b, 'fi', { numeric: true })),
+    'in page order'
+  );
+  assert.equal(await all.count(), 0, 'nothing left to grade');
+  await page.close();
+});
+
+test('X7: Cancel ends the run, and so does a server that does not answer', async () => {
+  const { page, panel } = await openChemistry('en');
+  const all = page.locator('[data-yo-grader] button.grade-all:visible');
+  await openAllHvps(page);
+  await answerAll(page);
+  await all.click();
+  await page.waitForFunction(() => (window as any).__yo.polls >= 1, null, { timeout: 15000 });
+  await panel.locator('button.cancel:visible').click();
+  await all.waitFor();
+  assert.equal(await panel.locator('.status.note').count(), 1, 'only the cancelled one has a note');
+
+  await page.evaluate(() => ((window as any).__yo.down = true));
+  await all.click();
+  await panel.locator('.status.error').waitFor({ timeout: 15000 });
+  await all.waitFor();
+  assert.equal(await panel.locator('.status.error').count(), 1, 'the others are not tried');
+  assert.equal(await page.evaluate(() => (window as any).__yo.posts.length), 1);
+  await page.close();
+});
+
 test('0.2.1: Report a problem sends the note with the grade id and page, then says where it was saved', async () => {
   const { page, panel } = await openChemistry('fi', (task) => ({ ...REVISION, submission: submissionOf(task) }));
   await panel.locator('.score').waitFor({ timeout: 5000 });

@@ -371,6 +371,7 @@ export const fi = {
     pointsLost: 'Menetetyt pisteet ja syyt',
     noDeductions: 'Ei vähennyksiä.',
     defaultDeduction: 'Pisteitä vähennettiin HVP:n mukaan.',
+    pager: { label: 'Saman kokeen tehtävät', previous: 'Edellinen tehtävä', next: 'Seuraava tehtävä' },
     errorType: 'Virhetyyppi:',
     submission: {
       answer: 'Vastauksesi',

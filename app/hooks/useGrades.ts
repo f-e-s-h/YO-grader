@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RevisionGradingResult } from '@contract/types';
+import { watchGrades } from '../lib/liveEvents';
 
 /**
  * loading: the first load is running (show a skeleton).
@@ -47,12 +48,16 @@ export function useGrades() {
     setRetrying(false);
   }, [load]);
 
-  // Grades arrive from the extension while this tab is in the background, so refresh when it gets focus again
-  // (switching back to the tab or the window both fire 'focus').
+  // T21: the server says when the grades changed. The refresh on focus (switching back to the tab or the window both
+  // fire it) stays for an older server and a lost connection.
   useEffect(() => {
     load();
     window.addEventListener('focus', load);
-    return () => window.removeEventListener('focus', load);
+    const stopWatching = watchGrades(load);
+    return () => {
+      window.removeEventListener('focus', load);
+      stopWatching();
+    };
   }, [load]);
 
   /** Drops a grade locally after the server deleted it. */

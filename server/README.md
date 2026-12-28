@@ -15,6 +15,7 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | `GET /api/revisions/by-task?examKey=&questionId=`    | The newest grade for that task (`{ success, revision }`), `404` when none, `400` without both |
 | `PUT /api/revisions/:id/correction` | Body: `{ totalScore, note? }`, the student's own score (T13). `400` outside 0 to the maximum or for a grade of several tasks. `DELETE` removes it. Both answer with the saved grade |
 | `POST /api/revisions/:id/regrade` | Grades the saved answer again (T17): `202 { jobId }`, polled like a new grade. `400` when the answer wasn't saved whole (no submission, or screenshots) |
+| `GET /api/events` | Server-sent events (T21): `revisions-changed` after every change to the saved grades, without their data |
 | `DELETE /api/revisions/:id`                          | Deletes one grade                                                                        |
 | `GET /api/export`                                    | Every grade as an `ExportFile` download (`yo-grader-backup-<date>.json`)                 |
 | `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
