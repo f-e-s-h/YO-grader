@@ -21,7 +21,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   `Settings.motion`. It runs on every local page, so it must do nothing without that attribute.
 - `src/panel.ts`: the result panel. Text it shows is `Localized` (one string per language) so it can re-render in
   the other language; sections are `<details>` (criteria open). `richText` renders `parseRichText` blocks with DOM
-  APIs (never `innerHTML` for text; only KaTeX's MathML output is set as HTML). The footer has the model (T3) and
+  APIs (never `innerHTML` for text; only KaTeX's MathML output is set as HTML). The footer has the model and cost (T3, T16) and
   the `<serverUrl>/#/answers/<id>` link (T8); `setServerUrl` follows an Options change. It looks like the app
   (Finlandica, neutral ink, the accent only on `button.grade`) in Valkolakki's colours (`setPalette`); the score is `.score` (text first, unchanged, the tests read
   it) plus point blocks from `@domain/pointBlocks`. `showResult(…, { landing: 'signature' })` for a grade that just

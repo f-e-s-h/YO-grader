@@ -24,6 +24,10 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   grade into `attempts` (T2, at most 20); `importRevisions` merges a backup by id (T9). Reads normalize skills and
   `errorClassification` (T4, `toErrorClass` from `@domain/errorClasses`). A skill tag that can't be mapped is kept as
   it is, so storage doesn't use `resolveTaskSkills`, which drops it (L19).
+- Corrections (T13): `setCorrection` in `storage.ts` always moves `updatedAt` past the last change, and `changedAt` decides which
+  copy of a grade is newer, in sync and in an import. A replaced grade's attempt keeps its corrected score, its cost (T16) and
+  whether the answer changed (T22, `carryAttempts`).
+- `providers/deepseekPrices.ts` (T16): the price list, copied from DeepSeek's page with its date. Never guess a price.
 - `taskIndex/` (T28): `labelTasks.ts` (one DeepSeek request per exam, `quick`), `store.ts` (`data/task-index.json`, never
   a task's text). `routes/taskIndex.ts` checks the request and labels each exam once at a time. Tests pass their own `label`.
 - `revisionCheck.ts`: `revisionProblem`, the check every grade from outside passes: an import (T9) and the other

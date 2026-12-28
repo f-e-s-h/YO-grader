@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { createApp, type AppOptions } from './app';
+import type { GradeTypedAnswerParams } from './grading/types';
 import { createRevisionStore } from './storage';
 import { createTaskIndexStore } from './taskIndex/store';
 import { describeExtensionAccess, PINNED_EXTENSION_ID } from './security';
@@ -572,4 +573,93 @@ test('L15: the same answer sent while it is being graded shares the job; a chang
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.notEqual(await send(), first, 'graded again on purpose');
   finish.at(-1)!();
+});
+
+/** A saved grade of one Valkolakki task. */
+const savedGrade = (more: Partial<RevisionGradingResult> = {}): RevisionGradingResult => ({
+  id: 'g1',
+  createdAt: '2026-01-01T10:00:00.000Z',
+  subject: 'math',
+  source: 'valkolakki',
+  examKey: 'valkolakki:matematiikka-lyhyt/kevat-2025',
+  examTitle: 'Lyhyt matematiikka',
+  totalScore: 2,
+  maxScore: 6,
+  confidence: 'High',
+  tasks: [
+    { taskId: '4', score: 2, maxScore: 6, status: 'completed', skills: [], whatIsCorrect: '', correctApproach: '' },
+  ],
+  submission: {
+    answerText: 'x = 2',
+    questionText: 'Ratkaise.',
+    hvpText: 'x = 2, 6 p.',
+    imageCount: 0,
+    pageMaxScore: 6,
+  },
+  ...more,
+});
+
+test('T13: PUT and DELETE correction return the saved grade; bad scores are a 400, an unknown grade a 404', async () => {
+  const { store } = tempStore();
+  await store.saveRevision(savedGrade());
+  await store.saveRevision(
+    savedGrade({ id: 'two', source: 'upload', tasks: [...savedGrade().tasks, ...savedGrade().tasks] })
+  );
+  const request = await start({ store });
+  const put = (body: unknown, id = 'g1') =>
+    request('PUT', `/api/revisions/${id}/correction`, { body: JSON.stringify(body) });
+  for (const bad of [{}, { totalScore: '5' }, { totalScore: -1 }, { totalScore: 7 }, { totalScore: 5, note: 1 }]) {
+    assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await put({ totalScore: 1 }, 'two')).status, 400, 'a grade of several tasks');
+  assert.equal((await put({ totalScore: 1 }, 'missing')).status, 404);
+  assert.equal(
+    (await store.getRevisions()).some((r) => r.correction),
+    false
+  );
+
+  const saved = await put({ totalScore: 5.5, note: ' Sievennys oli oikein. ' });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.revision.totalScore, 2);
+  assert.equal(saved.json.revision.correction.totalScore, 5.5);
+  assert.equal(saved.json.revision.correction.note, 'Sievennys oli oikein.');
+  const removed = await request('DELETE', '/api/revisions/g1/correction');
+  assert.equal(removed.status, 200);
+  assert.ok(!('correction' in removed.json.revision));
+  assert.equal((await request('DELETE', '/api/revisions/missing/correction')).status, 404);
+});
+
+test('T17: regrade grades the saved answer again and replaces the grade; never without the whole answer', async () => {
+  const { store } = tempStore();
+  const submission = savedGrade().submission!;
+  await store.saveRevision(savedGrade({ id: 'images', examKey: 'e1', submission: { ...submission, imageCount: 1 } }));
+  await store.saveRevision(savedGrade({ id: 'old', examKey: 'e2', submission: undefined }));
+  await store.saveRevision(savedGrade());
+  const seen: GradeTypedAnswerParams[] = [];
+  const request = await start({
+    store,
+    grade: async (params) => {
+      seen.push(params);
+      return savedGrade({ id: 'g2', createdAt: new Date().toISOString(), totalScore: 6 });
+    },
+  });
+  const regrade = (id: string) => request('POST', `/api/revisions/${id}/regrade`);
+  assert.equal((await regrade('missing')).status, 404);
+  const images = await regrade('images');
+  assert.equal(images.status, 400);
+  assert.match(images.json.error, /screenshots/);
+  assert.equal((await regrade('old')).status, 400);
+  assert.equal(seen.length, 0, 'nothing was paid for');
+
+  const started = await regrade('g1');
+  assert.equal(started.status, 202);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const status = await request('GET', `/api/grade-answer/status/${started.json.jobId}`);
+  assert.equal(status.json.revision.id, 'g2');
+  assert.deepEqual(
+    [seen[0].mathLevel, seen[0].language, seen[0].questionId, seen[0].maxScore, seen[0].answerText, seen[0].hvpText],
+    ['lyhyt', 'fi', '4', 6, 'x = 2', 'x = 2, 6 p.']
+  );
+  const ids = (await store.getRevisions()).map((r) => r.id);
+  assert.deepEqual(ids.sort(), ['g2', 'images', 'old']);
 });

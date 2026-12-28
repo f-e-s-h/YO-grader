@@ -267,3 +267,59 @@ test('L19: a saved skill tag that maps to no skill is kept, also after the next 
   const saved: RevisionGradingResult[] = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(saved.find((r) => r.id === 'rev_old')!.tasks[0].skills, old.tasks[0].skills);
 });
+
+/** A grade of Valkolakki task 1 for `answerText`. */
+const taskGrade = (id: string, day: number, answerText: string, more: Partial<RevisionGradingResult> = {}) => ({
+  ...revision(id, `2026-01-0${day}T10:00:00.000Z`),
+  source: 'valkolakki' as const,
+  examKey: 'valkolakki:matematiikka-pitka/kevat-2025',
+  submission: { answerText, questionText: '', hvpText: '', imageCount: 0 },
+  ...more,
+});
+
+test('T13: a correction is saved beside the model score, dated after the last change, and can be removed', async () => {
+  const store = createRevisionStore(tempFile());
+  const future = new Date(Date.now() + 60_000).toISOString();
+  await store.saveRevision(revision('a', future));
+  const correction = { totalScore: 5, note: 'x', correctedAt: '2026-01-02T00:00:00.000Z' };
+  const saved = await store.setCorrection('a', correction);
+  assert.deepEqual([saved!.totalScore, saved!.correction], [3, correction]);
+  assert.ok(Date.parse(saved!.updatedAt!) > Date.parse(future), "even when another computer's clock was ahead");
+  assert.deepEqual((await store.getRevisions())[0].correction, correction);
+  const removed = await store.setCorrection('a', undefined);
+  assert.ok(!('correction' in removed!));
+  assert.ok(Date.parse(removed!.updatedAt!) > Date.parse(saved!.updatedAt!));
+  assert.equal(await store.setCorrection('missing', correction), undefined);
+});
+
+test('T13: importing an older backup keeps a later correction; a corrected backup replaces an uncorrected grade', async () => {
+  const store = createRevisionStore(tempFile());
+  await store.saveRevision(revision('a', '2026-01-01T10:00:00.000Z'));
+  const backup = await store.getRevisions();
+  await store.setCorrection('a', { totalScore: 5, correctedAt: '2026-01-02T00:00:00.000Z' });
+  const corrected = await store.getRevisions();
+  assert.deepEqual(await store.importRevisions(backup), { added: 0, replaced: 0, kept: 1 });
+  assert.equal((await store.getRevisions())[0].correction?.totalScore, 5);
+  const other = createRevisionStore(tempFile());
+  await other.importRevisions(backup);
+  assert.deepEqual(await other.importRevisions(corrected), { added: 0, replaced: 1, kept: 0 });
+});
+
+test('T13, T16, T22: a replaced grade leaves its corrected score, its cost and whether the answer changed', async () => {
+  const store = createRevisionStore(tempFile());
+  const usage = { inputTokens: 1, outputTokens: 1, costUsd: 0.01 };
+  const grader = { provider: 'DeepSeek' as const, model: 'm', durationMs: 1, usage };
+  await store.saveRevision(taskGrade('a', 1, 'x = 1', { grader }));
+  await store.setCorrection('a', { totalScore: 4.5, correctedAt: '2026-01-01T11:00:00.000Z' });
+  await store.saveRevision(taskGrade('b', 2, ' x = 1\n'));
+  await store.saveRevision(taskGrade('c', 3, 'x = 2'));
+  const image = { answerText: 'x = 2', questionText: '', hvpText: '', imageCount: 1 };
+  await store.saveRevision(taskGrade('d', 4, '', { submission: image }));
+  const last = await store.saveRevision(taskGrade('e', 5, 'x = 2'));
+  assert.deepEqual(last.attempts, [
+    { createdAt: '2026-01-01T10:00:00.000Z', totalScore: 4.5, maxScore: 6, answerChanged: false, costUsd: 0.01 },
+    { createdAt: '2026-01-02T10:00:00.000Z', totalScore: 3, maxScore: 6, answerChanged: true },
+    { createdAt: '2026-01-03T10:00:00.000Z', totalScore: 3, maxScore: 6 },
+    { createdAt: '2026-01-04T10:00:00.000Z', totalScore: 3, maxScore: 6 },
+  ]);
+});

@@ -114,6 +114,7 @@ export const fi = {
       Medium: 'Arvio melko varma',
       Low: 'Arvio epävarma',
     },
+    corrected: 'korjattu',
   },
   answers: {
     heading: 'Vastaukset',
@@ -221,6 +222,12 @@ export const fi = {
       rejected:
         'Tämä ei näytä API-avaimelta. Kopioi pelkkä avain, ilman välilyöntejä, lainausmerkkejä ja rivinvaihtoja.',
       failed: (error: string) => `Ei onnistunut: ${error}`,
+    },
+    cost: {
+      spent: (today: string, month: string, count: number) =>
+        `Arviointi on maksanut tänään ${today} ja tässä kuussa ${month} (${count} ${count === 1 ? 'arviointi' : 'arviointia'}).`,
+      help: 'Laskettu DeepSeekin hinnastosta. Poistetut arviot eivät ole mukana.',
+      unknown: (count: number) => `Lisäksi ${count} arvioinnin hintaa ei tiedetä.`,
     },
     sync: {
       title: 'Synkronointi toiselle koneelle',
@@ -376,6 +383,7 @@ export const fi = {
     },
     attempts: {
       line: (n: number, trail: string) => `Yritys ${n}: ${trail}`,
+      sameAnswer: 'sama vastaus',
       history: 'Pisteet yrityksittäin',
       chartLabel: (points: string) => `Pisteet yrityksittäin: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Yritys ${n}, ${date}: ${points}`,
@@ -396,6 +404,28 @@ export const fi = {
       savedNotCopied: (file: string) =>
         `Tallennettu tiedostoon ${file}. Kopiointi ei onnistunut: avaa tiedosto ja kopioi raportti sieltä.`,
       failed: (reason: string) => `Tallennus ei onnistunut: ${reason}. Voit silti kopioida vianetsintätiedot.`,
+    },
+    correction: {
+      open: 'Korjaa pisteet',
+      points: 'Oikeat pisteet',
+      note: 'Miksi? (ei pakollinen)',
+      notePlaceholder: 'Esim. arvio ei huomannut sievennystä.',
+      help: 'Korjatut pisteet lasketaan taitoihin ja edistymiseen. Mallin arvio jää talteen.',
+      range: (max: string) => `Anna pisteet väliltä 0–${max}, esim. 4 tai 4,5.`,
+      save: 'Tallenna',
+      saving: 'Tallennetaan…',
+      cancel: 'Peruuta',
+      undo: (points: string) => `Palauta mallin pisteet (${points} p)`,
+      failed: (reason: string) => `Tallennus ei onnistunut: ${reason}`,
+      shown: (date: string, points: string) => `Korjasit pisteet ${date}. Mallin arvio oli ${points}.`,
+    },
+    regrade: {
+      start: 'Arvioi uudelleen',
+      title: 'Arvioi saman vastauksen uudelleen. Uusi arvio korvaa tämän.',
+      running: 'Arvioidaan…',
+      wait: 'Tämä kestää yleensä alle minuutin.',
+      confirmCorrected: 'Uusi arvio korvaa myös korjaamasi pisteet. Arvioidaanko uudelleen?',
+      failed: (reason: string) => `Arviointi ei onnistunut: ${reason}`,
     },
     grader: {
       label: 'Arvioija',

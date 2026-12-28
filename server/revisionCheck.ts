@@ -6,6 +6,7 @@ const CONFIDENCES = ['High', 'Medium', 'Low'];
 export const isObject = (value: unknown): value is Record<string, any> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const isNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+const isDate = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isOptionalText = (value: unknown) => value === undefined || value === null || typeof value === 'string';
 
 /** Optional text fields the app and the panel show as text: any other type would crash the page that shows it. */
@@ -52,8 +53,14 @@ function displayProblem(r: Record<string, any>): string | undefined {
       isObject(g) &&
       typeof g.provider === 'string' &&
       typeof g.model === 'string' &&
-      (g.durationMs === undefined || isNumber(g.durationMs));
+      (g.durationMs === undefined || isNumber(g.durationMs)) &&
+      (g.usage === undefined || (isObject(g.usage) && Object.values(g.usage).every(isNumber)));
     if (!ok) return 'has a malformed grader';
+  }
+  if (r.correction != null) {
+    const c = r.correction;
+    const ok = isObject(c) && isNumber(c.totalScore) && isOptionalText(c.note) && isDate(c.correctedAt);
+    if (!ok) return 'has a malformed correction';
   }
   return undefined;
 }
@@ -65,9 +72,8 @@ function displayProblem(r: Record<string, any>): string | undefined {
 export function revisionProblem(r: unknown): string | undefined {
   if (!isObject(r)) return 'is not an object';
   if (typeof r.id !== 'string' || !r.id.trim()) return 'has no id';
-  if (typeof r.createdAt !== 'string' || Number.isNaN(new Date(r.createdAt).getTime())) {
-    return 'has no valid createdAt date';
-  }
+  if (!isDate(r.createdAt)) return 'has no valid createdAt date';
+  if (r.updatedAt !== undefined && !isDate(r.updatedAt)) return 'has no valid updatedAt date';
   if (!isNumber(r.totalScore) || !isNumber(r.maxScore)) return 'needs numeric totalScore and maxScore';
   if (!CONFIDENCES.includes(r.confidence)) return 'needs confidence High, Medium or Low';
   if (r.subject !== undefined && !SUBJECTS.includes(r.subject)) return `has an unknown subject "${r.subject}"`;
@@ -80,7 +86,12 @@ export function revisionProblem(r: unknown): string | undefined {
     const ok =
       Array.isArray(r.attempts) &&
       r.attempts.every(
-        (a: unknown) => isObject(a) && typeof a.createdAt === 'string' && isNumber(a.totalScore) && isNumber(a.maxScore)
+        (a: unknown) =>
+          isObject(a) &&
+          typeof a.createdAt === 'string' &&
+          isNumber(a.totalScore) &&
+          isNumber(a.maxScore) &&
+          (a.costUsd === undefined || isNumber(a.costUsd))
       );
     if (!ok) return 'has malformed attempts';
   }

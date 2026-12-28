@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import type { RevisionAttempt, RevisionGradingResult } from '@contract/types';
+import type { GradeCorrection, RevisionAttempt, RevisionGradingResult } from '@contract/types';
 import { valkolakkiTaskKey } from '@domain/attempts';
+import { effectiveScore } from '@domain/correction';
 import { toErrorClass } from '@domain/errorClasses';
 import { canonicalizeSkill, inferTaskSkill, performanceFromScore } from '@domain/skills';
 
@@ -47,24 +48,51 @@ export const time = (iso: string) => {
   return Number.isNaN(t) ? 0 : t;
 };
 
+/** T13: when a grade last changed: made, or corrected since. Of two copies of a grade, the newer one is right. */
+export const changedAt = (r: RevisionGradingResult) => time(r.updatedAt ?? r.createdAt);
+
+/** Attempts oldest first, each grading once (the first one listed wins), the newest MAX_ATTEMPTS. */
+export function uniqueAttempts(attempts: RevisionAttempt[]): RevisionAttempt[] {
+  const seen = new Set<string>();
+  const unique = attempts.filter((a) => !seen.has(a.createdAt) && seen.add(a.createdAt));
+  return unique.sort((a, b) => time(a.createdAt) - time(b.createdAt)).slice(-MAX_ATTEMPTS);
+}
+
+/**
+ * T22: whether two grades are for different answers; undefined when that isn't known (a grade from before Round 2, or
+ * screenshots, which aren't stored).
+ */
+function answersDiffer(a: RevisionGradingResult, b: RevisionGradingResult): boolean | undefined {
+  if (!a.submission || !b.submission || a.submission.imageCount !== 0 || b.submission.imageCount !== 0)
+    return undefined;
+  return a.submission.answerText.trim() !== b.submission.answerText.trim();
+}
+
 /**
  * T2: the attempts to keep on a new grade that replaces `replaced` (earlier grades of the same task):
- * each replaced grade's own attempts and the grade itself, oldest first, the newest MAX_ATTEMPTS.
+ * each replaced grade's own attempts and the grade itself, oldest first, the newest MAX_ATTEMPTS. A replaced grade
+ * counts with its corrected score (T13), and says what it cost (T16) and whether the next answer was new (T22).
  */
 export function carryAttempts(revision: RevisionGradingResult, replaced: RevisionGradingResult[]): RevisionAttempt[] {
-  const all: RevisionAttempt[] = [...(revision.attempts ?? [])];
+  const attempts = [revision, ...replaced].flatMap((r) => (Array.isArray(r.attempts) ? r.attempts : []));
+  const grades = [revision, ...replaced];
   for (const r of replaced) {
-    all.push(...(Array.isArray(r.attempts) ? r.attempts : []));
-    all.push({ createdAt: r.createdAt, totalScore: r.totalScore, maxScore: r.maxScore });
+    // The grading right after this one. Only a whole grade has the answer to compare with; an attempt doesn't.
+    const next = [...grades, ...attempts]
+      .filter((other) => time(other.createdAt) > time(r.createdAt))
+      .sort((a, b) => time(a.createdAt) - time(b.createdAt))[0];
+    const nextGrade = grades.find((g) => g.createdAt === next?.createdAt);
+    const answerChanged = nextGrade && answersDiffer(r, nextGrade);
+    const costUsd = r.grader?.usage?.costUsd;
+    attempts.push({
+      createdAt: r.createdAt,
+      totalScore: effectiveScore(r),
+      maxScore: r.maxScore,
+      ...(answerChanged !== undefined ? { answerChanged } : {}),
+      ...(costUsd !== undefined ? { costUsd } : {}),
+    });
   }
-  const seen = new Set<string>();
-  const unique = all.filter((a) => {
-    const key = `${a.createdAt}|${a.totalScore}|${a.maxScore}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return unique.sort((a, b) => time(a.createdAt) - time(b.createdAt)).slice(-MAX_ATTEMPTS);
+  return uniqueAttempts(attempts);
 }
 
 /** T9: what an import did: grades added (new id), replaced (newer than the saved one) and kept (not newer). */
@@ -95,6 +123,11 @@ export interface RevisionStore {
   saveRevision(revision: RevisionGradingResult): Promise<RevisionGradingResult>;
   deleteRevision(id: string): Promise<boolean>;
   importRevisions(revisions: RevisionGradingResult[]): Promise<ImportCounts>;
+  /**
+   * T13: sets a grade's correction, or removes it (undefined). Resolves to the grade as saved, or undefined when no
+   * grade has this id.
+   */
+  setCorrection(id: string, correction: GradeCorrection | undefined): Promise<RevisionGradingResult | undefined>;
   /**
    * 0.3.0 (sync): one serialized read → `change` → write step. `change` gets the grades newest first and returns
    * the new list, or null for no change (nothing is written). Resolves to what `change` returned.
@@ -187,7 +220,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
 
   /**
    * T9: merges grades from a backup by id. A new id is added; an existing id is replaced only when
-   * the imported grade is newer (`createdAt`), else the saved one is kept. Writes once, only when
+   * the imported grade changed later (`changedAt`), else the saved one is kept. Writes once, only when
    * something changed.
    */
   function importRevisions(imported: RevisionGradingResult[]): Promise<ImportCounts> {
@@ -201,7 +234,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
           indexById.set(revision.id, revisions.length);
           revisions.push(revision);
           counts.added++;
-        } else if (time(revision.createdAt) > time(revisions[index].createdAt)) {
+        } else if (changedAt(revision) > changedAt(revisions[index])) {
           revisions[index] = revision;
           counts.replaced++;
         } else {
@@ -227,6 +260,24 @@ export function createRevisionStore(filePath: string): RevisionStore {
     });
   }
 
+  function setCorrection(
+    id: string,
+    correction: GradeCorrection | undefined
+  ): Promise<RevisionGradingResult | undefined> {
+    return serialized(async () => {
+      const revisions = await getRevisions();
+      const index = revisions.findIndex((r) => r.id === id);
+      if (index < 0) return undefined;
+      const { correction: _old, ...rest } = revisions[index];
+      // Always later than the last change, so sync keeps this one even when the other computer's clock is ahead.
+      const updatedAt = new Date(Math.max(Date.now(), changedAt(rest) + 1)).toISOString();
+      const saved = { ...rest, ...(correction ? { correction } : {}), updatedAt };
+      revisions[index] = saved;
+      await writeAtomically(revisions);
+      return saved;
+    });
+  }
+
   function update(
     change: (revisions: RevisionGradingResult[]) => RevisionGradingResult[] | null
   ): Promise<RevisionGradingResult[] | null> {
@@ -237,7 +288,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
     });
   }
 
-  return { getRevisions, saveRevision, deleteRevision, importRevisions, update };
+  return { getRevisions, saveRevision, deleteRevision, importRevisions, setCorrection, update };
 }
 
 /** data/revisions.json, relative to the working directory (gitignored; created by the first save). */

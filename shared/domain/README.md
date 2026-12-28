@@ -10,7 +10,9 @@ Framework-free TypeScript used by the app, the server, the prompt loader and the
 | `skills/`          | Skill keys per subject (`MATH_SKILLS`, `PHYSICS_SKILLS`, `CHEMISTRY_SKILLS`, `SKILLS_BY_SUBJECT`, `SUBJECTS`), `skillLabel(key, 'fi' \| 'en')` (S10), `SKILL_LABELS` ("English (Finnish)", for older callers), `normalizeSkillKey`, `canonicalizeSkill`, `resolveTaskSkills`, `inferSkillFromText`, `inferTaskSkill`, `performanceFromScore` |
 | `skillStats.ts`    | `computeSkillStatistics(grades, subject)`, `calculateConfidence`, `SKILL_THRESHOLDS`, `classifySkill`, `isSkillMastered`, `skillScoreForTask`, `recencyWeight`, `SKILL_RECENCY_HALF_LIFE_DAYS` |
 | `grades.ts`        | `groupByExam`, `formatPoints`, `valkolakkiExamUrl`, `criterionStatus`, `CRITERION_SYMBOL` |
-| `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
+| `correction.ts` | `effectiveScore(grade)`, `effectiveGrade(grade)`, `isCorrected(grade)`: the score that counts after a correction (T13) |
+| `costs.ts` | `costSummary(grades, { since })`, `formatCost(costUsd, locale)` (T16) |
+| `attempts.ts`      | `attemptHistory(revision)`, `attemptSummary(revision)`, `answeredAt(revision)` (T22), `latestGradePerTask(grades)`, `valkolakkiTaskKey` (T2) |
 | `progress.ts`      | `progressSeries(grades, subject)`, `subjectProgress(grades)`, `computeSkillTrends(grades, subject, now?)`, `PROGRESS_ROLLING_WINDOW`, `TREND_RULE`, type `SkillTrendDetail` (T7) |
 | `errorClasses.ts`  | `errorClassLabel(code, 'fi' \| 'en')`, `toErrorClass(code)`, `ERROR_CLASS_LABELS`, type `LabelLanguage` (T4) |
 | `version.ts`       | `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind(current, latest)` → `'fix'` \| `'feature'` \| `'none'` (T11 self-update) |

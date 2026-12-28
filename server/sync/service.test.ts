@@ -249,3 +249,26 @@ test('L17: an old deletion leaves sync.json once the other computer has synced w
   await home.sync.syncNow();
   assert.deepEqual(saved(), []);
 });
+
+test('T13: a correction, and its removal, reach the other computer whichever one syncs first', async () => {
+  const folder = drive();
+  const home = computer('HOME-PC');
+  const school = computer('SCHOOL-LAPTOP');
+  await home.sync.enable(folder);
+  await home.store.saveRevision(grade('g1', '2026-01-02T10:00:00Z'));
+  await home.sync.flush();
+  await school.sync.enable(folder);
+  const correct = async (c: typeof home, other: typeof home, totalScore: number | undefined) => {
+    await c.store.setCorrection(
+      'g1',
+      totalScore === undefined ? undefined : { totalScore, correctedAt: new Date().toISOString() }
+    );
+    await other.sync.syncNow(); // Still has, and writes, the old score.
+    await c.sync.syncNow();
+    await other.sync.syncNow();
+    for (const one of [c, other]) assert.equal((await one.base.getRevisions())[0].correction?.totalScore, totalScore);
+  };
+  await correct(home, school, 5);
+  await correct(school, home, 4);
+  await correct(home, school, undefined);
+});

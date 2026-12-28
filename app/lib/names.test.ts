@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RevisionGradingResult } from '@contract/types';
-import { examPeriod, gradeContext, gradeName, shortDate, subjectName } from './names';
+import { evidenceTitle, examPeriod, gradeContext, gradeName, shortDate, subjectName } from './names';
 import { fi } from '../i18n/fi';
 import { en } from '../i18n/en';
 
@@ -59,4 +59,26 @@ test('a short date drops the year only within the same year, and an invalid date
   assert.equal(shortDate('2026-03-05T12:00:00', fi, now), '5.3.');
   assert.match(shortDate('2025-03-05T12:00:00', fi, now), /2025/);
   assert.equal(shortDate('not a date', fi, now), '');
+});
+
+test('T14: a Skills row is titled in the UI language, with the task name when there is one', () => {
+  const g = {
+    id: 'g1',
+    examKey: 'valkolakki:fysiikka/syksy-2025',
+    tasks: [{ taskId: '8', taskTitle: 'Pascalin kolmio' }],
+  } as unknown as RevisionGradingResult;
+  const item = {
+    id: 'x',
+    sourceTitle: '',
+    score: 1,
+    maxScore: 6,
+    percentage: 17,
+    date: '',
+    revisionId: 'g1',
+    taskId: '8',
+  };
+  assert.equal(evidenceTitle(item, 'physics', [g], fi), 'Pascalin kolmio (Fysiikka, syksy 2025, tehtävä 8)');
+  assert.equal(evidenceTitle(item, 'physics', [g], en), 'Pascalin kolmio (Physics, autumn 2025, task 8)');
+  g.tasks[0].taskTitle = undefined;
+  assert.equal(evidenceTitle(item, 'physics', [g], fi), 'Fysiikka, syksy 2025, tehtävä 8');
 });

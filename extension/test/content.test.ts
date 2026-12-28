@@ -695,6 +695,26 @@ test('T6 + T8 + T3: rich text, the "Open in YO Grader" link and the model footer
   await page.close();
 });
 
+test('T13 + T16: the panel shows the corrected points and what the grade cost', async () => {
+  const { page, panel } = await openChemistry('fi');
+  const max = REVISION.maxScore;
+  const revision = {
+    ...RICH_REVISION,
+    totalScore: 0,
+    correction: { totalScore: max, correctedAt: '2026-01-01T10:00:00Z' },
+    grader: { ...RICH_REVISION.grader, usage: { inputTokens: 1, outputTokens: 1, costUsd: 0.0128 } },
+  };
+  await page.evaluate((r: unknown) => ((window as any).__yo.job = { status: 'completed', revision: r }), revision);
+  await panel.locator('button.grade').click();
+  await panel.locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await panel.locator('.score').textContent(), `${max} / ${max} p.Korjasit pisteet`);
+  assert.match((await panel.locator('.footer .grader').textContent())!, / · 23 s · 1,3\s¢$/);
+  await setLanguage(page, 'en');
+  assert.match((await panel.locator('.score').textContent())!, /You corrected the points$/);
+  assert.match((await panel.locator('.footer .grader').textContent())!, / · 23 s · 1\.3¢$/);
+  await page.close();
+});
+
 test('0.2.1: Report a problem sends the note with the grade id and page, then says where it was saved', async () => {
   const { page, panel } = await openChemistry('fi', (task) => ({ ...REVISION, submission: submissionOf(task) }));
   await panel.locator('.score').waitFor({ timeout: 5000 });

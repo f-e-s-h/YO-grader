@@ -62,7 +62,7 @@ only (`<LatexText rich={false}>`).
 - `npm run dev` starts `server/index.ts`, which mounts Vite in middleware mode with the root `vite.config.ts`
   (`root: 'app'`). Edits hot-reload.
 - `npm run build` builds the app into `dist/` (and the server into `dist/server.cjs`); `npm start` serves it.
-- The app talks to the server through `/api/revisions` (list, `DELETE /api/revisions/:id`), `/api/export`,
+- The app talks to the server through `/api/revisions` (list, `DELETE /api/revisions/:id`, and `/correction` and `/regrade` under a grade), `/api/export`,
   `/api/import`, `/api/health*`, `/api/settings/api-keys`, `/api/sync*` and `/api/update*`. Types come from `@contract/types`.
 
 ## Layout

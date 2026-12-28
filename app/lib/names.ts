@@ -2,7 +2,7 @@
  * How grades and exams are named in the UI language: "Pascalin kolmio", "Fysiikka, syksy 2025, tehtävä 8".
  * Skills are named by skillLabel in @domain/skills.
  */
-import type { RevisionGradingResult, Subject } from '@contract/types';
+import type { RevisionGradingResult, SkillEvidenceItem, Subject } from '@contract/types';
 import type { Messages } from '../i18n/fi';
 import { gradeDisplayTitle, gradeSubject } from './grades';
 
@@ -55,6 +55,22 @@ export function taskContext(place: TaskPlace, t: Messages): string {
 export function gradeContext(grade: RevisionGradingResult, t: Messages): string {
   const taskId = grade.tasks?.length === 1 ? grade.tasks[0].taskId : undefined;
   return taskContext({ subject: gradeSubject(grade), examKey: grade.examKey, examTitle: grade.examTitle, taskId }, t);
+}
+
+/**
+ * T14: a task on the Skills page: "Pascalin kolmio (Fysiikka, syksy 2025, tehtävä 8)", or only the place when the task
+ * has no title of its own.
+ */
+export function evidenceTitle(
+  item: SkillEvidenceItem,
+  subject: Subject,
+  grades: RevisionGradingResult[],
+  t: Messages
+): string {
+  const grade = grades.find((g) => g.id === item.revisionId);
+  const place = taskContext({ subject, examKey: grade?.examKey, examTitle: item.examTitle, taskId: item.taskId }, t);
+  const title = grade?.tasks.find((task) => task.taskId === item.taskId)?.taskTitle?.trim();
+  return title ? `${title} (${place})` : place;
 }
 
 /** A short date in the UI language: "21.12." this year, "21.12.2025" for another year. */

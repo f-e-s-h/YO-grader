@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
-import type { RevisionGradingResult } from '@contract/types';
+import type { RegradeResponse, RevisionGradingResult } from '@contract/types';
 import type { GradeTypedAnswerParams } from '../grading/types';
 import { formatFriendlyErrorMessage } from '../grading/errors';
 import { parseTypedAnswerBody } from './parseTypedAnswerBody';
@@ -24,13 +24,47 @@ export interface GradeAnswerDeps {
   grade: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
   /** Saves the grade and returns it as saved (with `attempts` when it replaced an earlier grade). */
   save: (revision: RevisionGradingResult) => Promise<RevisionGradingResult | void>;
+  /** T17: the saved grades, to grade one again. */
+  getRevisions: () => Promise<RevisionGradingResult[]>;
+}
+
+/** T17: math grades from before 0.9.0 didn't save the level, but their exam's address has it. */
+function mathLevelOf(revision: RevisionGradingResult): GradeTypedAnswerParams['mathLevel'] {
+  const slug = revision.examKey?.match(/matematiikka-(pitka|lyhyt)/)?.[1];
+  return revision.submission?.mathLevel ?? (slug as 'pitka' | 'lyhyt' | undefined);
+}
+
+/** T17: the request that made a grade, from what was saved with it; or why it can't be graded again. */
+export function regradeParams(revision: RevisionGradingResult): GradeTypedAnswerParams | string {
+  const { submission, subject, tasks } = revision;
+  if (!submission || !subject || tasks.length !== 1) {
+    return 'This grade was made before YO Grader saved the answers, so it can only be graded again on Valkolakki.';
+  }
+  if (submission.imageCount > 0) {
+    return "The answer had screenshots, which YO Grader doesn't save, so it can only be graded again on Valkolakki.";
+  }
+  return {
+    subject,
+    mathLevel: subject === 'math' ? mathLevelOf(revision) : undefined,
+    language: submission.language ?? 'fi',
+    source: revision.source === 'valkolakki' ? 'valkolakki' : undefined,
+    examKey: revision.examKey,
+    examTitle: revision.examTitle,
+    questionId: tasks[0].taskId,
+    questionText: submission.questionText,
+    maxScore: submission.pageMaxScore,
+    answerText: submission.answerText,
+    answerImages: [],
+    hvpText: submission.hvpText,
+    hvpVersion: submission.hvpVersion ?? revision.hvpVersion,
+  };
 }
 
 /**
  * Typed-answer grader: ONE answer typed in a browser exam (the Valkolakki.com extension) graded
  * against that task's HVP text. POST replies 202 with a job id; the extension polls the status route.
  */
-export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
+export function gradeAnswerRouter({ grade, save, getRevisions }: GradeAnswerDeps): Router {
   const router = Router();
   const jobs = new Map<string, TypedAnswerJob>();
   /**
@@ -49,20 +83,15 @@ export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
     10 * 60 * 1000
   ).unref();
 
-  router.post('/api/grade-answer', (req, res) => {
-    const params = parseTypedAnswerBody(req.body);
-    if (typeof params === 'string') {
-      return res.status(400).json({ success: false, error: params });
-    }
-
+  /** Starts grading in the background; returns the id to poll. */
+  function startJob(params: GradeTypedAnswerParams): string {
     const hash = requestHash(params);
     const sameJob = running.get(hash);
-    if (sameJob) return res.status(202).json({ success: true, jobId: sameJob });
+    if (sameJob) return sameJob;
 
     const jobId = 'ans_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     running.set(hash, jobId);
     jobs.set(jobId, { id: jobId, status: 'processing', createdAt: Date.now() });
-    res.status(202).json({ success: true, jobId });
 
     (async () => {
       const job = jobs.get(jobId);
@@ -86,6 +115,29 @@ export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
         running.delete(hash);
       }
     })();
+    return jobId;
+  }
+
+  router.post('/api/grade-answer', (req, res) => {
+    const params = parseTypedAnswerBody(req.body);
+    if (typeof params === 'string') {
+      return res.status(400).json({ success: false, error: params });
+    }
+    res.status(202).json({ success: true, jobId: startJob(params) });
+  });
+
+  // T17: grades a saved answer again. The new grade replaces the old one like any regrade.
+  router.post('/api/revisions/:id/regrade', async (req, res) => {
+    const reply = (status: number, body: RegradeResponse) => res.status(status).json(body);
+    try {
+      const revision = (await getRevisions()).find((r) => r.id === req.params.id);
+      if (!revision) return reply(404, { success: false, error: 'Revision not found' });
+      const params = regradeParams(revision);
+      if (typeof params === 'string') return reply(400, { success: false, error: params });
+      return reply(202, { success: true, jobId: startJob(params) });
+    } catch (error: any) {
+      return reply(500, { success: false, error: error.message });
+    }
   });
 
   router.get('/api/grade-answer/status/:jobId', (req, res) => {

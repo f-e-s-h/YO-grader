@@ -112,6 +112,7 @@ export const en: Messages = {
       Medium: 'Medium confidence',
       Low: 'Low confidence',
     },
+    corrected: 'corrected',
   },
   answers: {
     heading: 'Answers',
@@ -216,6 +217,12 @@ export const en: Messages = {
         "The key is also set in this computer's environment variable `DEEPSEEK_API_KEY`, which replaces the key saved here when YO Grader starts again. Change or remove it there.",
       rejected: "That doesn't look like an API key. Copy only the key, without spaces, quotes or line breaks.",
       failed: (error: string) => `That didn't work: ${error}`,
+    },
+    cost: {
+      spent: (today: string, month: string, count: number) =>
+        `Grading has cost ${today} today and ${month} this month (${count} ${count === 1 ? 'grading' : 'gradings'}).`,
+      help: "Worked out from DeepSeek's price list. Deleted grades are not included.",
+      unknown: (count: number) => `The cost of ${count} more ${count === 1 ? 'grading' : 'gradings'} isn't known.`,
     },
     sync: {
       title: 'Sync with your other computer',
@@ -371,6 +378,7 @@ export const en: Messages = {
     },
     attempts: {
       line: (n: number, trail: string) => `Attempt ${n}: ${trail}`,
+      sameAnswer: 'same answer',
       history: 'Points per attempt',
       chartLabel: (points: string) => `Points per attempt: ${points}`,
       pointTitle: (n: number, date: string, points: string) => `Attempt ${n}, ${date}: ${points}`,
@@ -391,6 +399,28 @@ export const en: Messages = {
       savedNotCopied: (file: string) =>
         `Saved to ${file}. Copying failed: open the file and copy the report from there.`,
       failed: (reason: string) => `Could not save: ${reason}. You can still copy the debug info.`,
+    },
+    correction: {
+      open: 'Correct the points',
+      points: 'The right points',
+      note: 'Why? (optional)',
+      notePlaceholder: 'E.g. the grader missed the simplification.',
+      help: "Corrected points count in your skills and progress. The model's grade is kept.",
+      range: (max: string) => `Give points from 0 to ${max}, e.g. 4 or 4.5.`,
+      save: 'Save',
+      saving: 'Saving…',
+      cancel: 'Cancel',
+      undo: (points: string) => `Go back to the model's points (${points} p)`,
+      failed: (reason: string) => `Couldn't save: ${reason}`,
+      shown: (date: string, points: string) => `You corrected the points on ${date}. The model gave ${points}.`,
+    },
+    regrade: {
+      start: 'Grade again',
+      title: 'Grades the same answer again. The new grade replaces this one.',
+      running: 'Grading…',
+      wait: 'This usually takes under a minute.',
+      confirmCorrected: 'The new grade also replaces the points you corrected. Grade again?',
+      failed: (reason: string) => `Grading failed: ${reason}`,
     },
     grader: {
       label: 'Graded by',

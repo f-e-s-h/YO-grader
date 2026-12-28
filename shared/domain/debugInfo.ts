@@ -1,4 +1,5 @@
 import type { BugReportContext, BugReportSource, RevisionGradingResult } from '@contract/types';
+import { effectiveScore, isCorrected } from './correction';
 import { formatPoints } from './grades';
 
 /** What the caller knows besides the grade: the report's note and where it came from. All optional. */
@@ -97,6 +98,12 @@ export function formatDebugInfo(grade?: RevisionGradingResult, extra: DebugInfoE
   out.push(
     '## Points',
     `Saved score: ${formatPoints(grade.totalScore)} / ${formatPoints(grade.maxScore)}`,
+    ...(isCorrected(grade)
+      ? [
+          `Corrected by the student to: ${formatPoints(effectiveScore(grade))}` +
+            (grade.correction!.note ? ` (${grade.correction!.note})` : ''),
+        ]
+      : []),
     `Max points read from the page: ${
       sub?.pageMaxScore !== undefined
         ? formatPoints(sub.pageMaxScore)

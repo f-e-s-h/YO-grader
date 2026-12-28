@@ -6,6 +6,8 @@
 import katex from 'katex';
 import { parseRichText, type RichBlock, type RichInline } from '@domain/richText';
 import { CRITERION_SYMBOL, criterionStatus, formatPoints } from '@domain/grades';
+import { effectiveScore, isCorrected } from '@domain/correction';
+import { formatCost } from '@domain/costs';
 import { criterionBlocks, gradePointBlocks, POINT_BLOCK_LIMIT, type PointBlock } from '@domain/pointBlocks';
 import { DEFAULT_COLOUR, paletteFor, paletteVars, type Palette } from '@domain/palettes';
 import type { GraderInfo, RevisionGradingResult, RevisionCriterionItem } from '@contract/types';
@@ -38,6 +40,7 @@ const TEXT = {
     notes: 'Huomiot',
     marks: { passed: 'täytetty', partial: 'osittain', missed: 'puuttuu' },
     confidence: { High: 'varma arvio', Medium: 'kohtalaisen varma arvio', Low: 'epävarma arvio' },
+    corrected: 'Korjasit pisteet',
     stale: 'Vastausta on muutettu tämän arvion jälkeen.',
     skippedImages: (n: number) => `${n} ${n === 1 ? 'kuva' : 'kuvaa'} jäi pois arvioinnista.`,
     elapsed: (s: number) => `${s} s`,
@@ -67,6 +70,7 @@ const TEXT = {
     notes: 'Notes',
     marks: { passed: 'met', partial: 'partly met', missed: 'missed' },
     confidence: { High: 'high confidence', Medium: 'medium confidence', Low: 'low confidence' },
+    corrected: 'You corrected the points',
     stale: 'The answer has changed since this grade.',
     skippedImages: (n: number) => `${n} ${n === 1 ? 'image was' : 'images were'} left out of this grade.`,
     elapsed: (s: number) => `${s} s`,
@@ -301,11 +305,15 @@ export function appAnswerUrl(serverUrl: string, revisionId: string): string | nu
   }
 }
 
-/** "DeepSeek · deepseek-v4-pro · 23 s" (T3); the duration is left out when it isn't a number. */
-export function graderLine(grader: GraderInfo): string {
+/** "DeepSeek · deepseek-v4-pro · 23 s · 1,3 ¢" (T3, T16); the duration and the cost are left out when not known. */
+export function graderLine(grader: GraderInfo, language: UiLanguage = 'fi'): string {
   const parts = [grader.provider, grader.model].filter((part) => typeof part === 'string' && part.trim());
   const ms = Number(grader.durationMs);
   if (Number.isFinite(ms) && ms > 0) parts.push(`${Math.max(1, Math.round(ms / 1000))} s`);
+  const cost = grader.usage?.costUsd;
+  if (typeof cost === 'number' && Number.isFinite(cost)) {
+    parts.push(formatCost(cost, language === 'en' ? 'en-GB' : 'fi-FI'));
+  }
   return parts.join(' · ');
 }
 
@@ -697,9 +705,9 @@ function renderResult(
   header.className = 'row';
   const score = document.createElement('span');
   score.className = 'score';
-  score.textContent = `${formatPoints(revision.totalScore)} / ${formatPoints(revision.maxScore)} ${t.points}`;
+  score.textContent = `${formatPoints(effectiveScore(revision))} / ${formatPoints(revision.maxScore)} ${t.points}`;
   const confidence = document.createElement('small');
-  confidence.textContent = t.confidence[revision.confidence] || '';
+  confidence.textContent = isCorrected(revision) ? t.corrected : t.confidence[revision.confidence] || '';
   score.append(confidence);
   header.append(score);
   const addBadge = (className: string, text: string) => {
@@ -761,7 +769,7 @@ function renderFooter(revision: RevisionGradingResult, t: (typeof TEXT)[UiLangua
   const footer = document.createElement('div');
   footer.className = 'footer row';
   if (revision.grader) {
-    const line = graderLine(revision.grader);
+    const line = graderLine(revision.grader, t === TEXT.en ? 'en' : 'fi');
     if (line) {
       const grader = document.createElement('span');
       grader.className = 'grader';

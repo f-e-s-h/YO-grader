@@ -1,5 +1,5 @@
 import type { MathLevel, FeedbackLanguage } from '../../prompts/loader';
-import type { Subject } from '@contract/types';
+import type { GraderUsage, Subject } from '@contract/types';
 
 export interface TypedAnswerImage {
   mimeType: string;
@@ -30,6 +30,8 @@ export interface ModelRequest {
   images: TypedAnswerImage[];
   /** T28: answer without the model's reasoning step: seconds instead of minutes. Not for grading. */
   quick?: boolean;
+  /** T16: called with the tokens a reply used, before its text is returned. */
+  onUsage?: (usage: GraderUsage) => void;
 }
 
 export type ProviderName = 'DeepSeek';

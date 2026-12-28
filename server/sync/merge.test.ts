@@ -123,3 +123,21 @@ test('L17: an old deletion is forgotten only when no computer could bring the gr
   assert.deepEqual(kept([file('2026-11-30T00:00:00Z', [older])], [task]), ['g1']);
   assert.deepEqual(kept([file('2026-11-30T00:00:00Z', [{ ...older, createdAt: '2026-06-01T10:00:00Z' }])], [task]), []);
 });
+
+test('T13: the copy corrected last wins in both directions, and keeps the attempts of the other one', () => {
+  const plain = grade('g1', '2026-01-02T10:00:00Z', {
+    attempts: [{ createdAt: '2026-01-01T10:00:00Z', totalScore: 1, maxScore: 6 }],
+  });
+  const corrected = grade('g1', '2026-01-02T10:00:00Z', {
+    correction: { totalScore: 5, correctedAt: '2026-01-03T10:00:00Z' },
+    updatedAt: '2026-01-03T10:00:00Z',
+  });
+  const undone = grade('g1', '2026-01-02T10:00:00Z', { updatedAt: '2026-01-04T10:00:00Z' });
+  const merged = (a: RevisionGradingResult, b: RevisionGradingResult) => mergeRevisions([a], [b], []).revisions[0];
+  assert.deepEqual(merged(plain, corrected), { ...corrected, attempts: plain.attempts });
+  assert.deepEqual(merged(corrected, plain), { ...corrected, attempts: plain.attempts });
+  assert.equal(merged(corrected, undone).correction, undefined);
+  assert.equal(merged(undone, corrected).correction, undefined);
+  const settled = merged(plain, corrected);
+  assert.equal(mergeRevisions([settled], [corrected], []).changed, false);
+});

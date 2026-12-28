@@ -189,3 +189,20 @@ test('T25: with only a Gemini key nothing is sent, and the message says Gemini w
     process.env = realEnv;
   }
 });
+
+test('T16: a grade has the tokens of the call that made it, not of one that failed', async () => {
+  const usage = (outputTokens: number) => ({ inputTokens: 10, outputTokens });
+  const cut = attempt('DeepSeek', 'a', async (request) => {
+    request.onUsage?.(usage(999));
+    throw new TruncatedOutputError('DeepSeek', 'a');
+  });
+  const good = attempt('DeepSeek', 'b', async (request) => {
+    request.onUsage?.(usage(20));
+    return GRADE;
+  });
+  const silent = attempt('DeepSeek', 'c', async () => GRADE);
+  const graded = await gradeTypedAnswer(params, { attempts: [cut.attempt, good.attempt] });
+  assert.deepEqual(graded.grader?.usage, usage(20));
+  const without = await gradeTypedAnswer(params, { attempts: [cut.attempt, silent.attempt] });
+  assert.ok(!('usage' in without.grader!));
+});

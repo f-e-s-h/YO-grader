@@ -235,3 +235,17 @@ test('T28: of a new task in parts, only the first undone part', () => {
   const done = [grade('3.1', 6, 9, 'energy', exam), grade('4.2', 6, 9, 'energy', exam)];
   assert.deepEqual(next(done), ['physics#3.2'], 'before 3.10');
 });
+
+test('T22: grading an old answer again today is not doing the task', () => {
+  const again = grade('1', 2, 0, 'optics', {
+    attempts: [{ createdAt: ago(10), totalScore: 1, maxScore: 6, answerChanged: false }],
+  });
+  assert.deepEqual(
+    dailySheet([again], { now: NOW }).map((i) => i.done),
+    [false]
+  );
+  const rested = grade('1', 2, 1, 'optics', { attempts: again.attempts });
+  assert.deepEqual(keys([rested]), ['physics#1'], 'nor does it start the rest over');
+  const changed = [{ ...again.attempts![0], answerChanged: true }];
+  assert.deepEqual(keys([{ ...rested, attempts: changed }]), []);
+});

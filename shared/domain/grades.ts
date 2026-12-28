@@ -1,3 +1,4 @@
+import { effectiveScore } from './correction';
 import { RevisionCriterionItem, RevisionGradingResult, Subject } from '@contract/types';
 
 /** "valkolakki:fysiikka/kevat-2025" → https://valkolakki.com/yo-kokeet/fysiikka/kevat-2025 (see extension/src/extract.ts). */
@@ -58,7 +59,7 @@ export function groupByExam(grades: RevisionGradingResult[]): ExamGroup[] {
       groups.set(key, group);
     }
     group.grades.push(grade);
-    group.totalScore += grade.totalScore;
+    group.totalScore += effectiveScore(grade);
     group.maxScore += grade.maxScore;
     group.latest = Math.max(group.latest, new Date(grade.createdAt).getTime());
   }

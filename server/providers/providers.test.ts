@@ -2,6 +2,8 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { callDeepSeek, deepSeekReplyText } from './deepseek';
 import { ProviderHttpError, TruncatedOutputError } from '../grading/errors';
+import type { GraderUsage } from '@contract/types';
+import { withCost } from './deepseekPrices';
 import type { ModelRequest } from '../grading/types';
 
 const request: ModelRequest = { systemInstruction: 'sys', userPrompt: 'user', images: [] };
@@ -84,4 +86,48 @@ test('L14: a connection that drops during the reply is an error, not an empty re
     c.close();
   });
   assert.equal(await callDeepSeek('deepseek-flash', request), '');
+});
+
+test('T16: the tokens of a reply reach onUsage with their cost; without counts nothing does', async () => {
+  process.env.DEEPSEEK_API_KEY = 'test-key';
+  const choices = [{ finish_reason: 'stop', message: { content: '{}' } }];
+  const seen: GraderUsage[] = [];
+  const counted = { ...request, onUsage: (usage: GraderUsage) => void seen.push(usage) };
+  const usage = {
+    prompt_tokens: 5000,
+    prompt_cache_hit_tokens: 4000,
+    completion_tokens: 2000,
+    completion_tokens_details: { reasoning_tokens: 1500 },
+  };
+  stubFetch({ choices, usage });
+  await callDeepSeek('deepseek-v4-pro', counted);
+  stubFetch({ choices });
+  await callDeepSeek('deepseek-v4-pro', counted);
+  assert.equal(seen.length, 1);
+  const { costUsd, ...tokens } = seen[0];
+  assert.deepEqual(tokens, {
+    inputTokens: 5000,
+    cachedInputTokens: 4000,
+    outputTokens: 2000,
+    reasoningTokens: 1500,
+  });
+  assert.ok(costUsd! > 0);
+});
+
+test('T16: the cost follows the price list, its peak hours and DEEPSEEK_PRICES', () => {
+  const usage = { inputTokens: 1_000_000, cachedInputTokens: 500_000, outputTokens: 1_000_000 };
+  const cost = (model: string, at: string, env: NodeJS.ProcessEnv = {}) =>
+    withCost(usage, model, new Date(at), env).costUsd;
+  const offPeak = '2026-12-28T12:00:00Z'; // A Monday.
+  assert.equal(cost('deepseek-v4-pro', offPeak), 2.321); // 0.5 × 0.022 + 0.5 × 0.66 + 1.98
+  assert.equal(cost('deepseek-v4-pro', '2026-12-28T06:00:00Z'), 4.642);
+  assert.equal(cost('deepseek-v4-pro', '2026-12-28T10:00:00Z'), 2.321);
+  assert.equal(cost('deepseek-v4-pro', '2026-12-27T06:00:00Z'), 2.321, 'a Sunday');
+  assert.equal(cost('new-model', offPeak), undefined, 'never a made-up cost');
+  assert.equal(cost('toString', offPeak), undefined);
+  const env = { DEEPSEEK_PRICES: 'deepseek-flash=0/1/2, new-model = 0.1 / 1 / 3, broken=1/2, x=a/b/c' };
+  assert.equal(cost('new-model', offPeak, env), 3.55);
+  assert.equal(cost('deepseek-flash', offPeak, env), 2.5);
+  assert.equal(cost('broken', offPeak, env), undefined);
+  assert.equal(cost('deepseek-v4-pro', offPeak, env), 2.321);
 });

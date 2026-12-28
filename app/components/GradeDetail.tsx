@@ -13,6 +13,8 @@ import {
 import { LatexText } from './LatexText';
 import { Sparkline } from './Sparkline';
 import { GraderInfo, RevisionGradingResult, RevisionCriterionItem, RevisionSubmission } from '@contract/types';
+import { effectiveScore, isCorrected } from '@domain/correction';
+import { formatCost } from '@domain/costs';
 import { criterionStatus, formatPoints, valkolakkiExamUrl } from '@domain/grades';
 import { criterionBlocks, gradePointBlocks, pointBlockLayout } from '@domain/pointBlocks';
 import { useI18n } from '../i18n/I18nProvider';
@@ -21,6 +23,7 @@ import { attemptHistory } from '@domain/attempts';
 import { errorClassLabel } from '@domain/errorClasses';
 import { skillLabel } from '@domain/skills';
 import { gradeContext, gradeName } from '../lib/names';
+import { GradeActions } from './GradeActions';
 import { CopyDebugInfoButton, ReportProblemButton, ReportProblemForm } from './ReportProblem';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
 import { BUTTON_SM, LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE, TAG } from './ui';
@@ -28,6 +31,8 @@ import { BUTTON_SM, LINK, PAGE_LEAD, PAGE_TITLE, SECTION_TITLE, TAG } from './ui
 interface GradeDetailProps {
   grade: RevisionGradingResult;
   onDelete: () => void;
+  /** The grade changed (T13), or a new one took its place (T17). */
+  onSaved: (saved: RevisionGradingResult, replacedId: string) => void;
   /** Where "back" goes: the list page this grade was opened from. */
   back: Extract<Route, { page: 'practice' | 'answers' | 'skills' }>;
 }
@@ -161,16 +166,22 @@ function AttemptHistory({ grade }: { grade: RevisionGradingResult }) {
   if (history.length < 2) return null;
   const date = (iso: string) => new Date(iso).toLocaleDateString(t.locale);
   const sameMax = history.every((a) => a.maxScore === history[0].maxScore);
-  const trail = sameMax
-    ? `${history.map((a) => formatPoints(a.totalScore)).join(' → ')} p`
-    : history.map((a) => points(a.totalScore, a.maxScore)).join(' → ');
+  // T22: attempt i graded the same answer as the one before it.
+  const same = (i: number) =>
+    i > 0 && history[i - 1].answerChanged === false ? ` (${t.detail.attempts.sameAnswer})` : '';
+  const trail = history
+    .map((a, i) => {
+      const unit = i === history.length - 1 ? ' p' : '';
+      return (sameMax ? formatPoints(a.totalScore) + unit : points(a.totalScore, a.maxScore)) + same(i);
+    })
+    .join(' → ');
   return (
     <div className="flex items-center gap-4 text-ink-2">
       <span title={t.detail.attempts.history}>{t.detail.attempts.line(history.length, trail)}</span>
       <Sparkline
         values={history.map((a) => (a.maxScore > 0 ? (a.totalScore / a.maxScore) * 100 : 0))}
         titles={history.map((a, i) =>
-          t.detail.attempts.pointTitle(i + 1, date(a.createdAt), points(a.totalScore, a.maxScore))
+          t.detail.attempts.pointTitle(i + 1, date(a.createdAt), points(a.totalScore, a.maxScore) + same(i))
         )}
         label={t.detail.attempts.chartLabel(trail)}
       />
@@ -178,13 +189,14 @@ function AttemptHistory({ grade }: { grade: RevisionGradingResult }) {
   );
 }
 
-/** T3: which model graded, e.g. "DeepSeek, deepseek-v4-pro, 14,2 s". */
+/** T3, T16: which model graded and what it cost, e.g. "DeepSeek, deepseek-v4-pro, 14,2 s, 1,3 ¢". */
 function graderLine(grader: GraderInfo, t: ReturnType<typeof useI18n>['t']): string {
   const seconds = Number.isFinite(grader.durationMs) && grader.durationMs > 0 ? grader.durationMs / 1000 : null;
   return [
     grader.provider,
     grader.model,
     seconds !== null ? t.detail.grader.seconds(seconds.toLocaleString(t.locale, { maximumFractionDigits: 1 })) : '',
+    grader.usage?.costUsd !== undefined ? formatCost(grader.usage.costUsd, t.locale) : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -195,13 +207,15 @@ function ScoreHero({ grade }: { grade: RevisionGradingResult }) {
   const { t } = useI18n();
   const layout = useMemo(() => gradePointBlocks(grade), [grade]);
   const fresh = Date.now() - Date.parse(grade.createdAt) < FRESH_MS;
-  const landing = useLanding(layout, grade.totalScore, fresh ? 'signature' : 'subtle');
-  const low = grade.confidence === 'Low';
+  const score = effectiveScore(grade);
+  const landing = useLanding(layout, score, fresh ? 'signature' : 'subtle');
+  const corrected = isCorrected(grade);
+  const low = grade.confidence === 'Low' && !corrected;
   return (
     <div className="flex flex-wrap items-center gap-10 rounded-2xl bg-tint px-8 py-7">
       <ScoreNumber
         landing={landing}
-        total={grade.totalScore}
+        total={score}
         max={grade.maxScore}
         numberClass="text-[72px] leading-none font-bold"
         maxClass="text-[28px] text-muted"
@@ -210,7 +224,7 @@ function ScoreHero({ grade }: { grade: RevisionGradingResult }) {
       <div className="ml-auto flex flex-col items-end gap-1 text-[15px] text-ink-2">
         <span className={`inline-flex items-center gap-1.5 ${low ? 'font-semibold text-ink' : ''}`}>
           {low && <AlertTriangle className="h-4 w-4" aria-hidden="true" />}
-          {t.grade.confidence[grade.confidence]}
+          {corrected ? <span className={TAG}>{t.grade.corrected}</span> : t.grade.confidence[grade.confidence]}
         </span>
         {grade.grader && (
           <span title={t.detail.grader.label}>
@@ -233,7 +247,20 @@ function FeedbackBlock({ title, children }: { title: string; children: ReactNode
   );
 }
 
-export function GradeDetail({ grade, onDelete, back }: GradeDetailProps) {
+/** T13: that the points are the student's own, what the model gave, and why. */
+function CorrectionNote({ grade }: { grade: RevisionGradingResult }) {
+  const { t } = useI18n();
+  if (!isCorrected(grade)) return null;
+  const date = new Date(grade.correction!.correctedAt).toLocaleDateString(t.locale);
+  return (
+    <p className="m-0 text-ink-2">
+      {t.detail.correction.shown(date, points(grade.totalScore, grade.maxScore))}
+      {grade.correction!.note && ` ${grade.correction!.note}`}
+    </p>
+  );
+}
+
+export function GradeDetail({ grade, onDelete, onSaved, back }: GradeDetailProps) {
   const { t, language } = useI18n();
   const [showRawReport, setShowRawReport] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -274,6 +301,8 @@ export function GradeDetail({ grade, onDelete, back }: GradeDetailProps) {
       </div>
 
       <ScoreHero grade={grade} />
+      <CorrectionNote grade={grade} />
+      <GradeActions grade={grade} onSaved={onSaved} />
       <AttemptHistory grade={grade} />
 
       {grade.confidenceNotes && (

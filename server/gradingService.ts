@@ -1,5 +1,5 @@
 import { getTypedAnswerSystemPrompt, buildTypedAnswerUserPrompt } from '../prompts/loader';
-import type { RevisionGradingResult } from '@contract/types';
+import type { GraderUsage, RevisionGradingResult } from '@contract/types';
 import type { GradeTypedAnswerParams, GradingAttempt, ModelRequest } from './grading/types';
 import { DeadlineExceededError, GEMINI_REMOVED_MESSAGE, NO_API_KEY_MESSAGE } from './grading/errors';
 import { callWithRetry } from './grading/retry';
@@ -74,12 +74,15 @@ export async function gradeTypedAnswer(
     if (Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs);
     let signal: AbortSignal | undefined;
     let callStartedAt = Date.now();
+    let usage: GraderUsage | undefined;
     try {
       console.log(`[gradeTypedAnswer] ${params.subject} ${params.questionId}: grading with ${model}...`);
       const responseText = await callWithRetry(
         () => {
           callStartedAt = Date.now();
-          return call(request, (signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()))));
+          usage = undefined;
+          const counted = { ...request, onUsage: (used: GraderUsage) => void (usage = used) };
+          return call(counted, (signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()))));
         },
         options.retries ?? 2,
         options.retryBaseDelayMs ?? 2500,
@@ -94,7 +97,12 @@ export async function gradeTypedAnswer(
       if (!parsed || typeof parsed !== 'object') {
         throw new Error(`Model ${model} output was not valid structured JSON.`);
       }
-      return toGradingResult(parsed, params, responseText, { provider, model, durationMs });
+      return toGradingResult(parsed, params, responseText, {
+        provider,
+        model,
+        durationMs,
+        ...(usage ? { usage } : {}),
+      });
     } catch (err: any) {
       if (signal?.aborted || Date.now() >= deadline) throw new DeadlineExceededError(deadlineMs, { cause: err });
       lastError = err;

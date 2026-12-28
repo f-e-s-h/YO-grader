@@ -163,6 +163,7 @@ test('T1: the answer, task text, HVP and image count are kept; image data never 
     hvpVersion: 'Lopulliset',
     imageCount: 2,
     pageMaxScore: 6,
+    language: 'fi',
   });
   assert.ok(!JSON.stringify(result).includes('SECRET_IMAGE_BYTES'));
   assert.equal(toGradingResult({ score: 6 }, params, 'raw').submission!.imageCount, 0);
@@ -454,4 +455,9 @@ test('L10: a subtask without criteria counts as its own maximum in the total', (
   const wrongTotal = toGradingResult(withoutFirst, { ...task5, maxScore: 14 }, 'raw');
   assert.equal(wrongTotal.confidence, 'Medium');
   assert.match(wrongTotal.confidenceNotes!, /yhteensä 12 pisteen arvoiset, mutta maksimi on 14/);
+});
+
+test('T17: the math level and the language are kept for a regrade', () => {
+  const s = toGradingResult({ score: 6 }, { ...params, mathLevel: 'lyhyt', language: 'en' }, 'raw').submission!;
+  assert.deepEqual([s.mathLevel, s.language], ['lyhyt', 'en']);
 });

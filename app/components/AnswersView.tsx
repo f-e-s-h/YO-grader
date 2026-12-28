@@ -13,14 +13,16 @@ import {
   gradeDisplayTitle,
   gradeSubject,
   isFilterActive,
+  isUnsure,
 } from '../lib/grades';
+import { effectiveScore, isCorrected } from '@domain/correction';
 import { examPeriod, gradeName, subjectName } from '../lib/names';
 import { routeHash } from '../router';
 import { InlineText } from './InlineText';
 import { BackupControls } from './BackupControls';
 import { EmptyState } from './EmptyState';
 import { PointBlocks } from './PointBlocks';
-import { CARD, INPUT, LINK, PAGE_LEAD, PAGE_TITLE } from './ui';
+import { CARD, INPUT, LINK, PAGE_LEAD, PAGE_TITLE, TAG } from './ui';
 
 interface AnswersViewProps {
   grades: RevisionGradingResult[];
@@ -62,7 +64,7 @@ function FilterBar({
     for (const grade of grades) bySubject[gradeSubject(grade)]++;
     return bySubject;
   }, [grades]);
-  const lowCount = grades.filter((g) => g.confidence === 'Low').length;
+  const lowCount = grades.filter(isUnsure).length;
 
   return (
     <div role="search" aria-label={t.filters.label} className="flex flex-col gap-4">
@@ -136,7 +138,8 @@ function GradeRow({ grade, onDelete }: { grade: RevisionGradingResult; onDelete:
           <span className="truncate text-[19px] font-semibold">{name}</span>
           <span className="flex items-center gap-2 text-[15px] text-muted">
             {name !== numbered ? `${numbered}, ${date}` : date}
-            {grade.confidence === 'Low' && (
+            {isCorrected(grade) && <span className={TAG}>{t.grade.corrected}</span>}
+            {isUnsure(grade) && (
               <span className="inline-flex items-center gap-1 font-semibold text-ink">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.answers.lowConfidence}
@@ -147,7 +150,7 @@ function GradeRow({ grade, onDelete }: { grade: RevisionGradingResult; onDelete:
         <span className="flex shrink-0 items-center gap-4">
           {layout && <PointBlocks layout={layout} size="sm" />}
           <span className="min-w-[88px] whitespace-nowrap text-right font-semibold">
-            {formatPoints(grade.totalScore)} / {formatPoints(grade.maxScore)} p
+            {formatPoints(effectiveScore(grade))} / {formatPoints(grade.maxScore)} p
           </span>
         </span>
       </a>
