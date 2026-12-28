@@ -349,7 +349,7 @@ tandem item.
 | **Done** | L9, L10, L11, L12, L19, L20 (server) · S7, S10, S12 (domain) · U7 (app) · E4, X4 (extension) · T25 (all lanes; README, `.env.example` and setup texts in 0.5.0) |
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
-| **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background. Not confirmed on the real Valkolakki's dark theme) · PT8, PT6, PT4 (not measured: that needs PT7) |
+| **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background; PR #35: the panel takes Valkolakki's theme colours, checked on the real site in all seven themes. In the README) · PT8, PT6, PT4 (not measured: that needs PT7) |
 | **Next: the rest of Round 4** | U10 (below), then the README |
 | **After that** | Round 5: T12. Round 6: L14, L15, L17 |
 | **On hold** | PT7 until there are answers with trusted points, and PT5 until PT7 can measure it |

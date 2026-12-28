@@ -34,6 +34,7 @@ your own computer, which tells you what to practise next and which skills keep c
   2. [Practise what needs it most](#2-practise-what-needs-it-most)
   3. [Review your answers](#3-review-your-answers)
   4. [Track your skills](#4-track-your-skills)
+  5. [Change how it looks](#5-change-how-it-looks)
 - [How grading works](#how-grading-works)
 - [Your data and privacy](#your-data-and-privacy)
 - [Sharing with friends](#sharing-with-friends)
@@ -195,10 +196,13 @@ Space on it, to open it.
 Improved your answer? Click **Arvioi uudelleen** to grade it again. The new grade replaces the old one in the app.
 If you close and reopen the HVP, the last grade is shown again, marked if you've changed the answer since.
 
+The panel takes its colours from the theme you've picked in Valkolakki's own menu, **Teematin** (the palette icon in the
+top bar), from the white ones to the black **3am**. Switch the theme and an open panel changes with it.
+
 To change the language (suomi / English), right-click the extension's **YO ✓** icon and choose **Options**. It sets
 the language of the feedback, the panel and the Options page, and open panels switch at once, without a page reload.
-Feedback you already got stays in the language it was graded in. The same page has **Liike paneelissa** (Motion in the
-panel): how much the points animate when a grade arrives.
+Feedback you already got stays in the language it was graded in. How much the panel moves when a grade arrives is set in
+the app, see [Change how it looks](#5-change-how-it-looks).
 
 > [!TIP]
 > After you pull new code, run `npm run build:extension` again and click the reload ↻ icon on the extension in
@@ -217,9 +221,6 @@ needed first:
 Next to the queue are **Hallussa** (Mastered: tasks at 90 % or more), **Aineittain** (By subject: the average of your
 last five grades) and **Viimeksi arvioitu** (Recently graded). A grade that arrived since your last visit is shown at
 the top first.
-
-How much the pages move is up to you: the **Asennus** (Setup) page, linked in the header, has a **Liike** (Motion)
-setting with **Kaikki / Hillitty / Pois** (all / subtle / off). If your system asks to reduce motion, it is always off.
 
 ### 3. Review your answers
 
@@ -260,6 +261,22 @@ Open **Vastaukset** (Answers) in the header. New grades appear when you switch b
 - Click a row to see the exact tasks behind that skill.
 
 <img src="docs/images/skills.webp" alt="The Skills page: a progress chart per subject and the skills table, weakest skills first" width="820">
+
+### 5. Change how it looks
+
+**Ulkoasu** (Appearance) in the header opens a side panel. Changes show at once, and the browser remembers them.
+
+- **Väri** (Colour): **Oranssi**, **Sininen** or **Oma** (orange, blue or your own, picked on a slider).
+- **Tausta** (Background): **Vaalea**, **Sävytetty** or **Musta** (light, tinted or black). Tinted is a dark background in
+  your colour: warm brown with orange, navy with blue.
+- **Vaihda tietokoneen mukaan** (Follow your computer), on from the start: light while your computer is set to light, and
+  the dark background you picked last while it is set to dark. Picking a background yourself turns it off.
+- **Liike** (Motion): **Kaikki**, **Hillitty** or **Pois** (all, subtle or off). The grading panel on Valkolakki follows
+  it too. If your system asks to reduce motion, it is always off.
+
+The colour and background are for the app. The grading panel uses Valkolakki's theme instead, so it matches the exam page.
+
+<img src="docs/images/appearance.webp" alt="The Practice page on a tinted dark background, with the Appearance side panel open: colour, background and motion" width="820">
 
 <sub>The screenshots of the app use example grades.</sub>
 
@@ -539,7 +556,7 @@ grader couldn't read, or the preliminary (*Alustavat*) HVP being open instead of
 YO-grader/
 ├── app/                      React app (Vite root, with its index.html)
 │   ├── components/           The pages (Practice, Answers, one grade, Skills, Setup) and their parts
-│   ├── hooks/, lib/          Loading, updates and motion; pure helpers with tests
+│   ├── hooks/, lib/          Loading, updates, colours and motion; pure helpers with tests
 │   ├── i18n/                 Every UI text in Finnish and English
 │   └── fonts/                Finlandica, the app's typeface (SIL OFL 1.1)
 ├── server/
@@ -556,7 +573,7 @@ YO-grader/
 ├── shared/
 │   ├── contract/             Types shared by the app, the server and the extension
 │   └── domain/               Pure logic: skill lists and matching per subject, skill statistics, the practice
-│                             queue, point blocks, grouping by exam, LaTeX parsing
+│                             queue, point blocks, colours, grouping by exam, LaTeX parsing
 ├── extension/                Valkolakki browser extension and its build script (see extension/README.md)
 ├── tools/                    Repository tooling (npm run setup, lane check, test helpers)
 ├── data/                     Your grades (JSON, created on first start, not tracked by git)
