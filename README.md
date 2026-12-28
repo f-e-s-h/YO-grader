@@ -115,11 +115,6 @@ YO Grader grades answers with DeepSeek, so it needs a DeepSeek API key.
 
    `.env` is never committed to git, so your key stays on your computer.
 
-> [!NOTE]
-> **Google Gemini is benched.** A Gemini key in `.env` (`GEMINI_API_KEY="..."`) still works: next to a DeepSeek key it
-> is the backup, and alone it grades everything. It gets no new features, and the app only mentions it while its key is
-> set.
-
 ### 4. Start the app
 
 ```bash
@@ -293,7 +288,7 @@ The colour and background are for the app. The grading panel uses Valkolakki's t
 - **Careful, repeatable output.** The model answers at a low temperature and must return structured data, so every
   grade has points, criteria, feedback and skills in the same form.
 - **Retries.** If the AI service is busy, the app retries automatically, then falls back from DeepSeek Pro to DeepSeek
-  Flash (and then to Gemini, if you have set a Gemini key) before it gives up. A reply that was cut off also moves on
+  Flash before it gives up. A reply that was cut off also moves on
   to the next model.
 - **Time limit.** Grading stops after 3.5 minutes with "Grading took too long", so the panel never waits for a grade
   that won't come.
@@ -312,8 +307,7 @@ wrong.
 - **Stored on your computer.** Grades are saved in `data/revisions.json`, the latest grade for each task. There is
   no account and no database. Before each save, the previous good file is copied to `data/revisions.json.bak`.
 - **Sent to DeepSeek.** Each answer, its task text and the HVP go to DeepSeek's API, which stores what you send on
-  servers in China. If you have set a Gemini key and Gemini grades, they go to Google instead, which on the free tier
-  may use them to improve its products.
+  servers in China.
 - **Reachable only from your computer.** The app listens on `127.0.0.1` only, and only answers to the addresses
   `http://localhost:3000` and `http://127.0.0.1:3000` (any other host name gets a 403). Its API only answers its own
   page and the YO Grader extension (`EXTENSION_ID="*"` in `.env` would accept any extension). Other devices on your
@@ -564,7 +558,7 @@ YO-grader/
 │   ├── app.ts, routes/       The Express app and its routes (health, grade-answer, revisions)
 │   ├── gradingService.ts     Grades one answer: picks the models, retries, falls back, enforces the time limit
 │   ├── grading/              Retries, JSON clean-up and checks that turn the model's reply into a grade
-│   ├── providers/            Calls DeepSeek (Pro for text, Flash for screenshots); Gemini is benched
+│   ├── providers/            Calls DeepSeek (Pro for text, Flash for screenshots)
 │   ├── security.ts           Host and origin checks
 │   ├── update/               Self-update of the portable build: check, download, install, launcher, rollback
 │   └── storage.ts            Reads and writes data/revisions.json safely (one grade per task)

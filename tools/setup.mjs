@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const MIN_NODE_MAJOR = 20;
-export const KEY_NAMES = ['DEEPSEEK_API_KEY', 'GEMINI_API_KEY'];
+export const KEY_NAMES = ['DEEPSEEK_API_KEY'];
 
 /** The major version of a Node.js version string such as "v22.3.0" (NaN if it can't be read). */
 export function nodeMajor(version) {

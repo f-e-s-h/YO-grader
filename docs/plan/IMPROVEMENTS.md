@@ -350,7 +350,7 @@ tandem item.
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
 | **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background; PR #35: the panel takes Valkolakki's theme colours, checked on the real site in all seven themes. In the README) · PT8, PT6, PT4 (not measured: that needs PT7) |
-| **Next: the rest of Round 4** | U10 (below) and T25's exit: Gemini is removed |
+| **Done, the last part of Round 4** | U10 (below) and T25's exit: Gemini is removed |
 | **After that** | Rounds 5–11, in the order of the "Rounds" table: T12 first, then the daily sheet |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
@@ -362,7 +362,7 @@ L12's check runs in `server/sync/service.ts`, before `mergeRevisions`; `mergeRev
 The redesign (PR #23: the practice queue as the home page, point blocks, motion) was not in this plan. It changes the
 app and panel code that the references below point to, so find the code by name, not by line number.
 
-- **U10 P2 bug (read): old hints left in the app and one README.** Found while checking Round 3:
+- **U10 P2 bug (read), done: old hints left in the app and one README.** Found while checking Round 3:
   - app: the Setup page still tells the user to copy the extension's ID into `.env` (`setup.extension.idNote` in
     `app/i18n/fi.ts` and `en.ts`). Since L11 that isn't needed. Remove the tip and keep its second sentence (test the
     connection in the extension's options).
@@ -693,8 +693,8 @@ Pick from here when you want a feature; none of it fixes anything.
 | after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
 | 4, dark mode (done) | 1 (lanes `app` and `extension`), its own branch | U9, X6 |
 | 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 (done) |
-| before 5 | 1 (lanes `infra` + `contract`) | This plan's update, and contract 0.6.0: the shapes for T12, T13, T14, T16, T17, T21, T22 |
-| 4, last part | 1 (lanes `server`, `app`, `extension`, `infra`) | U10, and T25's exit: remove Gemini |
+| before 5 (done) | 1 (lanes `infra` + `contract`) | This plan's update, and contract 0.6.0: the shapes for T12, T13, T14, T16, T17, T21, T22 |
+| 4, last part (done) | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | U10, and T25's exit: remove Gemini |
 | 5 | 1 (lanes `server`, `app`, `infra`) | T12: API keys from the app, with a key test |
 | 6 | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
 | 7 | the two checks in T28, then a contract PR, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T28: task index |

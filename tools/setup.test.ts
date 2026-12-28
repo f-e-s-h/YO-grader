@@ -11,12 +11,11 @@ test('nodeMajor reads the major version', () => {
 });
 
 test('keysWithValues names the keys that have a value, never the values', () => {
-  assert.deepEqual(keysWithValues('DEEPSEEK_API_KEY=""\nGEMINI_API_KEY=""\nEXTENSION_ID=""'), []);
-  assert.deepEqual(keysWithValues('DEEPSEEK_API_KEY="sk-1"\r\nGEMINI_API_KEY=""'), ['DEEPSEEK_API_KEY']);
-  assert.deepEqual(keysWithValues("GEMINI_API_KEY='abc' # mine\nDEEPSEEK_API_KEY=sk-2"), [
-    'DEEPSEEK_API_KEY',
-    'GEMINI_API_KEY',
-  ]);
+  assert.deepEqual(keysWithValues('DEEPSEEK_API_KEY=""\nEXTENSION_ID=""'), []);
+  assert.deepEqual(keysWithValues('DEEPSEEK_API_KEY="sk-1"\r\nEXTENSION_ID=""'), ['DEEPSEEK_API_KEY']);
+  assert.deepEqual(keysWithValues("DEEPSEEK_API_KEY='abc' # mine"), ['DEEPSEEK_API_KEY']);
+  // T25: a Gemini key doesn't grade any more, so setup still asks for the DeepSeek one.
+  assert.deepEqual(keysWithValues('GEMINI_API_KEY="abc"'), []);
   assert.deepEqual(keysWithValues('# DEEPSEEK_API_KEY="sk-1"\nDEEPSEEK_API_KEY= # empty'), []);
   assert.deepEqual(keysWithValues('EXTENSION_ID="abc"'), []);
 });
