@@ -145,6 +145,7 @@ export const fi = {
     title: 'Ei vielä arvioituja vastauksia',
     intro: 'Valkolakki.comin YO Grader -laajennuksella tehdyt arviot näkyvät täällä:',
     steps: (install: Install) => [
+      'Lisää DeepSeek-avaimesi **Asennus**-sivulla (linkki yläpalkissa).',
       byInstall(install, {
         portable: 'Lataa YO Grader -kansion alikansio `extension` selaimeen sivulla `chrome://extensions`.',
         source:
@@ -181,14 +182,31 @@ export const fi = {
     },
     providers: {
       title: 'API-avaimet',
-      intro: 'Näytetään vain, onko avain asetettu, ei koskaan itse avainta.',
-      yes: 'Asetettu',
-      no: 'Ei asetettu',
-      unknown: 'Ei tiedossa',
-      note: {
-        none: 'DeepSeek-avainta ei ole asetettu, joten arviointi ei toimi. Lisää `DEEPSEEK_API_KEY` tiedostoon `.env` ja käynnistä sovellus uudelleen.',
-        deepseek: 'DeepSeek arvioi vastaukset.',
-      },
+      intro: 'Avain tallentuu vain tälle koneelle (`.env`), eikä sitä näytetä tallennuksen jälkeen.',
+      yes: 'Avain asetettu',
+      no: 'Ei avainta',
+      none: 'Arviointi tarvitsee DeepSeek-avaimen. Lisää se alle: avain toimii heti, ilman uudelleenkäynnistystä.',
+      needsServer: 'Avaimen voi lisätä, kun palvelin vastaa.',
+      addLabel: 'API-avain',
+      replaceLabel: 'Vaihda avain',
+      save: 'Tallenna ja testaa',
+      saving: 'Tallennetaan…',
+      test: 'Testaa',
+      testing: 'Testataan…',
+      remove: 'Poista',
+      confirmRemove: 'Poistetaanko DeepSeek-avain tältä koneelta? Arviointi ei toimi ilman avainta.',
+      where: 'Avaimen saat osoitteesta',
+      works: (balance?: string) => (balance ? `Avain toimii. Saldoa on ${balance}.` : 'Avain toimii.'),
+      low: (balance: string) =>
+        `Avain toimii, mutta saldoa on enää ${balance}. Lisää saldoa osoitteessa \`platform.deepseek.com/top_up\`.`,
+      invalid: 'DeepSeek ei hyväksy avainta. Tarkista, että kopioit sen kokonaan, ja tallenna se uudelleen.',
+      noBalance: 'Avain on oikein, mutta saldo on loppu. Lisää saldoa osoitteessa `platform.deepseek.com/top_up`.',
+      unreachable: 'Avainta ei voitu testata, koska DeepSeek ei vastannut. Tarkista verkkoyhteys ja testaa uudelleen.',
+      fromEnvironment:
+        'Avain on asetettu myös tämän koneen ympäristömuuttujaan `DEEPSEEK_API_KEY`, joka ohittaa tähän tallennetun avaimen, kun YO Grader käynnistyy uudelleen. Vaihda tai poista avain sieltä.',
+      rejected:
+        'Tämä ei näytä API-avaimelta. Kopioi pelkkä avain, ilman välilyöntejä, lainausmerkkejä ja rivinvaihtoja.',
+      failed: (error: string) => `Ei onnistunut: ${error}`,
     },
     sync: {
       title: 'Synkronointi toiselle koneelle',

@@ -9,7 +9,7 @@ refresh work):
 | `#/answers`      | **Answers**: every saved grade, grouped by Valkolakki exam, newest exam first. Search box, subject chips and a "low confidence only" toggle. Delete hides a grade at once and sends the DELETE after 6 s unless Undo is pressed. **Export** downloads every grade as a backup file (`GET /api/export`); **Import** sends one back (`POST /api/import`) and shows how many grades were added, replaced and kept. |
 | `#/answers/<id>` | One grade: the score as a number and point blocks (one square per point, grouped by HVP criterion), the HVP checklist, what was correct, where points were lost (with a readable error type) and the model approach. Grades made from Round 2 on also show collapsible **Your answer**, **Task** and **HVP** sections, a badge with the model that graded, and, after a regrade, "Attempt N" with the points history and a sparkline. An unknown id shows "Grade not found". |
 | `#/skills`       | **Skills**: a progress chart per subject (each grade's result and a rolling average) and per-subject skill statistics computed from the grades' skill tags, with a trend arrow per skill. The subject chips filter the whole page, the count of graded answers included. Skills without data are behind "Show N skills without data". |
-| `#/setup`        | **Setup check** (the **Asennus** / Setup link in the header, also linked from the empty state and the load error): the server's version, whether the DeepSeek key is set (yes / no only, from `GET /api/health`), **Updates** (T11), sync and how to connect the extension. Works even when the grades fail to load. |
+| `#/setup`        | **Setup check** (the **Asennus** / Setup link in the header, also linked from the empty state and the load error): the server's version, **API keys** (T12: save, test, replace or remove the DeepSeek key, with its balance; the key itself never comes back from the server), **Updates** (T11), sync and how to connect the extension. Works even when the grades fail to load. |
 
 **Updates (T11, portable build only).** A bar under the header (`UpdateBanner`) shows one of: a new version is
 available (**Päivitä nyt** / Update now, **Mitä uutta** / What's new), a fix is downloaded and installs at the next
@@ -63,7 +63,7 @@ only (`<LatexText rich={false}>`).
   (`root: 'app'`). Edits hot-reload.
 - `npm run build` builds the app into `dist/` (and the server into `dist/server.cjs`); `npm start` serves it.
 - The app talks to the server through `/api/revisions` (list, `DELETE /api/revisions/:id`), `/api/export`,
-  `/api/import`, `/api/health`, `/api/sync*` and `/api/update*`. Types come from `@contract/types`.
+  `/api/import`, `/api/health*`, `/api/settings/api-keys`, `/api/sync*` and `/api/update*`. Types come from `@contract/types`.
 
 ## Layout
 
@@ -75,7 +75,7 @@ only (`<LatexText rich={false}>`).
 | `i18n/fi.ts`, `i18n/en.ts`    | Every UI string (Finnish is the default); `I18nProvider`, `useI18n` |
 | `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus   |
 | `hooks/usePendingDeletes.ts`  | Delete with Undo (DELETE after `UNDO_DELAY_MS`)                 |
-| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the number by a trend arrow (`trend.ts`), names of grades and exams in the UI language (`names.ts`; skills are named by `skillLabel` from `@domain/skills`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`), the look (`look.ts`: saving, following the system, putting the colours on the page) |
+| `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the API key calls and balance texts (`apiKeys.ts`), the number by a trend arrow (`trend.ts`), names of grades and exams in the UI language (`names.ts`; skills are named by `skillLabel` from `@domain/skills`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`), the look (`look.ts`: saving, following the system, putting the colours on the page) |
 | `hooks/useMotion.tsx`         | `MotionProvider` and `useMotion`: the motion setting, the system's Reduce motion, `data-motion` on `<html>` |
 | `hooks/useLook.tsx`           | `LookProvider` and `useLook`: colour, background and following the system; tells the extension |
 | `hooks/useAnimatedList.ts`    | Keeps leaving rows for their fold-out; `useDelayedValue` (the queue waits for a landing) |
@@ -94,6 +94,7 @@ only (`<LatexText rich={false}>`).
 | `components/SyncCard.tsx`     | The Setup page's sync card: Google Drive folder buttons, computers, Sync now (`lib/sync.ts`) |
 | `components/ReportProblem.tsx` | Copy debug info and Report a problem on a grade (`lib/clipboard.ts`, `lib/bugReport.ts`) |
 | `components/SetupView.tsx`    | The Setup check page                                            |
+| `components/ApiKeysCard.tsx`  | The API keys card on it (T12)                                   |
 | `components/UpdateBanner.tsx`, `components/UpdatesCard.tsx` | T11: the update bar under the header and the Setup page's Updates card |
 | `hooks/useUpdater.ts`         | T11: update status, polling while busy, install / go back with the wait for the restart |
 | `lib/update.ts`               | T11: reading `UpdateResponse`, `bannerFor` (which bar to show), `waitForVersion`, `shortNotes` |
