@@ -138,6 +138,7 @@ function fakeChrome({
     job: { status: 'processing', elapsedSeconds: 3 } as any,
     byTaskPaths: [] as string[],
     reports: [] as any[],
+    taskIndex: [] as any[],
     session,
     local,
     down: false, // true: the YO Grader server isn't running
@@ -191,6 +192,10 @@ function fakeChrome({
         if (method === 'POST' && path === '/api/grade-answer') {
           w.__yo.posts.push(body);
           return { ok: true, status: 202, json: { jobId: 'job-1' }, serverUrl: 'http://localhost:3000' };
+        }
+        if (method === 'POST' && path === '/api/task-index') {
+          w.__yo.taskIndex.push(body);
+          return { ok: true, status: 202, json: { success: true, state: 'labelling' }, serverUrl: '' };
         }
         if (method === 'POST' && path === '/api/bug-report') {
           w.__yo.reports.push(body);
@@ -973,4 +978,33 @@ test('T11: "Test connection" says when the YO Grader folder has a newer extensio
   const { status: fresh } = await testConnection('fi', health, '0.4.2');
   assert.equal(fresh.kind, 'ok');
   assert.doesNotMatch(fresh.text, /0\.4\.1/);
+});
+
+test('T28: an opened exam is sent once with its tasks; again at the next opened HVP when the server was down', async () => {
+  const { page } = await openChemistry('fi');
+  const sent = () => page.evaluate(() => (window as any).__yo.taskIndex);
+  const toggle = (open: boolean) =>
+    page.evaluate((open: boolean) => {
+      document.querySelector('.e-grading-instruction')!.classList.toggle('e-grading-instruction--open', open);
+    }, open);
+  await page.evaluate(() => ((window as any).__yo.down = true));
+  await page.waitForTimeout(2600);
+  assert.deepEqual(await sent(), []);
+  await page.evaluate(() => ((window as any).__yo.down = false));
+  await toggle(false);
+  await page.locator('[data-yo-grader]').waitFor({ state: 'detached' });
+  await toggle(true);
+  await page.waitForFunction(() => (window as any).__yo.taskIndex.length > 0, null, { timeout: 5000 });
+  const [body] = await sent();
+  assert.equal(body.examKey, 'valkolakki:kemia/kevat-2025');
+  assert.equal(body.subject, 'chemistry');
+  assert.equal(body.tasks[0].taskId, '2.1');
+  assert.ok(body.tasks[0].text.length > 50);
+  assert.ok(!JSON.stringify(body).includes('hvpText'));
+  // A change on the page doesn't send it again.
+  await toggle(false);
+  await toggle(true);
+  await page.waitForTimeout(2600);
+  assert.equal((await sent()).length, 1);
+  await page.close();
 });

@@ -1,5 +1,5 @@
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import type { RevisionGradingResult } from '@contract/types';
+import type { RevisionGradingResult, TaskIndexEntry } from '@contract/types';
 import { formatPoints } from '@domain/grades';
 import { gradePointBlocks } from '@domain/pointBlocks';
 import { valkolakkiTaskKey } from '@domain/attempts';
@@ -401,7 +401,7 @@ function Recent({ grades }: { grades: RevisionGradingResult[] }) {
 }
 
 /** The home page: what to practise next, most needed first, with a short summary on the side. */
-export function PracticeView({ grades }: { grades: RevisionGradingResult[] }) {
+export function PracticeView({ grades, index }: { grades: RevisionGradingResult[]; index: TaskIndexEntry[] }) {
   const { t } = useI18n();
   const { level } = useMotion();
   const fresh = useFreshGrade(grades);
@@ -415,7 +415,7 @@ export function PracticeView({ grades }: { grades: RevisionGradingResult[] }) {
   }, [fresh, level]);
   const settled = useDelayedValue(grades, pause);
   const today = useToday();
-  const sheet = useMemo(() => todaysSheet(settled, new Date(today)), [settled, today]);
+  const sheet = useMemo(() => todaysSheet(settled, index, new Date(today)), [settled, index, today]);
   useEffect(() => rememberSheet(sheet, new Date(today)), [sheet, today]);
   const schedule = useMemo(() => practiceSchedule(settled, new Date(today)), [settled, today]);
   // A task on today's sheet isn't listed twice.

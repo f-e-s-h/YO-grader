@@ -17,6 +17,8 @@ An Express server that grades one typed answer at a time and stores the grades. 
 | `GET /api/export`                                    | Every grade as an `ExportFile` download (`yo-grader-backup-<date>.json`)                 |
 | `POST /api/import`                                   | Body: an `ExportFile`. Merges by id; replies `{ success, added, replaced, kept }`        |
 | `GET /api/sync`, `POST /api/sync/enable` / `now` / `disable` | Sync between computers (`SyncResponse`); `enable` takes `{ folder }`, 400 when it is missing |
+| `POST /api/task-index`                               | Body: `TaskIndexRequest`, the tasks of an opened exam. `200` when all are in the index, else `202` while DeepSeek labels the new ones in the background; `503` without a key (T28) |
+| `GET /api/task-index`                                | `{ success, entries }`: every task of the opened exams with its skill (T28)              |
 | `POST /api/bug-report`                               | Body: `BugReportRequest`. Appends the note and the grade's debug info to `data/bug-reports.txt`; replies `{ success, reportText, file }` |
 | `GET /api/update`, `POST /api/update/check`          | Self-update status (`UpdateResponse`); `check` asks GitHub now (T11)                      |
 | `POST /api/update/install` / `rollback`              | Restarts into the downloaded version, or back to the previous one. `409` while a grade is running, `400` when there is nothing to install or go back to |
@@ -55,6 +57,14 @@ Errors on `/api/*` are always JSON (`{ success: false, error }`). A request body
   every computer), so another installed extension can't read the grades or grade on your API key (L11). A developer
   who re-keys the extension sets its ID here, or `*` to accept any extension. Restart the server after changing it.
   The startup log says which applies (`describeExtensionAccess`).
+
+## Task index (T28)
+
+The extension posts the tasks of each exam that is opened. `taskIndex/labelTasks.ts` asks DeepSeek Flash for one skill per
+task, in one request without the reasoning step (`ModelRequest.quick`), and only for tasks not in the index yet. The result
+is in `data/task-index.json`: no task text, `skills: []` when no single skill fits or the model names an unknown one. A
+failed request saves nothing, and the exam is labelled the next time it is posted. The file isn't in sync or backups; when
+it is unreadable it starts over, since opening an exam rebuilds it.
 
 ## Grading
 

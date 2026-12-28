@@ -58,3 +58,13 @@ test('L7: a DeepSeek HTTP error carries its status and Retry-After', async () =>
     return true;
   });
 });
+
+test('T28: only a quick request turns the reasoning off; grading keeps it high', async () => {
+  process.env.DEEPSEEK_API_KEY = 'test-key';
+  const calls = stubFetch({ choices: [{ finish_reason: 'stop', message: { content: '{}' } }] });
+  await callDeepSeek('deepseek-flash', request);
+  await callDeepSeek('deepseek-flash', { ...request, quick: true });
+  const [graded, quick] = calls.map((c) => JSON.parse(String(c.init?.body)));
+  assert.deepEqual([graded.reasoning_effort, graded.thinking], ['high', undefined]);
+  assert.deepEqual([quick.reasoning_effort, quick.thinking], [undefined, { type: 'disabled' }]);
+});

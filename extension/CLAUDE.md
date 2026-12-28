@@ -32,6 +32,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `src/restore.ts`: T5, restoring a grade from `GET /api/revisions/by-task` when the session cache has none, and
   the stale check against the grade's `submission`. `skippedImages` (E4) is how many screenshots a saved grade was made
   without: the `[kuva N]` marks in its answer minus `imageCount`. A skipped one is shown, not counted as a change.
+- `src/taskIndex.ts`: T28. Two seconds after the exam has drawn, posts its tasks (`extractTaskIndex`) once, silently. When
+  that failed, the next opened HVP tries again.
 - `src/images.ts` / `src/imagePlan.ts`: screenshot shrinking before sending; keep the decisions in the pure
   `imagePlan.ts` (node-tested). `loadImages` returns the images and how many were `skipped`.
 - `src/startHint.ts`: X4. `installKind` from the last `/api/health` (seen by the background's update check or Options'

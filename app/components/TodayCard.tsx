@@ -4,15 +4,16 @@ import { DailySheetItem, sheetMinutes } from '@domain/dailySheet';
 import { formatPoints } from '@domain/grades';
 import { skillLabel } from '@domain/skills';
 import { useI18n } from '../i18n/I18nProvider';
-import { gradeContext, gradeName } from '../lib/names';
+import { gradeContext, gradeName, taskContext } from '../lib/names';
 import { routeHash } from '../router';
 import { ExternalLink } from './ExternalLink';
-import { BADGE, BADGE_FILLED, BADGE_OUTLINE, CARD, CTA, LINK, SECTION_TITLE } from './ui';
+import { BADGE, BADGE_FILLED, BADGE_OUTLINE, CARD, CTA, LINK, SECTION_TITLE, TAG } from './ui';
 
 function TodayRow({ item, position, next }: { item: DailySheetItem; position: number; next: boolean }) {
   const { t, language } = useI18n();
   const { grade, done } = item;
-  const points = `${formatPoints(grade.totalScore)} / ${formatPoints(grade.maxScore)} p`;
+  // T28: a new task has no grade yet, so its name is its number, and the line under it only the exam.
+  const context = grade ? gradeContext(grade, t) : taskContext({ ...item, taskId: undefined }, t);
   return (
     <li className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-4 border-t border-line py-4">
       <span className={`${BADGE} ${done ? BADGE_FILLED : BADGE_OUTLINE}`}>
@@ -20,13 +21,19 @@ function TodayRow({ item, position, next }: { item: DailySheetItem; position: nu
       </span>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
-          <h3 className="m-0 text-[19px] leading-[1.3] font-semibold">{gradeName(grade, t)}</h3>
+          <h3 className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[19px] leading-[1.3] font-semibold">
+            {grade ? gradeName(grade, t) : t.grade.task(item.taskId)}
+            {!grade && <span className={`${TAG} font-normal`}>{t.today.new}</span>}
+          </h3>
           <span className="text-ink-2">
-            {gradeContext(grade, t)}. {done ? `${points}.` : t.today.points(formatPoints(item.points))}
+            {context}.{' '}
+            {done && grade
+              ? `${formatPoints(grade.totalScore)} / ${formatPoints(grade.maxScore)} p.`
+              : t.today.points(formatPoints(item.points))}
             {done && item.skill && ` ${skillLabel(item.skill, language)}.`}
           </span>
         </div>
-        {done ? (
+        {done && grade ? (
           <a href={routeHash({ page: 'grade', id: grade.id })} className={LINK}>
             {t.practice.openGrade}
           </a>
@@ -41,7 +48,7 @@ function TodayRow({ item, position, next }: { item: DailySheetItem; position: nu
 }
 
 /**
- * T27: today's sheet at the top of the home page: a few real tasks to do again, with the page's one coloured button on
+ * T27: today's sheet at the top of the home page: a few real tasks to do again or, from an exam that has been opened, for the first time (T28), with the page's one coloured button on
  * the next one. A grade made today ticks its task. What a task trains stays hidden until then, since recognising the
  * method is part of the exercise; only the practice queue names skills beforehand.
  */

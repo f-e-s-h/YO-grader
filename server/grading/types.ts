@@ -28,6 +28,8 @@ export interface ModelRequest {
   systemInstruction: string;
   userPrompt: string;
   images: TypedAnswerImage[];
+  /** T28: answer without the model's reasoning step: seconds instead of minutes. Not for grading. */
+  quick?: boolean;
 }
 
 export type ProviderName = 'DeepSeek';
