@@ -663,3 +663,45 @@ test('T17: regrade grades the saved answer again and replaces the grade; never w
   const ids = (await store.getRevisions()).map((r) => r.id);
   assert.deepEqual(ids.sort(), ['g2', 'images', 'old']);
 });
+
+test('T21: GET /api/events tells the page about every change to the grades, a sync merge included, without their data', async () => {
+  const { store } = tempStore('[]');
+  const syncStateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yo-grader-sync-state-')), 'sync.json');
+  const server = http.createServer(createApp({ port: 3000, store, syncStateFile }));
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const open = (headers: Record<string, string> = {}) =>
+    new Promise<http.IncomingMessage>((resolve, reject) =>
+      http
+        .get({ host: '127.0.0.1', port, path: '/api/events', headers: { host: 'localhost:3000', ...headers } }, resolve)
+        .on('error', reject)
+    );
+  const stream = await open();
+  assert.equal(stream.statusCode, 200);
+  assert.match(String(stream.headers['content-type']), /^text\/event-stream/);
+  let text = '';
+  stream.setEncoding('utf8').on('data', (chunk) => (text += chunk));
+  const events = () => (text.match(/^event: revisions-changed$/gm) ?? []).length;
+  const until = async (count: number) => {
+    for (let i = 0; i < 200 && events() < count; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(events(), count);
+  };
+
+  const grade = { id: 'g1', totalScore: 1, maxScore: 6, createdAt: '2026-10-01T00:00:00Z', tasks: [] } as never;
+  await store.saveRevision(grade);
+  await until(1);
+  // What the sync service calls with the other computer's grades; null means nothing changed.
+  await store.update((grades) => [...grades, { ...(grade as object), id: 'g2' } as never]);
+  await until(2);
+  await store.update(() => null);
+  assert.equal(await store.deleteRevision('nope'), false);
+  await store.deleteRevision('g1');
+  await until(3);
+  assert.doesNotMatch(text, /g1|g2|totalScore/);
+
+  const other = await open({ origin: 'https://example.com' });
+  assert.equal(other.statusCode, 403);
+  other.destroy();
+  stream.destroy();
+});

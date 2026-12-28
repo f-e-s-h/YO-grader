@@ -135,6 +135,8 @@ export interface RevisionStore {
   update(
     change: (revisions: RevisionGradingResult[]) => RevisionGradingResult[] | null
   ): Promise<RevisionGradingResult[] | null>;
+  /** T21: calls `listener` after every write that changed the saved grades. Returns a function that stops it. */
+  onChanged(listener: () => void): () => void;
 }
 
 /**
@@ -149,6 +151,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
   const displayPath = (relative && !relative.startsWith('..') ? relative : filePath).split(path.sep).join('/');
   let writeQueue: Promise<unknown> = Promise.resolve();
   let tempCounter = 0;
+  const listeners = new Set<() => void>();
 
   /** The stored grades as they are on disk; [] when the file doesn't exist yet or is empty. */
   async function readRaw(): Promise<RevisionGradingResult[]> {
@@ -184,6 +187,7 @@ export function createRevisionStore(filePath: string): RevisionStore {
       await fs.promises.rm(tempPath, { force: true }).catch(() => {});
       throw error;
     }
+    for (const listener of listeners) listener();
   }
 
   /** Runs read-modify-write steps one at a time, so two saves can't lose each other's grade. */
@@ -288,7 +292,12 @@ export function createRevisionStore(filePath: string): RevisionStore {
     });
   }
 
-  return { getRevisions, saveRevision, deleteRevision, importRevisions, setCorrection, update };
+  function onChanged(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  }
+
+  return { getRevisions, saveRevision, deleteRevision, importRevisions, setCorrection, update, onChanged };
 }
 
 /** data/revisions.json, relative to the working directory (gitignored; created by the first save). */

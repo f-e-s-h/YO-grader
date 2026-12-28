@@ -4,7 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RevisionGradingResult } from '@contract/types';
-import { EMPTY_FILTER, filterGrades, gradeDisplayTitle, gradesInSubject, isFilterActive } from './grades';
+import {
+  EMPTY_FILTER,
+  filterFromQuery,
+  filterGrades,
+  filterToQuery,
+  gradeDisplayTitle,
+  gradesInSubject,
+  isFilterActive,
+  neighbours,
+} from './grades';
 import { fi } from '../i18n/fi';
 import { en } from '../i18n/en';
 
@@ -97,4 +106,41 @@ test('filterGrades: search looks at the title, the exam and the feedback, case-i
   assert.deepEqual(search('induktio'), [base.id, 'nosubject'], 'model feedback');
   assert.deepEqual(search('  Yksiköt   PUUTTUVAT '), ['phys'], 'whitespace and case are ignored');
   assert.deepEqual(search('kemia yksiköt'), [], 'a phrase, not separate words');
+});
+
+test('U8: a filter survives the address, and junk in the address is ignored', () => {
+  assert.equal(filterToQuery(EMPTY_FILTER), '');
+  for (const filter of [
+    EMPTY_FILTER,
+    { subject: 'physics' as const, lowConfidenceOnly: true, query: 'tehtävä 3 & kitka ' },
+    { ...EMPTY_FILTER, query: '#1 ? 100 %' },
+  ])
+    assert.deepEqual(filterFromQuery(filterToQuery(filter)), filter);
+  assert.equal(filterToQuery({ subject: 'physics', lowConfidenceOnly: false, query: '' }), 'subject=physics');
+  assert.deepEqual(filterFromQuery('subject=biology&low=yes&x=%E0%A4%A'), EMPTY_FILTER);
+  assert.deepEqual(filterFromQuery(undefined), EMPTY_FILTER);
+});
+
+test('U8: previous and next go by task number inside one exam', () => {
+  const exam = (id: string, taskId: string, examKey?: string) => grade(id, { examKey }, { taskId });
+  const physics = 'valkolakki:fysiikka/syksy-2025';
+  const list = [
+    exam('ten', '10', physics),
+    exam('two', '2', physics),
+    exam('one', '1', physics),
+    exam('other', '3', 'valkolakki:kemia/syksy-2025'),
+    exam('loose', '3'),
+  ];
+  const ids = (id: string) => {
+    const { previous, next } = neighbours(
+      list,
+      list.find((g) => g.id === id)!
+    );
+    return [previous?.id, next?.id];
+  };
+  assert.deepEqual(ids('one'), [undefined, 'two']);
+  assert.deepEqual(ids('two'), ['one', 'ten']);
+  assert.deepEqual(ids('ten'), ['two', undefined]);
+  assert.deepEqual(ids('other'), [undefined, undefined]);
+  assert.deepEqual(ids('loose'), [undefined, undefined]);
 });

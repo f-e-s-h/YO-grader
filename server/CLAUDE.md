@@ -27,6 +27,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - Corrections (T13): `setCorrection` in `storage.ts` always moves `updatedAt` past the last change, and `changedAt` decides which
   copy of a grade is newer, in sync and in an import. A replaced grade's attempt keeps its corrected score, its cost (T16) and
   whether the answer changed (T22, `carryAttempts`).
+- `routes/events.ts` (T21): `GET /api/events`. The store's `onChanged` fires after every write, a sync merge included, so a
+  new way to change grades needs nothing more as long as it goes through the store.
 - `providers/deepseekPrices.ts` (T16): the price list, copied from DeepSeek's page with its date. Never guess a price.
 - `taskIndex/` (T28): `labelTasks.ts` (one DeepSeek request per exam, `quick`), `store.ts` (`data/task-index.json`, never
   a task's text). `routes/taskIndex.ts` checks the request and labels each exam once at a time. Tests pass their own `label`.

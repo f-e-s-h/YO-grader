@@ -1,13 +1,15 @@
 import { RefObject, useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import { Language, LANGUAGES } from '../i18n/language';
-import { routeHash } from '../router';
+import { Route, routeHash } from '../router';
 import { APPEARANCE_PANEL_ID } from './AppearancePanel';
 
 export type NavigationPage = 'practice' | 'answers' | 'skills' | 'setup';
 
 interface NavigationProps {
   currentPage: NavigationPage;
+  /** The Answers page with its current filters (U8). */
+  answers: Extract<Route, { page: 'answers' }>;
   /** Whether the Appearance panel is open. */
   appearanceOpen: boolean;
   onToggleAppearance: () => void;
@@ -56,7 +58,13 @@ function useScrolled(): boolean {
   return scrolled;
 }
 
-export function Navigation({ currentPage, appearanceOpen, onToggleAppearance, appearanceButton }: NavigationProps) {
+export function Navigation({
+  currentPage,
+  answers,
+  appearanceOpen,
+  onToggleAppearance,
+  appearanceButton,
+}: NavigationProps) {
   const { t } = useI18n();
   const scrolled = useScrolled();
   const pages: { id: Exclude<NavigationPage, 'setup'>; label: string }[] = [
@@ -84,7 +92,7 @@ export function Navigation({ currentPage, appearanceOpen, onToggleAppearance, ap
               <a
                 key={page.id}
                 id={`nav-${page.id}`}
-                href={routeHash({ page: page.id })}
+                href={routeHash(page.id === 'answers' ? answers : { page: page.id })}
                 aria-current={active ? 'page' : undefined}
                 style={{ width: TAB_WIDTH }}
                 className={`flex items-center justify-center text-[17px] no-underline ${

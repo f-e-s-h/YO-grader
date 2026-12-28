@@ -6,7 +6,15 @@
  * It only reads the page: it never calls Valkolakki's API or changes answers.
  * Requests to the YO Grader server go through the background worker (see background.ts).
  */
-import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
+import {
+  SELECTORS,
+  ExamInfo,
+  ExtractedTask,
+  detectExam,
+  extractTask,
+  hasAnswer,
+  isGradingInstructionOpen,
+} from './extract';
 import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
@@ -30,6 +38,7 @@ const MESSAGES = {
     empty: 'Vastaus on tyhjä: ei arvioitavaa.',
     timeout: 'Arviointi kesti liian kauan. Yritä uudelleen.',
     cancelled: 'Arviointi peruttu.',
+    queued: 'Jonossa: arvioidaan, kun edelliset tehtävät ovat valmiit.',
     cancelledAfterSend:
       'Arviointi peruttu. Palvelin voi silti saada arvion valmiiksi ja tallentaa sen YO Graderiin (Vastaukset-sivulle).',
     serverDown: (url: string, start: string) =>
@@ -45,6 +54,7 @@ const MESSAGES = {
     empty: 'The answer is empty: nothing to grade.',
     timeout: 'Grading took too long. Try again.',
     cancelled: 'Grading cancelled.',
+    queued: 'Waiting: graded once the tasks before it are done.',
     cancelledAfterSend:
       'Grading cancelled. The server may still finish this grade and save it in YO Grader (on the Answers page).',
     serverDown: (url: string, start: string) =>
@@ -75,6 +85,12 @@ const unreadableEquations = (n: number): Localized => ({
 const panels = new Map<Element, PanelHandle>();
 /** The running grade of each panel, so Cancel (or a new grade) can stop its polling. */
 const running = new WeakMap<PanelHandle, AbortController>();
+/** The input (`cacheKeys().exact`) of the grade each panel shows, unless the answer had changed since. */
+const shownInput = new WeakMap<PanelHandle, string>();
+/** Starts a panel's grading, for `gradeAll`. */
+const starters = new WeakMap<PanelHandle, () => Promise<'unreachable' | void>>();
+/** X7: the HVP blocks still to be graded by "Grade all open tasks", in page order; null when it isn't running. */
+let queue: Element[] | null = null;
 let settings: Settings = { ...DEFAULT_SETTINGS };
 
 function send<T>(message: ExtensionMessage): Promise<T> {
@@ -149,7 +165,13 @@ const sendReport: ReportHandler = async ({ note, revisionId, error }) => {
   return { ok: true, reportText: String(res.json.reportText), file: String(res.json.file || 'data/bug-reports.txt') };
 };
 
-async function grade(gradingInstruction: Element, panel: PanelHandle, signal: AbortSignal, onSent: () => void) {
+/** Resolves to 'unreachable' when no other answer can be graded now either: no server, or this script was cut off. */
+async function grade(
+  gradingInstruction: Element,
+  panel: PanelHandle,
+  signal: AbortSignal,
+  onSent: () => void
+): Promise<'unreachable' | void> {
   const language = settings.language;
   const exam = detectExam(document, location.href);
   const task = extractTask(gradingInstruction);
@@ -157,11 +179,16 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
   if (!task.hvpText) return panel.showError(msg('noHvp'));
   // A grade without the equations would be wrong (and saved), so don't send a partial answer.
   if (task.unreadableEquations > 0) return panel.showError(unreadableEquations(task.unreadableEquations));
-  if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
+  if (!hasAnswer(task)) return panel.showError(msg('empty'));
 
   const showServerDown = async (url: string) => {
     const message = await serverDown(url);
     if (!signal.aborted) panel.showError(message);
+    return 'unreachable' as const;
+  };
+  const showReloaded = () => {
+    panel.showError(msg('reloaded'));
+    return 'unreachable' as const;
   };
 
   panel.showLoading(msg('collecting'), undefined, task.maxScore);
@@ -190,7 +217,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
     },
   });
   if (signal.aborted) return;
-  if (start.extensionReloaded) return panel.showError(msg('reloaded'));
+  if (start.extensionReloaded) return showReloaded();
   if (start.networkError) return showServerDown(start.serverUrl);
   if (!start.ok || !start.json?.jobId) return panel.showError(start.json?.error || `HTTP ${start.status}`);
 
@@ -203,7 +230,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
       path: `/api/grade-answer/status/${encodeURIComponent(start.json.jobId)}`,
     });
     if (signal.aborted) return;
-    if (status.extensionReloaded) return panel.showError(msg('reloaded'));
+    if (status.extensionReloaded) return showReloaded();
     if (status.networkError) return showServerDown(status.serverUrl);
     const job = status.json || {};
     if (job.status === 'completed' && job.revision) {
@@ -212,6 +239,7 @@ async function grade(gradingInstruction: Element, panel: PanelHandle, signal: Ab
       await send({ type: 'cache-set', key: keys.exact, value: revision });
       await send({ type: 'cache-set', key: keys.latest, value: revision });
       if (signal.aborted) return;
+      shownInput.set(panel, keys.exact);
       return panel.showResult(revision, { landing: 'signature', skippedImages: skipped });
     }
     if (job.status === 'failed' || !status.ok) return panel.showError(job.error || `HTTP ${status.status}`);
@@ -231,7 +259,11 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   const keys = cacheKeys(exam, task);
   const exact = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.exact });
   // A grade started meanwhile wins over the cached one.
-  if (exact) return running.has(panel) || panel.showResult(exact, { skippedImages: skippedImages(exact) });
+  if (exact) {
+    if (running.has(panel)) return;
+    shownInput.set(panel, keys.exact);
+    return panel.showResult(exact, { skippedImages: skippedImages(exact) });
+  }
   const latest = await send<RevisionGradingResult | null>({ type: 'cache-get', key: keys.latest });
   if (latest)
     return running.has(panel) || panel.showResult(latest, { stale: true, skippedImages: skippedImages(latest) });
@@ -248,7 +280,9 @@ async function restoreCachedResult(gradingInstruction: Element, panel: PanelHand
   });
   await send({ type: 'cache-set', key: keys.latest, value: revision });
   if (!stale) await send({ type: 'cache-set', key: keys.exact, value: revision });
-  if (!running.has(panel)) panel.showResult(revision, { stale, skippedImages: skippedImages(revision) });
+  if (running.has(panel)) return;
+  if (!stale) shownInput.set(panel, keys.exact);
+  panel.showResult(revision, { stale, skippedImages: skippedImages(revision) });
 }
 
 /**
@@ -266,21 +300,78 @@ function applyLookToAll() {
   for (const panel of panels.values()) applyLook(panel, theme);
 }
 
+/** X7: whether a panel's task has an answer that the grade it shows, if any, wasn't made from. */
+function needsGrade(gradingInstruction: Element, panel: PanelHandle, exam: ExamInfo): boolean {
+  if (running.has(panel)) return false;
+  const task = extractTask(gradingInstruction);
+  if (!task?.hvpText || task.unreadableEquations > 0) return false;
+  if (!hasAnswer(task)) return false;
+  return shownInput.get(panel) !== cacheKeys(exam, task).exact;
+}
+
+/** The open HVPs with a panel, from the top of the page. */
+const openPanels = () =>
+  [...panels].sort(([a], [b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+
+/** X7: the button is in the topmost panel, with the number of tasks it would grade. */
+function offerGradeAll() {
+  const open = openPanels();
+  const exam = detectExam(document, location.href);
+  const count = queue || open.length < 2 ? 0 : open.filter(([gi, panel]) => needsGrade(gi, panel, exam)).length;
+  open.forEach(([, panel], i) => panel.setGradeAll(i === 0 ? count : 0));
+}
+
+/** Takes a task out of the queue: its waiting note goes, unless the student has started that one on their own. */
+function unqueue(gi: Element) {
+  const panel = panels.get(gi);
+  if (panel && !running.has(panel)) panel.showIdle();
+}
+
+/** X7: takes back the waiting notes, so nothing more is graded. */
+function clearQueue() {
+  queue?.forEach(unqueue);
+  queue = null;
+}
+
+/** X7: grades the open tasks that need it one after another. Cancel, or an unreachable server, ends it. */
+async function gradeAll() {
+  if (queue) return;
+  const exam = detectExam(document, location.href);
+  const waiting = openPanels().filter(([gi, panel]) => needsGrade(gi, panel, exam));
+  const mine = (queue = waiting.map(([gi]) => gi));
+  waiting.slice(1).forEach(([, panel]) => panel.showNote(msg('queued')));
+  offerGradeAll();
+  while (queue === mine && mine.length > 0) {
+    const gi = mine.shift()!;
+    const panel = panels.get(gi);
+    // Its HVP was closed, or the student has graded it on their own or emptied the answer meanwhile.
+    if (!panel || !needsGrade(gi, panel, exam)) {
+      unqueue(gi);
+      continue;
+    }
+    if ((await starters.get(panel)?.()) === 'unreachable') break;
+  }
+  if (queue === mine) clearQueue();
+  offerGradeAll();
+}
+
 function attach(gradingInstruction: Element) {
   let panel: PanelHandle;
   // Set once the answer has been sent: from then on the server may finish the grade even if we stop waiting.
   let sent = false;
-  const onGrade = () => {
+  const start = () => {
     running.get(panel)?.abort();
     const controller = new AbortController();
     running.set(panel, controller);
     sent = false;
-    grade(gradingInstruction, panel, controller.signal, () => (sent = true))
+    offerGradeAll();
+    return grade(gradingInstruction, panel, controller.signal, () => (sent = true))
       .catch((err) => {
         if (!controller.signal.aborted) panel.showError(String(err?.message || err));
       })
       .finally(() => {
         if (running.get(panel) === controller) running.delete(panel);
+        offerGradeAll();
       });
   };
   const onCancel = () => {
@@ -289,12 +380,24 @@ function attach(gradingInstruction: Element) {
     controller.abort();
     running.delete(panel);
     panel.showNote(msg(sent ? 'cancelledAfterSend' : 'cancelled'));
+    clearQueue();
   };
-  panel = createPanel(onGrade, settings.language, onCancel, settings.serverUrl, sendReport, settings.motion);
+  panel = createPanel(
+    () => void start(),
+    settings.language,
+    onCancel,
+    settings.serverUrl,
+    sendReport,
+    settings.motion,
+    () => void gradeAll()
+  );
+  starters.set(panel, start);
   gradingInstruction.after(panel.host);
   applyLook(panel);
   panels.set(gradingInstruction, panel);
-  restoreCachedResult(gradingInstruction, panel).catch(() => {});
+  restoreCachedResult(gradingInstruction, panel)
+    .catch(() => {})
+    .finally(offerGradeAll);
   taskIndex.retry();
 }
 
@@ -322,6 +425,7 @@ function scan() {
       panels.delete(gi);
     }
   }
+  offerGradeAll();
 }
 
 let scheduled = false;
@@ -372,6 +476,8 @@ function watchPageTheme() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', update);
 }
 
+let typing: ReturnType<typeof setTimeout> | undefined;
+
 async function main() {
   chrome.storage.onChanged.addListener(onSettingsChanged);
   settings = { ...DEFAULT_SETTINGS, ...(await chrome.storage.sync.get(DEFAULT_SETTINGS)) } as Settings;
@@ -380,6 +486,11 @@ async function main() {
     subtree: true,
     attributes: true,
     attributeFilter: ['class'],
+  });
+  // Typing changes no element, so the scan above misses it.
+  document.addEventListener('input', () => {
+    clearTimeout(typing);
+    typing = setTimeout(offerGradeAll, 300);
   });
   watchPageTheme();
   scan();

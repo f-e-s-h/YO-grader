@@ -366,6 +366,7 @@ export const en: Messages = {
     pointsLost: 'Points lost and why',
     noDeductions: 'None.',
     defaultDeduction: 'Points deducted per the HVP.',
+    pager: { label: 'Tasks of the same exam', previous: 'Previous task', next: 'Next task' },
     errorType: 'Error type:',
     submission: {
       answer: 'Your answer',

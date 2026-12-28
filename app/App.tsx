@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, PAGE_WIDTH } from './components/Navigation';
 import { AnswersView } from './components/AnswersView';
 import { PracticeView } from './components/PracticeView';
@@ -15,9 +15,10 @@ import { useGrades } from './hooks/useGrades';
 import { useTaskIndex } from './hooks/useTaskIndex';
 import { usePendingDeletes } from './hooks/usePendingDeletes';
 import { useI18n } from './i18n/I18nProvider';
-import { AnswersFilter, EMPTY_FILTER, gradeDisplayTitle } from './lib/grades';
-import { navigate, parseHash, Route, useHashRoute } from './router';
+import { AnswersFilter, filterFromQuery, filterToQuery, gradeDisplayTitle, neighbours } from './lib/grades';
+import { navigate, parseHash, Route, routeHash, useHashRoute } from './router';
 import { RevisionGradingResult } from '@contract/types';
+import { valkolakkiTaskKey } from '@domain/attempts';
 
 /** Keeps the Answers list's scroll position across a visit to a grade, and starts other pages at the top. */
 function useScrollRestore(route: Route) {
@@ -42,24 +43,63 @@ function useListRoute(route: Route): ListRoute {
   return list;
 }
 
+/**
+ * U8: the Answers filters, kept in that page's address. The state changes first and the address follows without a new
+ * history entry, so typing in the search box stays smooth; Back, a bookmark or an edited address sets the state.
+ */
+function useAnswersFilter(route: Route): [AnswersFilter, (filter: AnswersFilter) => void] {
+  const [filter, setFilter] = useState(() => filterFromQuery(route.page === 'answers' ? route.query : ''));
+  useLayoutEffect(() => {
+    if (route.page === 'answers') setFilter(filterFromQuery(route.query));
+  }, [route]);
+  const change = useCallback((next: AnswersFilter) => {
+    setFilter(next);
+    window.history.replaceState(null, '', routeHash({ page: 'answers', query: filterToQuery(next) }));
+  }, []);
+  return [filter, change];
+}
+
+/**
+ * A regrade replaces a grade by one with a new id, and T21 brings it to the open page at once. An open grade that was
+ * replaced gives way to the new one. Returns true while that is about to happen.
+ */
+function useFollowRegrade(route: Route, grades: RevisionGradingResult[]): boolean {
+  const taskKeys = useRef(new Map<string, string>());
+  for (const grade of grades) {
+    const key = valkolakkiTaskKey(grade);
+    if (key) taskKeys.current.set(grade.id, key);
+  }
+  const openId = route.page === 'grade' ? route.id : undefined;
+  const key = openId !== undefined && !grades.some((g) => g.id === openId) ? taskKeys.current.get(openId) : undefined;
+  const newId = key && grades.find((g) => valkolakkiTaskKey(g) === key)?.id;
+  useEffect(() => {
+    if (newId) navigate({ page: 'grade', id: newId }, { replace: true });
+  }, [newId]);
+  return !!newId;
+}
+
 export default function App() {
   const { t } = useI18n();
   const route = useHashRoute();
   const { grades, status, refreshFailed, retrying, retry, removeLocal, replaceLocal } = useGrades();
   const taskIndex = useTaskIndex();
   const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
-  const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useAnswersFilter(route);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const appearanceButton = useRef<HTMLButtonElement>(null);
   const closeAppearance = useCallback(() => setAppearanceOpen(false), []);
   useScrollRestore(route);
-  const listRoute = useListRoute(route);
+  const answersRoute = { page: 'answers' as const, query: filterToQuery(filter) };
+  const lastList = useListRoute(route);
+  const listRoute = lastList.page === 'answers' ? answersRoute : lastList;
 
   // A grade waiting for its DELETE is already gone as far as every page is concerned.
   const visibleGrades = useMemo(() => {
     const hidden = new Set(pending.map((p) => p.id));
     return hidden.size ? grades.filter((g) => !hidden.has(g.id)) : grades;
   }, [grades, pending]);
+
+  const replaced = useFollowRegrade(route, visibleGrades);
 
   const deleteGrade = useCallback(
     (grade: RevisionGradingResult) => {
@@ -92,7 +132,15 @@ export default function App() {
   } else if (route.page === 'grade') {
     const grade = visibleGrades.find((g) => g.id === route.id);
     content = grade ? (
-      <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} onSaved={saveGrade} back={listRoute} />
+      <GradeDetail
+        grade={grade}
+        {...neighbours(visibleGrades, grade)}
+        onDelete={() => deleteGrade(grade)}
+        onSaved={saveGrade}
+        back={listRoute}
+      />
+    ) : replaced ? (
+      <PageSkeleton />
     ) : (
       <NotFound />
     );
@@ -123,6 +171,7 @@ export default function App() {
       </div>
       <Navigation
         currentPage={route.page === 'grade' ? 'answers' : route.page}
+        answers={answersRoute}
         appearanceOpen={appearanceOpen}
         onToggleAppearance={() => setAppearanceOpen((open) => !open)}
         appearanceButton={appearanceButton}

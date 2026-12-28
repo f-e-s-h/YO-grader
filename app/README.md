@@ -73,7 +73,7 @@ only (`<LatexText rich={false}>`).
 | `App.tsx`                     | Picks the page for the route; load, error and Undo-delete state |
 | `router.ts`                   | Hash router: `parseHash`, `routeHash`, `navigate`, `useHashRoute` (`practice`, `answers`, `grade`, `skills`, `setup`); `DEFAULT_ROUTE` is practice |
 | `i18n/fi.ts`, `i18n/en.ts`    | Every UI string (Finnish is the default); `I18nProvider`, `useI18n` |
-| `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus   |
+| `hooks/useGrades.ts`          | Loads grades; `loading` / `error` / `ready`, refresh on focus and on the server's events (`lib/liveEvents.ts`, T21) |
 | `hooks/usePendingDeletes.ts`  | Delete with Undo (DELETE after `UNDO_DELAY_MS`)                 |
 | `lib/`                        | Pure helpers with tests: grade filters, skill status, escaping, chart geometry (`chartGeometry.ts`), backup files (`backup.ts`), the health payload (`health.ts`), the API key calls and balance texts (`apiKeys.ts`), the number by a trend arrow (`trend.ts`), names of grades and exams in the UI language (`names.ts`; skills are named by `skillLabel` from `@domain/skills`), motion levels and landing timing (`motion.ts`), list enter/leave states (`animatedList.ts`), the look (`look.ts`: saving, following the system, putting the colours on the page) |
 | `hooks/useMotion.tsx`         | `MotionProvider` and `useMotion`: the motion setting, the system's Reduce motion, `data-motion` on `<html>` |
