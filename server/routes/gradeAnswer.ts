@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import type { RevisionGradingResult } from '@contract/types';
 import type { GradeTypedAnswerParams } from '../grading/types';
@@ -15,6 +16,10 @@ interface TypedAnswerJob {
 
 const JOB_TTL_MS = 2 * 60 * 60 * 1000;
 
+/** The same for two requests only when everything that is graded, screenshots included, is the same. */
+const requestHash = (params: GradeTypedAnswerParams) =>
+  createHash('sha256').update(JSON.stringify(params)).digest('hex');
+
 export interface GradeAnswerDeps {
   grade: (params: GradeTypedAnswerParams) => Promise<RevisionGradingResult>;
   /** Saves the grade and returns it as saved (with `attempts` when it replaced an earlier grade). */
@@ -28,6 +33,11 @@ export interface GradeAnswerDeps {
 export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
   const router = Router();
   const jobs = new Map<string, TypedAnswerJob>();
+  /**
+   * L15: the running job of each request. The same answer sent again meanwhile (two tabs, a second click) waits for that
+   * job: a second one would be paid for, and its save would turn the first grade into an "attempt".
+   */
+  const running = new Map<string, string>();
 
   setInterval(
     () => {
@@ -45,7 +55,12 @@ export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
       return res.status(400).json({ success: false, error: params });
     }
 
+    const hash = requestHash(params);
+    const sameJob = running.get(hash);
+    if (sameJob) return res.status(202).json({ success: true, jobId: sameJob });
+
     const jobId = 'ans_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+    running.set(hash, jobId);
     jobs.set(jobId, { id: jobId, status: 'processing', createdAt: Date.now() });
     res.status(202).json({ success: true, jobId });
 
@@ -67,6 +82,8 @@ export function gradeAnswerRouter({ grade, save }: GradeAnswerDeps): Router {
           job.status = 'failed';
           job.error = formatFriendlyErrorMessage(error);
         }
+      } finally {
+        running.delete(hash);
       }
     })();
   });

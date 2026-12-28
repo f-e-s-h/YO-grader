@@ -76,3 +76,23 @@ test('parseRetryAfter reads seconds and HTTP dates', () => {
   assert.equal(parseRetryAfter(null), undefined);
   assert.equal(parseRetryAfter('soon'), undefined);
 });
+
+test('L14: a dropped connection is tried once more after a second, then thrown', async () => {
+  const dropped = () => new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ECONNRESET' }) });
+  const waits: number[] = [];
+  const sleep = async (ms: number) => void waits.push(ms);
+  for (const error of [dropped(), new TypeError('terminated'), new TypeError('fetch failed')]) {
+    const once = failingThen([error], 'ok');
+    assert.equal(await callWithRetry(once.op, 2, 2500, 'test', { sleep }), 'ok');
+  }
+  assert.deepEqual(waits, [1000, 1000, 1000]);
+  const twice = failingThen([dropped(), dropped()], 'ok');
+  await assert.rejects(callWithRetry(twice.op, 4, 1, 'test', { sleep }), /fetch failed/);
+  assert.equal(twice.calls(), 2);
+  // A bug or the deadline is not a dropped connection.
+  for (const error of [new TypeError('x is not a function'), new DOMException('timeout', 'TimeoutError')]) {
+    const other = failingThen([error], 'ok');
+    await assert.rejects(callWithRetry(other.op, 4, 1, 'test', { sleep }));
+    assert.equal(other.calls(), 1);
+  }
+});

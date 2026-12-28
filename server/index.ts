@@ -5,6 +5,7 @@ import { createServer as createViteServer } from 'vite';
 import { createApp, DEFAULT_PORT } from './app';
 import { describeGradingSetup } from './gradingService';
 import { createRevisionStore, ensureDataFile, REVISIONS_FILE } from './storage';
+import { flushOnShutdown } from './shutdown';
 import { createSyncService } from './sync/service';
 import { APP_VERSION } from './version';
 import { describeExtensionAccess } from './security';
@@ -81,10 +82,7 @@ async function startServer() {
     process.exit(ADDRESS_IN_USE_EXIT_CODE);
   });
 
-  // Ctrl + C: write a pending sync change first, so the other computer gets the last grade.
-  process.on('SIGINT', () => {
-    sync.flush().finally(() => process.exit(0));
-  });
+  flushOnShutdown(() => sync.flush());
 }
 
 startServer();

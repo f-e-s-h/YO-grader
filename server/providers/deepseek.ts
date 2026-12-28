@@ -4,13 +4,30 @@ import { parseRetryAfter } from '../grading/retry';
 
 const DEEPSEEK_CHAT_URL = 'https://api.deepseek.com/chat/completions';
 
+/** L16: a comma list of model names from `.env`; undefined when it is empty or has no usable name. */
+function modelList(value: string | undefined): string[] | undefined {
+  const names = (value ?? '').split(',').map((name) => name.trim());
+  const usable = [...new Set(names.filter((name) => /^[\w.:/-]+$/.test(name)))];
+  return usable.length > 0 ? usable : undefined;
+}
+
 /**
  * The DeepSeek models for one answer, in order. deepseek-v4-pro reads text only and silently
  * ignores images, so an answer with pasted screenshots goes to deepseek-flash, which can see them.
  * Text answers get deepseek-flash as their backup.
+ *
+ * L16: `DEEPSEEK_MODELS` and `DEEPSEEK_IMAGE_MODELS` in `.env` replace the two lists, for when DeepSeek retires a model
+ * before YO Grader is updated. They are separate because a text-only model would grade without seeing the screenshots.
  */
-export function deepSeekModelsFor(hasImages: boolean): string[] {
-  return hasImages ? ['deepseek-flash'] : ['deepseek-v4-pro', 'deepseek-flash'];
+export function deepSeekModelsFor(hasImages: boolean, env: NodeJS.ProcessEnv = process.env): string[] {
+  return hasImages
+    ? (modelList(env.DEEPSEEK_IMAGE_MODELS) ?? ['deepseek-flash'])
+    : (modelList(env.DEEPSEEK_MODELS) ?? ['deepseek-v4-pro', 'deepseek-flash']);
+}
+
+/** T28: the model for small jobs such as labelling: the last text model, which is the light one. */
+export function deepSeekLightModel(env: NodeJS.ProcessEnv = process.env): string {
+  return deepSeekModelsFor(false, env).at(-1)!;
 }
 
 interface DeepSeekUsage {
@@ -76,7 +93,11 @@ export async function callDeepSeek(model: string, request: ModelRequest, signal?
     signal,
   });
 
-  const body: any = await response.json().catch(() => null);
+  const body: any = await response.json().catch((error) => {
+    // Not JSON is an empty reply; a connection that dropped (L14) or the deadline must not look like one.
+    if (response.ok && !(error instanceof SyntaxError)) throw error;
+    return null;
+  });
   if (!response.ok) {
     throw new ProviderHttpError(
       'DeepSeek',

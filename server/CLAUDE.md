@@ -16,6 +16,7 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   check, subtasks merged into one task, skills through `resolveTaskSkills`), `attempts.ts`, `errors.ts` (`TruncatedOutputError`, `DeadlineExceededError`, friendly messages).
 - `providers/deepseek.ts`: the provider call. It takes an `AbortSignal`, throws
   `TruncatedOutputError` on an output-limit stop, and puts `status` / `retryAfterMs` on HTTP errors.
+- `shutdown.ts` (L17): SIGINT, SIGTERM and SIGHUP write a pending sync change, at most 4 s, then exit 0.
 - `envFile.ts` (T12): changes one value in `.env` and keeps every other byte. `routes/apiKeys.ts` saves and tests the key,
   `providers/deepseekBalance.ts` asks DeepSeek for the balance. Only the app's own page may call them (`appOriginOnly`).
 - `storage.ts`: `createRevisionStore(file)`; the app's file is `REVISIONS_FILE`, `data/revisions.json` (gitignored).
@@ -28,7 +29,9 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
 - `revisionCheck.ts`: `revisionProblem`, the check every grade from outside passes: an import (T9) and the other
   computers' sync files (L12).
 - `sync/`: sync between computers through a Google Drive folder (0.3.0). `service.ts` (pull, push, timer,
-  `data/sync.json`), `merge.ts` (the pure merge rules), `detect.ts` (finding the Drive folder). `app.ts`'s `withSync`
+  `data/sync.json`), `merge.ts` (the pure merge rules), `detect.ts` (finding the Drive folder,
+  asynchronously and cached for a minute, L17). `neededDeletions` in `merge.ts` forgets a deletion after 90 days, once no other
+  computer's file could bring the grade back. `app.ts`'s `withSync`
   tells the service about every local change. Routes in `routes/sync.ts`.
 - `update/`: self-update of the portable build (T11, 0.4.0). `service.ts` (checks `latest.json`, downloads, stages;
   does nothing in a source install), `download.ts` (GitHub hosts only, size cap, SHA-256), `unpack.ts` (zip-slip guard

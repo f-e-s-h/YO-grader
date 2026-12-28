@@ -1,4 +1,4 @@
-import type { RevisionGradingResult, SyncChangeCounts, SyncDeletion } from '@contract/types';
+import type { RevisionGradingResult, SyncChangeCounts, SyncDeletion, SyncFile } from '@contract/types';
 import { valkolakkiTaskKey } from '@domain/attempts';
 import { carryAttempts, time } from '../storage';
 
@@ -88,4 +88,28 @@ export function mergeRevisions(
   }
   for (const id of before.keys()) if (!after.has(id)) counts.removed++;
   return { revisions: result, counts, changed: counts.added + counts.updated + counts.removed > 0 };
+}
+
+/** L17: a deletion is remembered at least this long, for a computer that is rarely used or hasn't synced yet. */
+export const KEEP_DELETIONS_DAYS = 90;
+
+/**
+ * L17: this computer's deletions without the ones that no longer do anything. A deletion is dropped only when it is over
+ * `KEEP_DELETIONS_DAYS` old and every other computer's file is newer than it and has no grade it covers. The file's date
+ * alone isn't enough: a computer can write its file before the deletion reaches it, and would bring the grade back.
+ */
+export function neededDeletions(
+  deleted: SyncDeletion[],
+  others: Pick<SyncFile, 'updatedAt' | 'revisions'>[],
+  now: number
+): SyncDeletion[] {
+  const cutoff = now - KEEP_DELETIONS_DAYS * 24 * 60 * 60 * 1000;
+  return deleted.filter((d) => {
+    const at = Date.parse(d.deletedAt);
+    if (!(at < cutoff)) return true;
+    const key = deletionTaskKey(d);
+    const ids = new Set([d.id]);
+    const tasks = new Map(key && d.createdAt ? [[key, time(d.createdAt)]] : []);
+    return others.some((file) => time(file.updatedAt) <= at || file.revisions.some((r) => isDeleted(r, ids, tasks)));
+  });
 }

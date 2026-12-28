@@ -354,6 +354,7 @@ tandem item.
 | **Done in Round 5** | T12: API keys from the app, with a key test |
 | **Done in Round 6** | Daily sheet: S9, S13, T27, T18 |
 | **Done in Round 7** | Task index: T28 |
+| **Done in Round 8** | Housekeeping: L14, L15, L16, L17 |
 | **After that** | Rounds 7–11, in the order of the "Rounds" table: the task index first |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
@@ -582,16 +583,17 @@ sees these rules. They are YTL's own text, so they don't have to wait for an eva
   `[kuva tehtävässä]`, explained in `common-input.md`, so the model can say so in `confidenceNotes`. Sending the
   pictures moves the answer to `deepseek-flash`, because `deepseek-v4-pro` reads text only. Compare the two with PT7.
 - **L13: dropped.** It was about Gemini's output limit and response schema; Gemini is benched (T25).
-- **L14 P3 guess: retry a dropped connection once.** A network error has no HTTP status, so `callWithRetry` throws
+- **L14 P3 guess, done: retry a dropped connection once.** A network error has no HTTP status, so `callWithRetry` throws
   at once (`server/grading/retry.ts:42`) and the cascade jumps to the next model. Retry once after about a second.
   Not seen in practice; look for "fetch failed" in the server log first.
-- **L15 P3 guess: one job per identical answer.** Two tabs, or a second click while a grade runs, start two jobs
+- **L15 P3 guess, done: one job per identical answer.** Two tabs, or a second click while a grade runs, start two jobs
   (`server/routes/gradeAnswer.ts:49-55`): two paid calls, and the second save turns the first into an "attempt"
   (`server/storage.ts:183`). Key running jobs by subject, exam, task and a hash of the answer, HVP and image
   sizes; a duplicate gets the running job's id. Not seen in practice; it costs one extra paid call when it happens.
-- **L17 P3 guess: sync and shutdown housekeeping.**
+- **L17 P3 guess, done: sync and shutdown housekeeping.**
   - Deletions are kept forever (`server/sync/service.ts:357`). Drop one once every computer's sync file is newer
-    than it. Matters only after years of use.
+    than it. Matters only after years of use. Built stricter: also over 90 days old, and no file still has the grade, since
+    a computer can write its file before the deletion reaches it.
   - `GET /api/sync` checks about 50 drive paths synchronously on every call (`detect()`,
     `server/sync/service.ts:288`); an offline mapped drive could stall the server. Cache the result for a minute and
     check asynchronously, if a stall is ever seen.
@@ -631,7 +633,8 @@ Pick from here when you want a feature; none of it fixes anything.
     grade and its skill tags, so the app also keeps the day's task keys in the browser (`keep`).
   - Not FSRS: it predicts recall of the same flashcard, while here every task of a skill is different, and there are
     too few grades per skill to fit it. Look again if YO Grader ever gets formula or definition cards.
-- **L16 P3 add-on: model names from `.env`.** `DEEPSEEK_MODELS` (a comma list) overrides the built-in list
+- **L16 P3 add-on, done: model names from `.env`.** `DEEPSEEK_MODELS` (a comma list), and `DEEPSEEK_IMAGE_MODELS` for
+  answers with screenshots, since a text-only model would ignore them, override the built-in list
   (`server/providers/deepseek.ts:13`), so a retired model can be swapped without a release.
 
 #### UI/UX
@@ -702,7 +705,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | 5 (done) | 1 (lanes `server`, `app`, `extension`, `infra`) | T12: API keys from the app, with a key test |
 | 6 (done) | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
 | 7 (done) | contract 0.8.0, then 1 (lanes `server`, `prompts`, `domain`, `app`, `extension`, `infra`) | T28: task index |
-| 8 | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
+| 8 (done) | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
 | 9 | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T13, T14, T16, T17, T22 |
 | 10 | 1 (lanes `domain`, `app`, `infra`) | S8 and T19, S11, T20 |
 | 11 | 1 (lanes `server`, `app`, `extension`, `infra`) | U8, X5, X7, T21 |
