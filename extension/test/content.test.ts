@@ -801,6 +801,23 @@ test('X7: one button grades every open task that needs it, one after another, fr
   await page.close();
 });
 
+test('X7: a task the student grades on their own while it waits keeps running when the run is cancelled', async () => {
+  const { page, panel } = await openChemistry('fi');
+  await openAllHvps(page);
+  await answerAll(page);
+  await page.locator('[data-yo-grader] button.grade-all:visible').click();
+  await page.waitForFunction(() => (window as any).__yo.posts.length === 1, null, { timeout: 15000 });
+  await panel.nth(2).locator('button.grade').click();
+  await page.waitForFunction(() => (window as any).__yo.posts.length === 2, null, { timeout: 15000 });
+  await panel.nth(0).locator('button.cancel').click();
+  assert.equal(await panel.nth(1).locator('.status').textContent(), '', 'the waiting one is free again');
+  assert.equal(await panel.nth(2).locator('button.cancel').isVisible(), true);
+  await page.evaluate((r: unknown) => ((window as any).__yo.job = { status: 'completed', revision: r }), REVISION);
+  await panel.nth(2).locator('.score').waitFor({ timeout: 15000 });
+  assert.equal(await page.evaluate(() => (window as any).__yo.posts.length), 2);
+  await page.close();
+});
+
 test('X7: Cancel ends the run, and so does a server that does not answer', async () => {
   const { page, panel } = await openChemistry('en');
   const all = page.locator('[data-yo-grader] button.grade-all:visible');

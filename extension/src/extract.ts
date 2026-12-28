@@ -326,6 +326,16 @@ export function extractHvp(gradingInstruction: Element): { text: string; version
   return { text: elementToText(content, { skip: SELECTORS.gradingVersions }), version };
 }
 
+/** Stands for an empty field in a task with several. */
+const EMPTY_FIELD = '(tyhjä)';
+
+/** Whether anything has been answered: a task with several fields has text (their labels) even when all are empty. */
+export function hasAnswer(task: Pick<ExtractedTask, 'answerText' | 'imageSrcs'>): boolean {
+  if (task.imageSrcs.length > 0) return true;
+  const fields = task.answerText.split(/^\[[^\]\n]*\]$/m);
+  return fields.some((field) => field.trim() !== '' && field.trim() !== EMPTY_FIELD);
+}
+
 /**
  * Everything needed to grade the task an open HVP block belongs to. Returns null if the
  * block is not inside a task or the task has no text answer (e.g. multiple choice only).
@@ -347,7 +357,7 @@ export function extractTask(gradingInstruction: Element): ExtractedTask | null {
       .map((answer) => {
         const owner = answer.closest(SELECTORS.question);
         const label = owner ? questionNumber(owner) : '';
-        const text = answerElementText(answer, imageSrcs, missingEquations) || '(tyhjä)';
+        const text = answerElementText(answer, imageSrcs, missingEquations) || EMPTY_FIELD;
         return `[${label}]\n${text}`;
       })
       .join('\n\n');

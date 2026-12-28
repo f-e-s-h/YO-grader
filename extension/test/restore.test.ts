@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_API_PATH } from '../src/messages';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from '../src/restore';
+import { hasAnswer } from '../src/extract';
 import { MAX_IMAGES } from '../src/images';
 import type { RevisionGradingResult } from '@contract/types';
 
@@ -118,4 +119,14 @@ test('L6: the manifest key pins the extension ID that README.md documents', () =
   const readme = readFileSync(path.join(here, '../README.md'), 'utf8');
   assert.ok(readme.includes(`The card shows the ID \`${id}\``), 'README.md says which ID chrome://extensions shows');
   assert.doesNotMatch(readme, /EXTENSION_ID=/, 'U10: nobody has to copy the ID into .env');
+});
+
+test('X7: a task with several fields counts as answered only when one of them is', () => {
+  const answered = (answerText: string, imageSrcs: string[] = []) => hasAnswer({ answerText, imageSrcs });
+  assert.equal(answered(' \n'), false);
+  assert.equal(answered('x = 2'), true);
+  assert.equal(answered('[3.1]\n(tyhjä)\n\n[3.2]\n(tyhjä)'), false);
+  assert.equal(answered('[3.1]\n(tyhjä)\n\n[3.2]\n4 m/s'), true);
+  assert.equal(answered('[1, 2]\non väli'), true);
+  assert.equal(answered('', ['kuva.png']), true);
 });

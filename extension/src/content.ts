@@ -6,7 +6,15 @@
  * It only reads the page: it never calls Valkolakki's API or changes answers.
  * Requests to the YO Grader server go through the background worker (see background.ts).
  */
-import { SELECTORS, ExamInfo, ExtractedTask, detectExam, extractTask, isGradingInstructionOpen } from './extract';
+import {
+  SELECTORS,
+  ExamInfo,
+  ExtractedTask,
+  detectExam,
+  extractTask,
+  hasAnswer,
+  isGradingInstructionOpen,
+} from './extract';
 import { createPanel, Localized, PanelHandle, ReportHandler, UiLanguage } from './panel';
 import { loadImages } from './images';
 import { byTaskPath, isStale, revisionFromByTask, skippedImages } from './restore';
@@ -171,7 +179,7 @@ async function grade(
   if (!task.hvpText) return panel.showError(msg('noHvp'));
   // A grade without the equations would be wrong (and saved), so don't send a partial answer.
   if (task.unreadableEquations > 0) return panel.showError(unreadableEquations(task.unreadableEquations));
-  if (!task.answerText.trim() && task.imageSrcs.length === 0) return panel.showError(msg('empty'));
+  if (!hasAnswer(task)) return panel.showError(msg('empty'));
 
   const showServerDown = async (url: string) => {
     const message = await serverDown(url);
@@ -297,7 +305,7 @@ function needsGrade(gradingInstruction: Element, panel: PanelHandle, exam: ExamI
   if (running.has(panel)) return false;
   const task = extractTask(gradingInstruction);
   if (!task?.hvpText || task.unreadableEquations > 0) return false;
-  if (!task.answerText.trim() && task.imageSrcs.length === 0) return false;
+  if (!hasAnswer(task)) return false;
   return shownInput.get(panel) !== cacheKeys(exam, task).exact;
 }
 
@@ -313,9 +321,15 @@ function offerGradeAll() {
   open.forEach(([, panel], i) => panel.setGradeAll(i === 0 ? count : 0));
 }
 
+/** Takes a task out of the queue: its waiting note goes, unless the student has started that one on their own. */
+function unqueue(gi: Element) {
+  const panel = panels.get(gi);
+  if (panel && !running.has(panel)) panel.showIdle();
+}
+
 /** X7: takes back the waiting notes, so nothing more is graded. */
 function clearQueue() {
-  for (const gi of queue ?? []) panels.get(gi)?.showIdle();
+  queue?.forEach(unqueue);
   queue = null;
 }
 
@@ -330,8 +344,11 @@ async function gradeAll() {
   while (queue === mine && mine.length > 0) {
     const gi = mine.shift()!;
     const panel = panels.get(gi);
-    // Its HVP was closed, or the student has graded it on their own meanwhile.
-    if (!panel || !needsGrade(gi, panel, exam)) continue;
+    // Its HVP was closed, or the student has graded it on their own or emptied the answer meanwhile.
+    if (!panel || !needsGrade(gi, panel, exam)) {
+      unqueue(gi);
+      continue;
+    }
     if ((await starters.get(panel)?.()) === 'unreachable') break;
   }
   if (queue === mine) clearQueue();
