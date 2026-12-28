@@ -142,6 +142,11 @@ export interface RevisionAttempt {
    * answer. Filled by the server's storage; missing when it can't tell (an older grade, or answers with images).
    */
   answerChanged?: boolean;
+  /**
+   * T16 (0.9.0): what that grade cost (`GraderUsage.costUsd`), so the totals still count it after a regrade. Filled by
+   * the server's storage; read by `@domain`. Missing when it wasn't known.
+   */
+  costUsd?: number;
 }
 
 /** T3: the AI services that can grade. */
