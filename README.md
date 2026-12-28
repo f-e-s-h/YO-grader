@@ -199,10 +199,17 @@ the app, see [Change how it looks](#5-change-how-it-looks).
 
 ### 2. Practise what needs it most
 
-**Harjoittele** (Practice) is the page that opens at <http://localhost:3000>. It is one queue of what to do next, most
-needed first:
+**Harjoittele** (Practice) is the page that opens at <http://localhost:3000>.
 
-- **Tasks to redo:** the latest grade is under 70 %. **Avaa koe Valkolakissa** (Open the exam on Valkolakki) takes you
+**Tänään** (Today) at the top is a short set of tasks for the day: about 15 points, which is about 45 minutes at exam
+pace. They are real tasks you have done before, picked for the skills that are weakest and haven't been practised for a
+while, with subjects and skills mixed. Do them again on Valkolakki and grade them there: each task gets a tick, and only
+then shows which skill it trained. The set stays the same all day.
+
+Under it is the practice queue, most needed first:
+
+- **Tasks to redo:** the latest grade is under 70 %. A task rests before it comes back: 1 day after your first attempt,
+  then 3, 7 and 21 days. A line under the queue says how many tasks are resting and when the next one is due. **Avaa koe Valkolakissa** (Open the exam on Valkolakki) takes you
   to the exam.
 - **Grades to check:** the grader wasn't sure and points were lost. Read the grade against the HVP before you trust it.
 - **Weak skills:** the average is under 65 % over at least 2 tasks. Pick a new task that uses the skill.

@@ -352,7 +352,8 @@ tandem item.
 | **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background; PR #35: the panel takes Valkolakki's theme colours, checked on the real site in all seven themes. In the README) · PT8, PT6, PT4 (not measured: that needs PT7) |
 | **Done, the last part of Round 4** | U10 (below) and T25's exit: Gemini is removed |
 | **Done in Round 5** | T12: API keys from the app, with a key test |
-| **After that** | Rounds 6–11, in the order of the "Rounds" table: the daily sheet first |
+| **Done in Round 6** | Daily sheet: S9, S13, T27, T18 |
+| **After that** | Rounds 7–11, in the order of the "Rounds" table: the task index first |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
 | **Dropped** | L13, T15 (see E.1) |
@@ -604,7 +605,7 @@ Pick from here when you want a feature; none of it fixes anything.
 
 - **S8 P2 add-on: where the points go.** New export `pointsLostByErrorClass(grades, subject | 'all', since?)`: per
   error type, the tasks and the points lost, counting the latest grade of each task. The app card is T19.
-- **S9 P3 add-on: spacing for the practice queue.** The redesign's `practiceQueue(grades)`
+- **S9 P3 add-on, done: spacing for the practice queue.** The redesign's `practiceQueue(grades)`
   (`shared/domain/practiceQueue.ts`) already lists tasks under 70 %, low-confidence grades and weak skills, most needed
   first, so a separate `redoQueue` isn't needed. What is missing is time: a task just failed is on top at once. Add a
   new export (or an optional `now`) that holds a `retry` item back until it is due, 1, 3, 7 or 21 days after its latest
@@ -612,7 +613,7 @@ Pick from here when you want a feature; none of it fixes anything.
 - **S11 P3 add-on: skills not practised lately.** The skill average weights tasks against the skill's own newest
   task (`shared/domain/skillStats.ts:72`). New export `skillFreshness(stat, now)`: days since the last task and a
   `stale` flag (over 45 days).
-- **S13 P2 add-on: what goes on today's sheet** (needs S9; the app card is T27). New export
+- **S13 P2 add-on, done (without `index`, which comes with T28): what goes on today's sheet** (needs S9; the app card is T27). New export
   `dailySheet(grades, { now, budgetPoints = 15, index? })`: the tasks to do today, chosen by code, not by a model.
   - **Budget in points, not tasks.** A YO exam gives about 3 minutes per point (6 h for 120 p), so 15 points is about
     45 minutes. The budget is a parameter from the start, so a length setting can come later. The first task always
@@ -625,7 +626,8 @@ Pick from here when you want a feature; none of it fixes anything.
     both fit. Never the same task again before S9's interval, and never one graded with Low confidence (that is a
     `check` in the practice queue).
   - **Stable all day without saving anything:** the choice uses only grades made before today (local time). A grade
-    made today marks its task done and doesn't reshuffle the rest.
+    made today marks its task done and doesn't reshuffle the rest. Built with one addition: a regrade replaces the old
+    grade and its skill tags, so the app also keeps the day's task keys in the browser (`keep`).
   - Not FSRS: it predicts recall of the same flashcard, while here every task of a skill is different, and there are
     too few grades per skill to fit it. Look again if YO Grader ever gets formula or definition cards.
 - **L16 P3 add-on: model names from `.env`.** `DEEPSEEK_MODELS` (a comma list) overrides the built-in list
@@ -668,7 +670,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | T14 P3 | **Open a task from the Skills page, titled in the UI language.** Evidence rows are plain text, titled "… · Task 3" even in the Finnish UI (`shared/domain/skillStats.ts:120-122`) | `SkillEvidenceItem.revisionId?`, `taskId?`, `examTitle?` | Domain fills them | App: each row links to `#/answers/<id>`, its title built from the fields |
 | T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, today's and this month's totals on Setup ("today" rather than "since start", because updates restart the app). Panel: the cost in the footer |
 | T17 P2 | **Regrade from the app.** A grade keeps its text (T1), but regrading needs Valkolakki open. A second opinion from another model needs a second provider (T26) | `RevisionSubmission.mathLevel?` and `language?`; `POST /api/revisions/:id/regrade` → 202 `{ jobId }`, polled like a grade | Rebuild the request from `submission`; refuse when `imageCount > 0`, since images aren't stored | App: "Arvioi uudelleen" on the grade page |
-| T18 P3 | **Spacing in the practice queue** (needs S9). The page itself exists: `#/practice` | none | — | App: the queue shows what is due, and a line such as "3 tehtävää odottaa, seuraava huomenna" for the rest |
+| T18 P3 (done) | **Spacing in the practice queue** (needs S9). The page itself exists: `#/practice` | none | — | App: the queue shows what is due, and a line such as "3 tehtävää odottaa, seuraava huomenna" for the rest |
 | T19 P2 | **Where the points go** (needs S8) | none | — | App: a Skills page card, e.g. "Laskuvirheet: 34 % menetetyistä pisteistä" |
 | T20 P3 | **Projected exam result from past grade boundaries.** YTL publishes each sitting's grade boundaries (pisterajat) per subject. The projection uses the average of the last 3 sittings of the same season, spring or fall, as the student's own exam, since the two seasons differ. Boundaries are set after each sitting, so this is an estimate and the app says so | none | Domain: `shared/domain/examBoundaries.ts`, a table per subject (math long and short, physics, chemistry) and sitting (e.g. `2025K`, `2024S`) with each grade's lower limit, copied from YTL's published lists with the source and date in a comment, never made up; `averageBoundaries(subject, season, count = 3)`; `projectExam(grades, subject, boundaries)`: the share of points on the tasks done, scaled to the exam's maximum, and the grade it reaches. If the agent can't reach YTL's lists, the table stays empty and the feature hidden. The table needs new rows twice a year (infra or domain, between rounds) | App: on the Skills page per subject, "Arvioitu arvosana: M (≈ 78 / 120 p)", a spring / fall choice (default: the next sitting by date, kept in the browser), which sittings were averaged, and how many tasks it rests on. Hidden under 5 graded tasks in the subject |
 | T21 P3 | **Live refresh.** The Answers list refreshes only on tab focus (`app/hooks/useGrades.ts:52-56`) | Event names for `GET /api/events` (server-sent events) | Server: `revisions-changed` after a save, delete, import or sync merge | App: refetch on the event |
@@ -676,7 +678,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
 | T24 P3 | **More subjects** (biology, geography) | `Subject` gains values; every `switch` on it needs a case, so it takes a round of its own | Domain: a skills file. Prompts: the rules | Extension: the slug map. App: labels |
 | T26 P3 | **OpenRouter, through one shared adapter.** DeepSeek and OpenRouter both take OpenAI-style chat-completions requests, so one `server/providers/openaiCompatible.ts` can serve both: DeepSeek becomes one configuration (base URL, key, models, `reasoning_effort`, its cache counts) and OpenRouter another (`OPENROUTER_API_KEY`, `OPENROUTER_MODELS`). The code stays about the same size and gains a backup with one key and access to many models, Gemini's included. Build it when a DeepSeek outage actually costs grades, or when PT7 shows that a cheaper model grades as accurately. Check OpenRouter's fees and whether the chosen model reads screenshots | `GraderProvider` gains `'OpenRouter'`; `HealthResponse.providers.openrouter?` | Server: the adapter, DeepSeek moved onto it, OpenRouter as the backup | App and Options: an OpenRouter row |
-| T27 P2 | **Daily sheet** (needs S9 and S13). The practice queue says what is weak, not what to do today. The sheet is about 45 minutes of real YO tasks, still graded on Valkolakki against the official HVP. It works with the tasks already done; T28 adds new ones. AI-made tasks are left out on purpose: the model would write the task, its HVP and the grade, with nothing official to check against. Consider them only if skills still run out of tasks after T28 | none | — | App: a "Tänään" card at the top of the home page: each task's exam, number, points and Valkolakki link, the total ("15 p ≈ 45 min"), and a tick when today's grade arrives. The skill's name stays hidden until the task is graded, because recognising the method is part of the exercise. When nothing is due, it says so and points to the practice queue |
+| T27 P2 (done) | **Daily sheet** (needs S9 and S13). The practice queue says what is weak, not what to do today. The sheet is about 45 minutes of real YO tasks, still graded on Valkolakki against the official HVP. It works with the tasks already done; T28 adds new ones. AI-made tasks are left out on purpose: the model would write the task, its HVP and the grade, with nothing official to check against. Consider them only if skills still run out of tasks after T28 | none | — | App: a "Tänään" card at the top of the home page: each task's exam, number, points and Valkolakki link, the total ("15 p ≈ 45 min"), and a tick when today's grade arrives. The skill's name stays hidden until the task is graded, because recognising the method is part of the exercise. When nothing is due, it says so and points to the practice queue |
 | T28 P2 | **Task index.** The app knows only the tasks that have been graded, so the sheet can't suggest a new one. When an exam is opened on Valkolakki, the extension notes which tasks it has. No scraping: only the page that is open is read, and the task text is never stored. An exam that hasn't been opened is never suggested, which keeps it fresh for a full mock exam. **Check first:** (1) that the open page holds every task at once (the fixtures are single tasks, so this is unknown); (2) how often `inferSkillFromText` guesses the right skill, measured on about 30 tasks from published exams labelled by hand (there are no real grades to compare with), since a wrong guess suggests the wrong task | `TaskIndexEntry { examKey, examTitle?, subject, mathLevel?, taskId, maxScore?, skills: string[], seenAt }`; `POST /api/task-index` body `{ entries }`; `GET /api/task-index` → `{ success, entries }` | Server: the routes, and `data/task-index.json` written atomically, one entry per `examKey` + `taskId`. Not in sync or backups, since opening an exam rebuilds it. Domain: S13 takes the index and suggests only from exam types the student has grades in, so long and short math don't mix | Extension: one entry per task that has its own HVP and a text answer, with the same `questionId` a grade gets, the skill guessed on the page with `inferSkillFromText`; sent once per exam opened; the new path in `ALLOWED_API_PATH`. App: passes the index to `dailySheet` and marks new tasks "uusi" |
 
 ---
@@ -697,7 +699,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | before 5 (done) | 1 (lanes `infra` + `contract`) | This plan's update, and contract 0.6.0: the shapes for T12, T13, T14, T16, T17, T21, T22 |
 | 4, last part (done) | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | U10, and T25's exit: remove Gemini |
 | 5 (done) | 1 (lanes `server`, `app`, `extension`, `infra`) | T12: API keys from the app, with a key test |
-| 6 | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
+| 6 (done) | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
 | 7 | the two checks in T28, then a contract PR, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T28: task index |
 | 8 | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
 | 9 | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T13, T14, T16, T17, T22 |
