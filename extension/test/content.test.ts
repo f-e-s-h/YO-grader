@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { SELECTORS } from '../src/extract';
 import { ALLOWED_API_PATH } from '../src/messages';
+import { VALKOLAKKI_THEMES } from './fixtures/themes';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -458,7 +459,39 @@ test('point blocks: a waiting wave while grading, a new grade lands block by blo
   await page.close();
 });
 
-test("X6: the panel has the app's colour, and is light or dark like the exam page around it", async () => {
+test("X6: the panel follows Valkolakki's theme, also when it is switched while the panel is open", async () => {
+  const { page, panel } = await openChemistry('fi');
+  // As Valkolakki does it: one <style> whose text is replaced. No class or attribute on <html> or <body> changes.
+  const switchTo = (name: string) =>
+    page.evaluate((theme: Record<string, string>) => {
+      const style = document.getElementById('theme') ?? document.head.appendChild(document.createElement('style'));
+      style.id = 'theme';
+      const vars = Object.entries(theme).map(([key, value]) => `--color-${key}: ${value};`);
+      style.textContent = `:root { ${vars.join(' ')} } body { background: var(--color-surface); }`;
+    }, VALKOLAKKI_THEMES[name]);
+  const colours = () =>
+    panel.locator('.card').evaluate((card: HTMLElement) => {
+      const button = getComputedStyle(card.querySelector('button.grade')!);
+      return [getComputedStyle(card).backgroundColor, button.backgroundColor, button.color];
+    });
+  for (const [name, card, button, text] of [
+    ['Erikoisteema / 3am', 'rgb(0, 0, 0)', 'rgb(108, 159, 212)', 'rgb(0, 0, 0)'],
+    ['Kuusenvihreä / Tumma', 'rgb(12, 43, 31)', 'rgb(168, 211, 187)', 'rgb(12, 43, 31)'],
+    ['YTL Valkoinen / Sininen', 'rgb(255, 255, 255)', 'rgb(32, 77, 153)', 'rgb(255, 255, 255)'],
+  ]) {
+    await switchTo(name);
+    await page.waitForTimeout(400);
+    assert.deepEqual(await colours(), [card, button, text], name);
+  }
+  // The colour picked in YO Grader doesn't matter while Valkolakki has a theme.
+  await page.evaluate(() =>
+    (window as any).chrome.storage.sync.set({ look: { accent: 'own', hue: 300, dark: 'black' } })
+  );
+  assert.equal((await colours())[1], 'rgb(32, 77, 153)');
+  await page.close();
+});
+
+test("X6: on a page without a theme the panel has the app's colour, and is light or dark like the page", async () => {
   const { page, panel } = await openChemistry('fi');
   const colours = () =>
     panel.locator('.card').evaluate((card: HTMLElement) => ({

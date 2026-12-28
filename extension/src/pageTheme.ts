@@ -1,7 +1,8 @@
 /**
- * Whether the exam page around the panel is light or dark, so the panel matches it. Reads what the page shows (the
- * background behind the panel) instead of Valkolakki's class names, so it works for any theme and survives a rename.
+ * What the exam page around the panel looks like, so the panel matches it: Valkolakki's theme colours and, for a page
+ * without them, whether it is light or dark. That is read from the background behind the panel, not from class names.
  */
+import { THEME_COLOURS, type ThemeColours } from './valkolakkiTheme';
 
 /** Any CSS colour as red, green, blue (0-255) and alpha (0-1). A canvas reads every format, `oklch(…)` too. */
 function parseColour(css: string): [number, number, number, number] | null {
@@ -27,4 +28,35 @@ export function isOnDarkPage(element: Element | null): boolean {
   }
   const text = element && parseColour(getComputedStyle(element).color);
   return Boolean(text && text[3] >= 0.5 && brightness(text) > 0.65);
+}
+
+const hexCache = new Map<string, string | null>();
+
+/** A solid CSS colour as `#rrggbb`; null for anything else (a see-through colour, a name that isn't a colour). */
+function toHex(css: string): string | null {
+  let hex = hexCache.get(css);
+  if (hex === undefined) {
+    const colour = CSS.supports('color', css) ? parseColour(css) : null;
+    hex =
+      colour && colour[3] === 1
+        ? `#${colour
+            .slice(0, 3)
+            .map((v) => v.toString(16).padStart(2, '0'))
+            .join('')}`
+        : null;
+    hexCache.set(css, hex);
+  }
+  return hex;
+}
+
+/** The colours of the theme the page has now (`--color-…` on its root). Empty on a page without them. */
+export function readThemeColours(): ThemeColours {
+  const style = getComputedStyle(document.documentElement);
+  const theme: ThemeColours = {};
+  for (const name of THEME_COLOURS) {
+    const value = style.getPropertyValue(`--color-${name}`).trim();
+    const hex = value ? toHex(value) : null;
+    if (hex) theme[name] = hex;
+  }
+  return theme;
 }
