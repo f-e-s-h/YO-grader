@@ -173,3 +173,32 @@ test("chemistry: the request's maximum score wins over the 15 / 20 point structu
   assert.ok(prompt.includes('normally worth 20 points'));
   assert.ok(prompt.includes('the request wins'));
 });
+
+// PT4: the markers the extension writes into the answer text, and images it could not load.
+test('every prompt explains the markers in the answer text (PT4)', () => {
+  for (const { subject, mathLevel } of cases) {
+    const prompt = getTypedAnswerSystemPrompt(subject, mathLevel);
+    for (const marker of ['[kuva 1]', '[2.1]', '(tyhjä)']) assert.ok(prompt.includes(marker), `${subject}: ${marker}`);
+  }
+});
+
+const threeImages = { ...sample, answerText: 'Kuvaaja [kuva 1], taulukko [kuva 2] ja rakenne [kuva 3]' };
+
+test('buildTypedAnswerUserPrompt: says when an image is missing and the numbers may be off (PT4)', () => {
+  const prompt = buildTypedAnswerUserPrompt({ ...threeImages, imageCount: 2 });
+  assert.match(prompt, /The text marks 3 pasted images, but only 2 could be attached/);
+  assert.match(prompt, /marker numbers may not match/);
+  assert.match(prompt, /confidenceNotes how many images were missing/);
+  assert.ok(!prompt.includes('The answer also contains'));
+});
+
+test('buildTypedAnswerUserPrompt: says when no image could be attached (PT4)', () => {
+  const prompt = buildTypedAnswerUserPrompt({ ...sample, answerText: 'Katso [kuva 1]', imageCount: 0 });
+  assert.match(prompt, /The text marks 1 pasted image, but none could be attached\./);
+});
+
+test('buildTypedAnswerUserPrompt: no warning when every marked image is attached (PT4)', () => {
+  const prompt = buildTypedAnswerUserPrompt({ ...threeImages, imageCount: 3 });
+  assert.match(prompt, /The answer also contains 3 pasted images, attached after this text in answer order/);
+  assert.ok(!prompt.includes('could be attached'));
+});
