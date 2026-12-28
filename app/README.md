@@ -40,7 +40,8 @@ slides in from the right and stays open while you move around the app. The page 
 
 Colour and background are kept in `localStorage` (`yo-grader.look`). `lib/look.ts` puts the colours on `<html>` as CSS
 variables, and `index.html` paints the last page colour before the app loads, so dark never flashes white. The browser
-extension follows the same colour and motion: `hooks/useLook.tsx` leaves them on `<html data-yo-look>` for it.
+extension follows the motion setting, and uses the colour on its Options page: `hooks/useLook.tsx` leaves them on
+`<html data-yo-look>` for it. Its grading panel takes Valkolakki's own theme instead.
 
 **Motion.** A new grade's blocks land one by one, criterion by criterion, and its number counts up (signature); a
 grade shown again fills quickly (subtle). The practice queue folds cards in and out, bars grow and new rows flash;

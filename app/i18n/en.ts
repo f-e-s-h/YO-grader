@@ -38,7 +38,7 @@ export const en: Messages = {
       system: 'Your system asks to *reduce motion*, so animations are off.',
     },
     panelNote:
-      'The grading panel on Valkolakki uses the same colour and motion. It is light or dark like the exam page.',
+      "The grading panel on Valkolakki takes its colours from Valkolakki's own theme. Motion is the same as here.",
   },
   load: {
     loading: 'Loading grades…',
