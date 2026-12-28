@@ -141,7 +141,7 @@ Check:
 
 YTL's physics HVP states that if the final result's unit is wrong or missing, the result is wrong.
 
-When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that a mismatch in significant figures may cause a one-point deduction for the response.
+When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that when the number of significant figures in an answer differs from the HVP's, one point is deducted for each such answer.
 
 Do not invent precision requirements when the relevant official HVP does not impose them.
 

@@ -149,6 +149,23 @@ export interface TypedAnswerPromptInput {
 /**
  * User message for typed-answer grading: labelled blocks for the task, the HVP and the answer.
  */
+/**
+ * The line about the answer's images. The extension writes "[kuva N]" where a screenshot was pasted, but sends only the
+ * ones it could load, so with one missing the numbers and the attachments no longer match (PT4).
+ */
+function imageNote(answerText: string, imageCount: number): string | null {
+  const markers = answerText.match(/\[kuva \d+\]/g)?.length ?? 0;
+  if (markers > imageCount) {
+    const attached =
+      imageCount === 0
+        ? 'none could be attached.'
+        : `only ${imageCount} could be attached, after this text in answer order. The marker numbers may not match the attachments, so tell from the content which image is which.`;
+    return `\n(The text marks ${markers} pasted image${markers === 1 ? '' : 's'}, but ${attached} Do not guess what a missing image shows. Say in confidenceNotes how many images were missing.)`;
+  }
+  if (imageCount === 0) return null;
+  return `\n(The answer also contains ${imageCount} pasted image${imageCount === 1 ? '' : 's'}, attached after this text in answer order.)`;
+}
+
 export function buildTypedAnswerUserPrompt(input: TypedAnswerPromptInput): string {
   const answer = input.answerText.trim() || '(no text)';
   return [
@@ -165,9 +182,7 @@ export function buildTypedAnswerUserPrompt(input: TypedAnswerPromptInput): strin
     '',
     "=== STUDENT'S ANSWER ===",
     answer,
-    input.imageCount > 0
-      ? `\n(The answer also contains ${input.imageCount} pasted image${input.imageCount === 1 ? '' : 's'}, attached after this text in answer order.)`
-      : null,
+    imageNote(answer, input.imageCount),
     '',
     'Grade this answer against the HVP and return the JSON.',
   ]

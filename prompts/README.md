@@ -18,7 +18,8 @@ The text the grading model receives, one file per block, assembled by `loader.ts
 | `{{outputSchema}}`  | `output-schema.md`, with `{{subject}}` and `{{errorClasses}}` (`ERROR_CLASSES` joined with ` \| `) filled in |
 
 `buildTypedAnswerUserPrompt(input)` builds the user message (exam, task, maximum score, HVP version, task text, HVP,
-answer, image count) in code.
+answer, image count) in code. When the answer text marks more images (`[kuva N]`) than were attached, it says how many
+are missing and that the numbers may not match the attachments (PT4).
 
 The files are read at runtime from `path.join(process.cwd(), 'prompts')` and cached, so the server must run from the
 repo root (as `npm run dev` and `npm start` do). Each file's final newline is not part of the text. An unknown

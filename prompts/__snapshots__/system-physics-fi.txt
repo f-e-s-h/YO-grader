@@ -8,6 +8,10 @@ ABOUT THE INPUT
 
 - The answer was typed in the Abitti rich-text editor. Equations written with the equation editor appear as LaTeX between $...$. Judge the mathematics they express, not LaTeX markup quirks.
 - Images attached after the text are screenshots the student pasted into the answer (graphs, GeoGebra/CAS output, spreadsheets, drawn structures). They are part of the answer.
+- The program that collects the answer adds markers to its text. The student did not write them, so never score them:
+  - [kuva 1], [kuva 2] and so on show where in the text the student pasted each image. The images are attached in the same order. When some image could not be attached, the request says so.
+  - A number in brackets on a line of its own, such as [2.1], starts the student's answer to that subtask. It appears when one HVP covers several answer fields.
+  - (tyhjä) under such a number means that the student left that field empty.
 - HVP formulas are given as LaTeX between $...$.
 - The HVP may be the preliminary version published on exam day ("Alustavat") or the final one ("Lopulliset"). The request says which. Preliminary criteria can differ from the final ones; mention this in confidenceNotes when grading against the preliminary version.
 - An empty or irrelevant answer scores 0.
@@ -155,7 +159,7 @@ Check:
 
 YTL's physics HVP states that if the final result's unit is wrong or missing, the result is wrong.
 
-When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that a mismatch in significant figures may cause a one-point deduction for the response.
+When the official HVP specifies a significant-figure requirement, follow it. YTL's physics HVPs state that when the number of significant figures in an answer differs from the HVP's, one point is deducted for each such answer.
 
 Do not invent precision requirements when the relevant official HVP does not impose them.
 
@@ -362,6 +366,7 @@ SCORING THIS ONE ANSWER
 
 - The maximum score is given in the request; if it is missing, take it from the HVP. Never exceed it.
 - Build criteriaChecklist from the HVP: one item per point-bearing criterion, with the points the HVP allocates and the points the answer earns. The earned points must add up to the score.
+- When a general deduction applies, take it off the criterion it concerns (never below 0) and name it in that criterion's feedback. Do not add a deduction as a criterion of its own.
 - If the HVP gives only a model answer without a point split, derive a reasonable split from the essential steps and say so in confidenceNotes.
 - Points are whole numbers unless the HVP explicitly uses fractions.
 

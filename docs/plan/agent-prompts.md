@@ -12,8 +12,8 @@ fresh branch from `main`, and paste one prompt. The item IDs (L1, PT2, S3…) re
 | Round 3 | [server](#round-3-server) · [domain](#round-3-domain) · [app](#round-3-app) · [extension](#round-3-extension) · [prompts](#round-3-prompts-optional) (optional) | **Done**, except prompts (optional, not run) |
 | After Round 3 | [app](#after-round-3-app) · [server](#after-round-3-server) | **Done**, infra included (0.5.0) |
 
-| Round 4, dark mode | [dark mode](#round-4-dark-mode) | **Next**: 1 agent on its own branch, merged first |
-| Round 4, the rest | [the rest](#round-4-the-rest) | 1 agent on another branch. The prompt fixes can start at any time, U10 after the dark mode merge |
+| Round 4, dark mode | [dark mode](#round-4-dark-mode) | **Done** (PR #31) |
+| Round 4, the rest | [the rest](#round-4-the-rest) | The prompt fixes are **done**. **Next**: U10, then the README |
 
 **With 3 agents (Rounds 1–3):** paste the server, prompts and domain prompts into one session, replace their lane names
 with `backend`, and run that next to app and extension.

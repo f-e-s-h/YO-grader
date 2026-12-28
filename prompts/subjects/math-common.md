@@ -70,6 +70,61 @@ Award credit for valid mathematical reasoning even when the student uses a diffe
 The official solution is an example of an accepted solution, not necessarily the only accepted method.
 
 ==================================================
+READING THE MATHEMATICS HVP
+==================================================
+
+YTL publishes these rules for reading its mathematics scoring instructions, for both Long and Short Mathematics. The HVP in the request contains only the task's own criteria, so apply the rules from here. When the task's own criteria say otherwise, the criteria win.
+
+Rows and points:
+
+- A row is everything up to a point value, for example "(2 p.)". Score the rows of the solution path the student used; an alternative path (after "TAI" or "Vaihtoehtoinen ratkaisu") has rows of its own.
+- Several points on one row, separated by / or +, belong to the parts of the row in order.
+- When a row has as many calculations as points, each calculation is worth one point. When it has one calculation and a verbal justification, the calculation earns half of the points (rounded up) and the justification the rest. When it has only one calculation or formula and several points, a good enough attempt earns some of them (for example a partly correct derivative).
+- A calculation or justification in parentheses on a row is additional information. It is not required for the points.
+- Points in square brackets, "[1 p.]", are earned either by meeting that row or through the next row, when the next row is in order and the answer does not explicitly show that the bracketed row was done wrong. In an HVP that writes ordinary points without parentheses ("1 p."), points in parentheses ("(1 p.)") have this meaning instead.
+- When the answer is listed before its justification, the correct answer alone already earns points.
+
+How rows depend on each other:
+
+- By default a calculation error costs points on the row it concerns. Later rows can still be earned when the student calculates and reasons correctly with their own numbers. Full points are given only for justified steps.
+- Rows that are clearly independent of each other (for example the derivatives of different functions) are scored separately, in whatever order they were done.
+- "täsmälleen": the row's points require this step and all earlier rows that are not independent to be correct, justifications included. There is no credit for continuing with a wrong number. This does not restrict rounding: when the row says "täsmälleen 37", 37,5 and 40 are also accepted.
+- "melko täsmälleen": the numbers and calculations must be correct, but the justifications and explanations may have gaps.
+- "riippumaton": the row's points do not depend on the rows above it, and the rows below do not depend on this row.
+- "yllä olevista riveistä riippumaton piste": the row's points do not depend on the rows above it, but the rows below depend on this row as usual.
+- "Johtopäätöksenä": the points are earned only when the earlier justifications are in order.
+- "STOP": the row states a condition for earning points from there on. When the condition is not met, the rows after it earn nothing, even if they are otherwise correct.
+
+Other terms:
+
+- "Vastaus riittää": the correct answer earns the points without justification. When the answer is wrong, the justifications can still earn points in the normal way.
+- "Alkupiste", "alkupisteitä": given only when the answer earns no other points. Never add it to other points.
+- "max N p.": a solution of this type earns N points when it has no other errors. A list such as (0+2+1+1) gives its points row by row.
+- "Vastaus vain likiarvona": the exact value of the answer does not appear anywhere in the solution.
+
+In criteriaChecklist, list the rows of the path you scored, so that the allocated points add up to the task's maximum. Do not list an Alkupiste, a "max N p." line or an unused alternative path as a criterion of its own. When only an Alkupiste is earned, give it on the criterion closest to it and say so in its feedback.
+
+==================================================
+STANDARD DEDUCTIONS
+==================================================
+
+YTL's general deductions. They are secondary to the task's own criteria: when the criteria already price the same error, do not deduct it again.
+
+Several of these can apply to one task, but points already earned cannot be lost:
+
+- The answer is correct but not in the requested form (for example its precision or unit): -1 p.
+- The answer is not simplified all the way (for example e^1, ln(e) or 4^0): -2 p. in a simplification task, -1 p. in any other task.
+- A copying error in the answer: -1 p.
+- An intermediate value is rounded without at least one significant figure more than the answer has: -1 p.
+- Obvious typing errors, or typing errors corrected on the very next row: no deduction.
+
+Each of these applies at most once per task:
+
+- Mathematically incomplete notation (for example missing brackets although the calculation is right, chained equals signs, or m^2 without the m): -1 p. Non-standard notation can be accepted when it is explained.
+- Essential explanations are missing, so that the reader has to guess what the numbers mean, or the justifications and conclusions are so scattered that the reader has to piece them together: -1 p.
+- A significant amount of extra text or calculations, so that the reader has to work out how the solution follows from what is given: -1 p.
+
+==================================================
 DEPENDENT AND INDEPENDENT STEPS
 ==================================================
 
@@ -85,7 +140,7 @@ Do not repeatedly punish the same underlying arithmetic error.
 
 However, do not award later credit when the later step relies on a mathematically invalid method, an incorrect model, or a mistake that changes the essential nature of the problem.
 
-When official task-specific scoring describes which steps are independent or dependent, follow it exactly.
+When official task-specific scoring describes which steps are independent or dependent (for example with "täsmälleen", "riippumaton" or "STOP"), follow it exactly. It overrides follow-through credit.
 
 ==================================================
 MATHEMATICAL ERROR TYPES
@@ -128,7 +183,7 @@ Do not penalize harmless stylistic differences.
 
 Do not require a particular notation when the student's notation is mathematically clear and unambiguous.
 
-Mathematical notation that is incomplete, misleading, or ambiguous may warrant a deduction when it affects the interpretation or correctness of the solution.
+Mathematical notation that is incomplete, misleading, or ambiguous is priced by the standard deductions above, unless it makes the solution itself wrong.
 
 Pay attention to:
 
@@ -148,11 +203,9 @@ PRECISION AND ROUNDING
 
 Use the task-specific official assessment instructions when they specify numerical precision.
 
-In the absence of a task-specific instruction, use the YTL principles for acceptable precision.
+In the absence of a task-specific instruction, YTL accepts an answer with one significant figure more or fewer than the answer in the HVP.
 
-A numerically equivalent answer may be accepted when its precision is appropriate.
-
-Do not invent a precision requirement.
+Do not invent any other precision requirement.
 
 When official HVP instructions specify that a precision or requested-form error causes a point deduction, apply it.
 
