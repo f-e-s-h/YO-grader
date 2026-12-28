@@ -259,10 +259,17 @@ Open **Vastaukset** (Answers) in the header. New grades appear when you switch b
   counts as math. The filter applies to the whole page, the number of graded answers included.
 - The cards at the top count **Hallussa** (mastered) skills, 70 % or more over at least 3 tasks, and
   **Harjoiteltavaa** (needs work) skills, under 65 % over at least 3 tasks.
+- **Arvioitu arvosana** (Projected grade) says what your graded tasks would give in a whole exam, for example *M, ≈ 78 /
+  120 p*. It scales your share of points to 120 and compares it with the average of YTL's grade boundaries from the last
+  three spring or fall exams, whichever you choose. A subject shows up once it has 5 graded tasks. It is only an
+  estimate: YTL sets the real boundaries after each exam.
+- **Mihin pisteet menevät** (Where the points go) shows which kinds of errors cost you the most points, for example
+  *Laskuvirhe 34 %*.
 - **Näyttö** (evidence) and **Luotettavuus** (confidence) show how many graded tasks a number is based on: 0–2 tasks
   is low, 3–5 medium, 6 or more high. A low percentage from one or two tasks isn't a real weakness yet.
 - A skill's percentage weighs recent tasks more: a task counts half as much as one graded 60 days later. The skill tag
   the grader gave (strong, adequate or weak) also moves the task's score for that skill.
+- A skill you haven't practised for over 45 days says how long it has been.
 - Skills with no graded tasks yet are hidden behind **Näytä N taitoa ilman dataa** (show N skills without data).
 - Click a row to see the exact tasks behind that skill, and a task to open its grade.
 

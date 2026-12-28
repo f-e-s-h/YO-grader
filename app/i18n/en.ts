@@ -458,6 +458,22 @@ export const en: Messages = {
       pointTitle: (date: string, percent: number, average: number) => `${date}: ${percent} % (average ${average} %)`,
       latest: (percent: number) => `Now ${percent} %`,
     },
+    projection: {
+      heading: 'Projected grade',
+      seasonLabel: 'Which exams',
+      spring: 'Spring',
+      fall: 'Fall',
+      points: (points: number, max: number) => `${points} / ${max} p`,
+      basedOn: (tasks: number) => `from ${tasks} graded tasks`,
+      note: (sittings: string[], minTasks: number) =>
+        `An estimate: your share of points on the graded tasks, scaled to a whole exam and compared with the average of YTL's grade boundaries (${sittings.join(', ')}). YTL sets the real ones after each exam. A subject shows up at ${minTasks} graded tasks.`,
+    },
+    lost: {
+      heading: 'Where the points go',
+      intro: "Share of all lost points, by each task's main error",
+      detail: (points: string, tasks: number) => `${points} p, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`,
+    },
+    stale: (days: number) => `Last practised ${days} days ago`,
     trend: {
       up: (change: number) => `Improving (+${change} points)`,
       down: (change: number) => `Slipping (${change} points)`,

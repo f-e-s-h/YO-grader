@@ -465,6 +465,22 @@ export const fi = {
       pointTitle: (date: string, percent: number, average: number) => `${date}: ${percent} % (keskiarvo ${average} %)`,
       latest: (percent: number) => `Nyt ${percent} %`,
     },
+    projection: {
+      heading: 'Arvioitu arvosana',
+      seasonLabel: 'Mitkä kirjoitukset',
+      spring: 'Kevät',
+      fall: 'Syksy',
+      points: (points: number, max: number) => `${points} / ${max} p`,
+      basedOn: (tasks: number) => `${tasks} arvioidun tehtävän perusteella`,
+      note: (sittings: string[], minTasks: number) =>
+        `Arvio: osuutesi arvioitujen tehtävien pisteistä kokonaiseen kokeeseen skaalattuna, verrattuna YTL:n pisterajojen keskiarvoon (${sittings.join(', ')}). Oikeat rajat YTL päättää kunkin kokeen jälkeen. Aine tulee näkyviin, kun siitä on ${minTasks} arvioitua tehtävää.`,
+    },
+    lost: {
+      heading: 'Mihin pisteet menevät',
+      intro: 'Osuus kaikista menetetyistä pisteistä tehtävän päävirheen mukaan',
+      detail: (points: string, tasks: number) => `${points} p, ${tasks} ${tasks === 1 ? 'tehtävä' : 'tehtävää'}`,
+    },
+    stale: (days: number) => `Harjoiteltu viimeksi ${days} päivää sitten`,
     trend: {
       up: (change: number) => `Nousussa (+${change} %-yks.)`,
       down: (change: number) => `Laskussa (${change} %-yks.)`,
