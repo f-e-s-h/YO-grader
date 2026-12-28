@@ -58,5 +58,14 @@ export function useGrades() {
   /** Drops a grade locally after the server deleted it. */
   const removeLocal = useCallback((id: string) => setGrades((prev) => prev.filter((g) => g.id !== id)), []);
 
-  return { grades, status, refreshFailed, retrying, retry, removeLocal };
+  /** Puts a changed grade, or the one that took its place, in the list (newest first, as the server sends it). */
+  const replaceLocal = useCallback((saved: RevisionGradingResult, replacedId: string) => {
+    setGrades((prev) =>
+      [saved, ...prev.filter((g) => g.id !== saved.id && g.id !== replacedId)].sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+      )
+    );
+  }, []);
+
+  return { grades, status, refreshFailed, retrying, retry, removeLocal, replaceLocal };
 }

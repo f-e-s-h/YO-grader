@@ -1,4 +1,5 @@
 import { ConfidenceLevel, RevisionGradingResult, Subject } from '@contract/types';
+import { isCorrected } from '@domain/correction';
 import type { Messages } from '../i18n/fi';
 
 /** A grade's subject; grades saved without one are math, as in @domain/skillStats. */
@@ -20,11 +21,16 @@ export function gradeDisplayTitle(grade: RevisionGradingResult, t: Messages): st
   return taskId ? t.grade.task(taskId) : grade.taskLabel || t.grade.untitled;
 }
 
+const LOW: ConfidenceLevel = 'Low';
+
 export interface AnswersFilter {
   subject: Subject | 'all';
   lowConfidenceOnly: boolean;
   query: string;
 }
+
+/** An unsure grade that the student hasn't settled by correcting it (T13). */
+export const isUnsure = (grade: RevisionGradingResult) => grade.confidence === LOW && !isCorrected(grade);
 
 export const EMPTY_FILTER: AnswersFilter = { subject: 'all', lowConfidenceOnly: false, query: '' };
 
@@ -32,11 +38,16 @@ export function isFilterActive(filter: AnswersFilter): boolean {
   return filter.subject !== 'all' || filter.lowConfidenceOnly || filter.query.trim() !== '';
 }
 
-const LOW: ConfidenceLevel = 'Low';
-
 /** All the text a search looks at: the title, the exam and the model's feedback. */
 function searchText(grade: RevisionGradingResult, title: string): string {
-  const parts: (string | undefined)[] = [title, grade.taskLabel, grade.examTitle, grade.examKey, grade.confidenceNotes];
+  const parts: (string | undefined)[] = [
+    title,
+    grade.taskLabel,
+    grade.examTitle,
+    grade.examKey,
+    grade.confidenceNotes,
+    grade.correction?.note,
+  ];
   for (const task of grade.tasks || []) {
     parts.push(
       task.taskId,
@@ -70,7 +81,7 @@ export function filterGrades(
 ): RevisionGradingResult[] {
   const phrase = normalize(filter.query);
   return gradesInSubject(grades, filter.subject).filter((grade) => {
-    if (filter.lowConfidenceOnly && grade.confidence !== LOW) return false;
+    if (filter.lowConfidenceOnly && !isUnsure(grade)) return false;
     return phrase === '' || searchText(grade, titleOf(grade)).includes(phrase);
   });
 }

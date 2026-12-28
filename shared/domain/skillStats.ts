@@ -6,7 +6,7 @@ import {
   SkillEvidenceItem,
   TaskSkill,
 } from '@contract/types';
-import { latestGradePerTask } from './attempts';
+import { answeredAt, latestGradePerTask } from './attempts';
 import { SKILLS_BY_SUBJECT, SUBJECTS } from './skills';
 
 export function calculateConfidence(observations: number): ConfidenceLevel {
@@ -108,6 +108,7 @@ export function computeSkillStatistics(
   for (const grade of latestGradePerTask(grades)) {
     const subject = grade.subject || 'math';
     if (!subjects.includes(subject)) continue;
+    const date = answeredAt(grade);
 
     for (const task of grade.tasks || []) {
       if (task.status === 'not_attempted' && task.score === 0) continue;
@@ -123,12 +124,15 @@ export function computeSkillStatistics(
         score: task.score,
         maxScore,
         percentage: Math.round(percentage),
-        date: grade.createdAt,
+        date,
+        revisionId: grade.id,
+        taskId: task.taskId,
+        ...(grade.examTitle ? { examTitle: grade.examTitle } : {}),
         notes: lostPoints
           ? task.pointsLostExplanation || task.whatIsCorrect
           : task.whatIsCorrect || task.pointsLostExplanation,
       };
-      const dateMs = new Date(grade.createdAt).getTime();
+      const dateMs = new Date(date).getTime();
 
       const seen = new Set<string>();
       for (const tag of task.skills || []) {

@@ -9,6 +9,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { gradesInSubject } from '../lib/grades';
 import { isMastered, needsWork, SkillStatus, skillStatus } from '../lib/skillStatus';
 import { computeSkillTrends, progressSeries, PROGRESS_ROLLING_WINDOW, SkillTrendDetail } from '@domain/progress';
+import { evidenceTitle } from '../lib/names';
+import { routeHash } from '../router';
 import { trendDelta } from '../lib/trend';
 import { ProgressChart } from './ProgressChart';
 import { AlertTriangle, CheckCircle2, ChevronDown, Info, MoveRight, TrendingDown, TrendingUp } from 'lucide-react';
@@ -309,7 +311,16 @@ export function SkillsView({ revisions }: SkillsViewProps) {
                                   className="flex items-start justify-between gap-6 rounded-[10px] border border-line bg-raised px-4 py-3"
                                 >
                                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                    <div className="font-semibold">{ev.sourceTitle}</div>
+                                    {ev.revisionId ? (
+                                      <a
+                                        href={routeHash({ page: 'grade', id: ev.revisionId })}
+                                        className={`${LINK} self-start`}
+                                      >
+                                        {evidenceTitle(ev, row.subject, revisions, t)}
+                                      </a>
+                                    ) : (
+                                      <div className="font-semibold">{ev.sourceTitle}</div>
+                                    )}
                                     {ev.notes && (
                                       <LatexText as="div" content={ev.notes} className="text-[15px] text-ink-2" />
                                     )}

@@ -14,7 +14,8 @@
  * for `skill`. Ties go to the newer grade.
  */
 import type { RevisionGradingResult, SkillStat, Subject } from '@contract/types';
-import { attemptHistory, latestGradePerTask } from './attempts';
+import { answeredAt, attemptHistory, latestGradePerTask } from './attempts';
+import { effectiveGrade } from './correction';
 import { valkolakkiExamUrl } from './grades';
 import { SKILL_THRESHOLDS, computeSkillStatistics } from './skillStats';
 
@@ -132,13 +133,14 @@ export function retryIntervalDays(attempts: number): number {
 
 /**
  * The day (its local midnight) from which a task is worth doing again. Attempts on the same day count as one, since
- * grading an answer twice isn't practice. -Infinity (always due) without a valid date.
+ * grading an answer twice isn't practice; nor is grading the same answer again later (T22). -Infinity (always due) without a valid date.
  */
 export function retryDueAt(grade: RevisionGradingResult): number {
-  const ms = time(grade);
+  const ms = Date.parse(answeredAt(grade));
   if (!Number.isFinite(ms)) return -Infinity;
   const days = new Set(
     attemptHistory(grade)
+      .filter((_, i, all) => i === 0 || all[i - 1].answerChanged !== false)
       .map((a) => Date.parse(a.createdAt))
       .filter(Number.isFinite)
       .map((attempt) => dayStart(attempt))
@@ -175,9 +177,9 @@ export function masteredTasks(grades: RevisionGradingResult[]): RevisionGradingR
     .sort((a, b) => time(b) - time(a));
 }
 
-/** The grades newest first (the home page's Recently graded list); grades without a valid date go last. */
+/** The grades newest first (the home page's Recently graded list); grades without a valid date go last. Corrected scores (T13) are applied. */
 export function newestGrades(grades: RevisionGradingResult[]): RevisionGradingResult[] {
-  return [...grades].sort((a, b) => time(b) - time(a));
+  return grades.map(effectiveGrade).sort((a, b) => time(b) - time(a));
 }
 
 function round1(n: number): number {

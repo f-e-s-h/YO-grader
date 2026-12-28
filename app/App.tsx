@@ -16,7 +16,7 @@ import { useTaskIndex } from './hooks/useTaskIndex';
 import { usePendingDeletes } from './hooks/usePendingDeletes';
 import { useI18n } from './i18n/I18nProvider';
 import { AnswersFilter, EMPTY_FILTER, gradeDisplayTitle } from './lib/grades';
-import { navigate, Route, useHashRoute } from './router';
+import { navigate, parseHash, Route, useHashRoute } from './router';
 import { RevisionGradingResult } from '@contract/types';
 
 /** Keeps the Answers list's scroll position across a visit to a grade, and starts other pages at the top. */
@@ -45,7 +45,7 @@ function useListRoute(route: Route): ListRoute {
 export default function App() {
   const { t } = useI18n();
   const route = useHashRoute();
-  const { grades, status, refreshFailed, retrying, retry, removeLocal } = useGrades();
+  const { grades, status, refreshFailed, retrying, retry, removeLocal, replaceLocal } = useGrades();
   const taskIndex = useTaskIndex();
   const { pending, failed, remove, undo, dismissFailure } = usePendingDeletes(removeLocal);
   const [filter, setFilter] = useState<AnswersFilter>(EMPTY_FILTER);
@@ -69,17 +69,33 @@ export default function App() {
     [remove, route, t]
   );
 
+  const saveGrade = useCallback(
+    (saved: RevisionGradingResult, replacedId: string) => {
+      replaceLocal(saved, replacedId);
+      // Only when the old grade is still open: a grading can end after the student has gone to another page.
+      const open = parseHash(window.location.hash);
+      if (saved.id !== replacedId && open?.page === 'grade' && open.id === replacedId) {
+        navigate({ page: 'grade', id: saved.id }, { replace: true });
+      }
+    },
+    [replaceLocal]
+  );
+
   let content: ReactNode;
   if (route.page === 'setup') {
     // The setup check doesn't need the grades, and is most useful when they fail to load.
-    content = <SetupView onSynced={retry} />;
+    content = <SetupView onSynced={retry} grades={status === 'ready' ? grades : undefined} />;
   } else if (status === 'loading') {
     content = <PageSkeleton />;
   } else if (status === 'error') {
     content = <LoadError retrying={retrying} onRetry={retry} />;
   } else if (route.page === 'grade') {
     const grade = visibleGrades.find((g) => g.id === route.id);
-    content = grade ? <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} back={listRoute} /> : <NotFound />;
+    content = grade ? (
+      <GradeDetail grade={grade} onDelete={() => deleteGrade(grade)} onSaved={saveGrade} back={listRoute} />
+    ) : (
+      <NotFound />
+    );
   } else if (route.page === 'skills') {
     content = <SkillsView revisions={visibleGrades} />;
   } else if (route.page === 'practice') {

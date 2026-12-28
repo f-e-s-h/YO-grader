@@ -3,7 +3,7 @@
  * saved grades; no clock unless the caller passes `now`.
  */
 import type { ProgressPoint, RevisionGradingResult, SkillTrend, Subject, SubjectProgress } from '@contract/types';
-import { latestGradePerTask } from './attempts';
+import { answeredAt, latestGradePerTask } from './attempts';
 import { skillScoreForTask } from './skillStats';
 import { SKILLS_BY_SUBJECT, SUBJECTS } from './skills';
 
@@ -52,20 +52,22 @@ function forEachCountedTask(
     subject: Subject,
     task: RevisionGradingResult['tasks'][number],
     percentage: number,
-    ms: number
+    ms: number,
+    date: string
   ) => void
 ): void {
   for (const grade of latestGradePerTask(grades)) {
     const subject = grade.subject || 'math';
     if (subjectFilter !== 'all' && subject !== subjectFilter) continue;
-    const ms = Date.parse(grade.createdAt);
+    const date = answeredAt(grade);
+    const ms = Date.parse(date);
     if (!Number.isFinite(ms)) continue;
     for (const task of grade.tasks || []) {
       if (task.status === 'not_attempted' && task.score === 0) continue;
       const maxScore = task.maxScore > 0 ? task.maxScore : grade.maxScore > 0 ? grade.maxScore : 6;
       const percentage = Math.min(100, Math.max(0, (task.score / maxScore) * 100));
       if (!Number.isFinite(percentage)) continue;
-      visit(grade, subject, task, percentage, ms);
+      visit(grade, subject, task, percentage, ms, date);
     }
   }
 }
@@ -78,8 +80,8 @@ function forEachCountedTask(
  */
 export function progressSeries(grades: RevisionGradingResult[], subject: Subject | 'all' = 'all'): ProgressPoint[] {
   const raw: RawPoint[] = [];
-  forEachCountedTask(grades, subject, (grade, _subject, _task, percentage, ms) => {
-    raw.push({ ms, date: grade.createdAt, percentage, revisionId: grade.id, order: raw.length });
+  forEachCountedTask(grades, subject, (grade, _subject, _task, percentage, ms, date) => {
+    raw.push({ ms, date, percentage, revisionId: grade.id, order: raw.length });
   });
   return toProgressPoints(raw);
 }
@@ -123,7 +125,7 @@ export function computeSkillTrends(
   let newestMs = -Infinity;
   let order = 0;
 
-  forEachCountedTask(grades, subject, (grade, taskSubject, task, percentage, ms) => {
+  forEachCountedTask(grades, subject, (grade, taskSubject, task, percentage, ms, date) => {
     newestMs = Math.max(newestMs, ms);
     const seen = new Set<string>();
     for (const tag of task.skills || []) {
@@ -134,7 +136,7 @@ export function computeSkillTrends(
       if (!list) bySkill.set(key, (list = []));
       list.push({
         ms,
-        date: grade.createdAt,
+        date,
         percentage: skillScoreForTask(percentage, tag.performance),
         revisionId: grade.id,
         order: order++,

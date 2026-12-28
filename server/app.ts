@@ -86,6 +86,11 @@ export function withSync(store: RevisionStore, sync: SyncService): RevisionStore
       if (counts.added + counts.replaced > 0) sync.localChanged();
       return counts;
     },
+    async setCorrection(id, correction) {
+      const saved = await store.setCorrection(id, correction);
+      if (saved) sync.localChanged();
+      return saved;
+    },
   };
 }
 
@@ -138,7 +143,7 @@ export function createApp(options: AppOptions = {}): express.Express {
     })
   );
   app.use(apiKeysRouter(options.env, options.apiKeys));
-  app.use(gradeAnswerRouter({ grade, save: store.saveRevision }));
+  app.use(gradeAnswerRouter({ grade, save: store.saveRevision, getRevisions: store.getRevisions }));
   app.use(revisionsRouter(store));
   app.use(
     taskIndexRouter({

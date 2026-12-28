@@ -272,6 +272,9 @@ export function toGradingResult(
       imageCount: params.answerImages?.length ?? 0,
       // 0.2.1: what the page said, to tell a page-reading bug from a model one in debug reports.
       ...(params.maxScore ? { pageMaxScore: params.maxScore } : {}),
+      // T17: what a regrade from the app needs besides the texts.
+      ...(params.mathLevel ? { mathLevel: params.mathLevel } : {}),
+      language: params.language ?? 'fi',
     },
     ...(grader ? { grader } : {}),
   };

@@ -9,6 +9,7 @@
  *   (null): the number alone is clearer than a long row of squares.
  */
 import type { RevisionCriterionItem, RevisionGradingResult } from '@contract/types';
+import { effectiveScore } from './correction';
 
 /** The most points drawn as blocks. YO tasks are worth 6, 12 or 15 points; a sum of tasks is not drawn. */
 export const POINT_BLOCK_LIMIT = 20;
@@ -76,10 +77,10 @@ export function pointBlockLayout(
   return { groups: [{ blocks: pointBlocks(total, max) }], earned: total, max };
 }
 
-/** The layout for a saved grade: its total, grouped by its task's criteria when it has exactly one task. */
+/** The layout for a saved grade: its total (corrected, T13), grouped by its task's criteria when it has exactly one task. */
 export function gradePointBlocks(grade: RevisionGradingResult): PointBlockLayout | null {
   const criteria = grade.tasks?.length === 1 ? grade.tasks[0].criteriaChecklist : undefined;
-  return pointBlockLayout(grade.totalScore, grade.maxScore, criteria);
+  return pointBlockLayout(effectiveScore(grade), grade.maxScore, criteria);
 }
 
 /** What one block is worth: 1, 0,5 or 0. */

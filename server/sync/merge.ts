@@ -1,6 +1,6 @@
 import type { RevisionGradingResult, SyncChangeCounts, SyncDeletion, SyncFile } from '@contract/types';
 import { valkolakkiTaskKey } from '@domain/attempts';
-import { carryAttempts, time } from '../storage';
+import { carryAttempts, changedAt, time, uniqueAttempts } from '../storage';
 
 export interface MergeResult {
   revisions: RevisionGradingResult[];
@@ -19,12 +19,20 @@ function isDeleted(r: RevisionGradingResult, byId: Set<string>, byTask: Map<stri
   return cutoff !== undefined && time(r.createdAt) <= cutoff;
 }
 
+/** Rule 2 below. */
+function newerCopy(local: RevisionGradingResult, remote: RevisionGradingResult): RevisionGradingResult {
+  const [winner, other] = changedAt(remote) > changedAt(local) ? [remote, local] : [local, remote];
+  const attempts = uniqueAttempts([...(winner.attempts ?? []), ...(other.attempts ?? [])]);
+  return attempts.length > (winner.attempts?.length ?? 0) ? { ...winner, attempts } : winner;
+}
+
 /**
  * Merges other computers' grades into this computer's. Never drops a local grade except through a deletion. Rules:
  *
  * 1. Grades covered by a deletion (from any computer) are left out: the id itself, and for a Valkolakki grade also
  *    older grades of the same task, which were folded into its attempts where it was deleted.
- * 2. Same id: the newer `createdAt` wins; on a tie the local one stays.
+ * 2. Same id: the copy that changed last wins (`updatedAt`, set by a correction, else `createdAt`); on a tie the local
+ *    one stays. The other copy's earlier attempts are kept: a correction made before a sync mustn't drop them.
  * 3. Same Valkolakki task with different ids (regraded on the other computer): the newest grade stays and the older
  *    ones fold into its `attempts`, as `saveRevision` does on one computer.
  *
@@ -49,7 +57,7 @@ export function mergeRevisions(
   for (const r of remote) {
     if (!keep(r)) continue;
     const current = byId.get(r.id);
-    if (!current || time(r.createdAt) > time(current.createdAt)) byId.set(r.id, r);
+    byId.set(r.id, current ? newerCopy(current, r) : r);
   }
 
   // Rule 3: one grade per Valkolakki task; the rest become attempts of the newest.

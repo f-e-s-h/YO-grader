@@ -18,6 +18,10 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   once). `progress.ts`: `progressSeries`, `subjectProgress`, `computeSkillTrends`, `TREND_RULE` (T7).
   `errorClasses.ts`: `errorClassLabel`, `toErrorClass`, `ERROR_CLASS_LABELS` (T4). `debugInfo.ts`:
   `formatDebugInfo` (the Report a problem / Copy debug info text) and `modelMaxScore`.
+- `correction.ts` (T13): never show or count `totalScore` directly: use `effectiveScore`, or a list from
+  `latestGradePerTask` / `newestGrades`, which already apply the correction. `costs.ts`: T16.
+- A task's date for skills, progress and spacing is `answeredAt(grade)` (`attempts.ts`), not `createdAt`: grading the same
+  answer again isn't practice (T22).
 - `version.ts`: `parseVersion`, `compareVersions`, `isNewerVersion`, `updateKind` (T11 self-update: fix vs feature).
 - `installKind.ts`: `startCommand`, `asInstallKind` (X4, U10: the start step of a portable copy or a git checkout).
 - `pointBlocks.ts`: a score as point blocks (one square per point; full, half or empty), grouped by HVP criterion

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RevisionGradingResult } from '@contract/types';
 import samples from './__fixtures__/sample-revisions.json' with { type: 'json' };
-import { attemptHistory, attemptSummary, latestGradePerTask, valkolakkiTaskKey } from './attempts';
+import { answeredAt, attemptHistory, attemptSummary, latestGradePerTask, valkolakkiTaskKey } from './attempts';
 
 const sample = samples[0] as unknown as RevisionGradingResult;
 
@@ -74,4 +74,20 @@ test('latestGradePerTask keeps the newest grade of each Valkolakki task, in inpu
     latestGradePerTask([undated, a]).map((g) => g.id),
     ['a']
   );
+});
+
+test('T22: grading the same answer again keeps the date of its first grade', () => {
+  const at = (day: number, answerChanged?: boolean) => ({
+    createdAt: `2026-09-0${day}T00:00:00.000Z`,
+    totalScore: 4,
+    maxScore: 12,
+    ...(answerChanged === undefined ? {} : { answerChanged }),
+  });
+  const answered = (attempts: ReturnType<typeof at>[]) =>
+    answeredAt({ ...sample, createdAt: '2026-09-09T00:00:00.000Z', attempts }).slice(8, 10);
+  assert.equal(answered([]), '09');
+  assert.equal(answered([at(1, true)]), '09');
+  assert.equal(answered([at(1)]), '09', 'not known: a new answer');
+  assert.equal(answered([at(1, true), at(3, false), at(5, false)]), '03');
+  assert.equal(answered([at(1, false), at(3, true)]), '09');
 });

@@ -14,7 +14,7 @@
  * - Grades made today don't change the choice, they only mark their task done.
  */
 import type { RevisionGradingResult, Subject, TaskIndexEntry } from '@contract/types';
-import { attemptHistory, latestGradePerTask, valkolakkiTaskKey } from './attempts';
+import { answeredAt, attemptHistory, latestGradePerTask, valkolakkiTaskKey } from './attempts';
 import { valkolakkiExamUrl } from './grades';
 import { PRACTICE_RULE, dayStart, retryDueAt } from './practiceQueue';
 import { skillScoreForTask } from './skillStats';
@@ -41,7 +41,7 @@ export interface DailySheetItem {
   points: number;
   /** The skill it was chosen for. Show it only once the task is done: finding the method is part of the exercise. */
   skill?: string;
-  /** True when the task was graded today. */
+  /** True when the task was done today. Grading an older answer again today isn't doing it (T22). */
   done: boolean;
 }
 
@@ -67,6 +67,7 @@ function beforeToday(grade: RevisionGradingResult, today: number): RevisionGradi
   return {
     ...grade,
     ...last,
+    correction: undefined, // It was made for today's grade; `last` has its own corrected score.
     attempts: earlier,
     // How well each skill went that time isn't known any more, so the points alone decide (skillScoreForTask).
     tasks: (grade.tasks ?? []).map((task) => ({
@@ -92,7 +93,7 @@ interface SkillState {
 function skillStates(grades: RevisionGradingResult[]): Map<string, SkillState> {
   const states = new Map<string, SkillState>();
   for (const grade of grades) {
-    const ms = Date.parse(grade.createdAt);
+    const ms = Date.parse(answeredAt(grade));
     if (!Number.isFinite(ms)) continue;
     for (const task of grade.tasks ?? []) {
       const pct = percent(task.score, task.maxScore);
@@ -170,7 +171,7 @@ function candidates(grades: RevisionGradingResult[], index: TaskIndexEntry[], no
   for (const grade of grades) {
     const key = valkolakkiTaskKey(grade);
     const pct = percent(grade.totalScore, grade.maxScore);
-    const ms = Date.parse(grade.createdAt);
+    const ms = Date.parse(answeredAt(grade));
     if (!key || !valkolakkiExamUrl(grade.examKey) || pct === undefined || !Number.isFinite(ms)) continue;
     if (grade.confidence === 'Low' || retryDueAt(grade) > now) continue;
     if (pct >= PRACTICE_RULE.masteredFrom && dayStart(ms, SKILL_DUE_DAYS.strong) > now) continue;
@@ -255,7 +256,7 @@ export function dailySheet(
       url,
       points,
       skill: pool.find((c) => c.key === key)?.skill ?? grade?.tasks[0].skills?.[0]?.skill ?? entry?.skills[0],
-      done: grade !== undefined && Date.parse(grade.createdAt) >= today,
+      done: grade !== undefined && Date.parse(answeredAt(grade)) >= today,
     };
   };
   const items = (keys: string[]) => keys.map(item).filter((i): i is DailySheetItem => i !== undefined);

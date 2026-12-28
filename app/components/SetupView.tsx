@@ -1,5 +1,8 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw, Server, KeyRound, Puzzle, Cloud, Download } from 'lucide-react';
+import { RevisionGradingResult } from '@contract/types';
+import { costSummary, formatCost } from '@domain/costs';
+import { dayStart } from '@domain/practiceQueue';
 import { useI18n } from '../i18n/I18nProvider';
 import { HealthSummary, readHealth } from '../lib/health';
 import { rememberInstallKind } from '../lib/installKind';
@@ -37,12 +40,32 @@ function Card({ icon, title, children }: { icon: ReactNode; title: string; child
   );
 }
 
+/** T16: what grading has cost today and this month. Nothing until a grading with a known cost exists this month. */
+function Spent({ grades }: { grades: RevisionGradingResult[] }) {
+  const { t } = useI18n();
+  const s = t.setup.cost;
+  const now = new Date();
+  const month = costSummary(grades, { since: new Date(now.getFullYear(), now.getMonth(), 1).getTime() });
+  if (month.count === 0) return null;
+  const today = costSummary(grades, { since: dayStart(now.getTime()) });
+  return (
+    <div className="flex flex-col gap-1 border-t border-line pt-4">
+      <p className="m-0 text-ink">
+        {s.spent(formatCost(today.costUsd, t.locale), formatCost(month.costUsd, t.locale), month.count)}
+      </p>
+      <p className={HELP}>
+        {s.help} {month.unknown > 0 && s.unknown(month.unknown)}
+      </p>
+    </div>
+  );
+}
+
 /**
  * T10: the #/setup "Setup check" page: is the server answering (and which version), updates (T11, `UpdatesCard`),
  * syncing with another computer (0.3.0, `SyncCard`), the DeepSeek key (T12, `ApiKeysCard`) and how to connect the browser extension.
  * Works while the grades fail to load, which is when it is needed most.
  */
-export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
+export function SetupView({ onSynced, grades }: { onSynced?: () => void; grades?: RevisionGradingResult[] } = {}) {
   const { t } = useI18n();
   const s = t.setup;
   const [check, setCheck] = useState<Check>({ state: 'checking' });
@@ -107,7 +130,10 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
           {check.state === 'checking' ? (
             <p className={HELP}>{s.checking}</p>
           ) : providers ? (
-            <ApiKeysCard initiallySet={providers.deepseek} />
+            <>
+              <ApiKeysCard initiallySet={providers.deepseek} />
+              {grades && <Spent grades={grades} />}
+            </>
           ) : (
             <p className={HELP}>{s.providers.needsServer}</p>
           )}

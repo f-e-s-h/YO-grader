@@ -235,6 +235,12 @@ Open **Vastaukset** (Answers) in the header. New grades appear when you switch b
   why, the model approach, other accepted methods, and the skills the task counted towards.
 - Every page has its own address: `#/practice`, `#/answers`, `#/answers/<grade id>` for one grade, `#/skills` and
   `#/setup`. Back and Forward work, and you can bookmark or refresh a grade.
+- **Korjaa pisteet** (Correct the points) is for a grade you know is wrong: give the right points and, if you like, why.
+  Skills, progress and practice then count your points, the grade is marked *korjattu* (corrected), and the grader's
+  own score stays visible. The same form takes you back to the grader's points.
+- **Arvioi uudelleen** (Grade again) grades the same saved answer again, without Valkolakki. The new grade replaces the
+  old one, and the attempt line marks it *sama vastaus* (same answer). It isn't offered for answers with screenshots,
+  because those aren't saved: grade them again on Valkolakki.
 - **Poista** (Delete) removes a grade, for example a test click. It disappears at once, and **Kumoa** (Undo) stays
   for 6 seconds before the delete is final. A deleted grade stops counting in Skills.
 - If the app can't reach its server, it says so and offers **Yritä uudelleen** (Retry), instead of showing an empty
@@ -258,7 +264,7 @@ Open **Vastaukset** (Answers) in the header. New grades appear when you switch b
 - A skill's percentage weighs recent tasks more: a task counts half as much as one graded 60 days later. The skill tag
   the grader gave (strong, adequate or weak) also moves the task's score for that skill.
 - Skills with no graded tasks yet are hidden behind **Näytä N taitoa ilman dataa** (show N skills without data).
-- Click a row to see the exact tasks behind that skill.
+- Click a row to see the exact tasks behind that skill, and a task to open its grade.
 
 <img src="docs/images/skills.webp" alt="The Skills page: a progress chart per subject and the skills table, weakest skills first" width="820">
 
@@ -304,6 +310,9 @@ The colour and background are for the app. The grading panel uses Valkolakki's t
   score, the score becomes their sum, the confidence drops to at most Medium, and the confidence notes say so
   ("Pisteet korjattu" / "Score corrected"). The confidence also drops when the criteria are worth more or fewer points
   than the whole task.
+- **What it costs.** Each grade shows about what it cost, usually around one cent, and **Asennus** (Setup) adds up today
+  and this month. The numbers come from DeepSeek's price list, where the peak hours (weekdays 01–04 and 06–10 UTC) cost
+  double. If the prices change before YO Grader is updated, set `DEEPSEEK_PRICES` in `.env`.
 - **Confidence.** Every grade says how sure the grader is. Treat low-confidence grades as a second opinion and check
   them against the HVP yourself.
 

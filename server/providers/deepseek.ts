@@ -1,6 +1,8 @@
+import type { GraderUsage } from '@contract/types';
 import type { ModelRequest } from '../grading/types';
 import { ProviderHttpError, TruncatedOutputError } from '../grading/errors';
 import { parseRetryAfter } from '../grading/retry';
+import { withCost } from './deepseekPrices';
 
 const DEEPSEEK_CHAT_URL = 'https://api.deepseek.com/chat/completions';
 
@@ -35,6 +37,22 @@ interface DeepSeekUsage {
   completion_tokens?: number;
   prompt_cache_hit_tokens?: number;
   completion_tokens_details?: { reasoning_tokens?: number };
+}
+
+/** T16: DeepSeek's token counts in the contract's shape; undefined when the reply has none. */
+function readUsage(usage: DeepSeekUsage | undefined): GraderUsage | undefined {
+  const count = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : undefined);
+  const inputTokens = count(usage?.prompt_tokens);
+  const outputTokens = count(usage?.completion_tokens);
+  if (inputTokens === undefined || outputTokens === undefined) return undefined;
+  const cachedInputTokens = count(usage?.prompt_cache_hit_tokens);
+  const reasoningTokens = count(usage?.completion_tokens_details?.reasoning_tokens);
+  return {
+    inputTokens,
+    ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
+    outputTokens,
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+  };
 }
 
 /** Logs one request's token use to the server console. Reasoning tokens are part of the output. */
@@ -107,5 +125,7 @@ export async function callDeepSeek(model: string, request: ModelRequest, signal?
     );
   }
   logDeepSeekUsage(model, body?.usage);
+  const usage = readUsage(body?.usage);
+  if (usage) request.onUsage?.(withCost(usage, model));
   return deepSeekReplyText(model, body);
 }
