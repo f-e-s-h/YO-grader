@@ -17,6 +17,11 @@ export interface SkillEvidenceItem {
   percentage: number;
   date: string;
   notes?: string;
+  /** T14 (0.6.0): the grade behind this row, to link to `#/answers/<id>`. Filled by `@domain`; read by the app. */
+  revisionId?: string;
+  /** T14 (0.6.0): the task's number and its exam's title, so the app can title the row in the UI language. */
+  taskId?: string;
+  examTitle?: string;
 }
 
 export interface SkillStat {
@@ -81,6 +86,13 @@ export interface RevisionGradingResult {
   attempts?: RevisionAttempt[];
   /** T3 (0.2.0): which model graded. Missing on grades made before Round 2. */
   grader?: GraderInfo;
+  /** T13 (0.6.0): the student's own correction of a wrong grade. Missing when none; the model's score stays as it was. */
+  correction?: GradeCorrection;
+  /**
+   * T13 (0.6.0): when the grade was last changed after it was made (ISO 8601), e.g. by a correction or its removal.
+   * Filled by the server; sync keeps the copy with the newest `updatedAt`, or `createdAt` when it is missing.
+   */
+  updatedAt?: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -108,6 +120,12 @@ export interface RevisionSubmission {
    * page had none (the model then took the maximum from the HVP) and on grades made before 0.2.1.
    */
   pageMaxScore?: number;
+  /**
+   * T17 (0.6.0): the math level and feedback language of the grading request, so the app can ask for the same grade
+   * again. Filled by the server; missing on older grades and, for `mathLevel`, outside math.
+   */
+  mathLevel?: 'pitka' | 'lyhyt';
+  language?: 'fi' | 'en';
 }
 
 /**
@@ -119,6 +137,11 @@ export interface RevisionAttempt {
   createdAt: string;
   totalScore: number;
   maxScore: number;
+  /**
+   * T22 (0.6.0): whether the answer that replaced this attempt was a different one; false is a regrade of the same
+   * answer. Filled by the server's storage; missing when it can't tell (an older grade, or answers with images).
+   */
+  answerChanged?: boolean;
 }
 
 /** T3: the AI services that can grade. */
@@ -131,6 +154,8 @@ export interface GraderInfo {
   model: string;
   /** How long the successful model call took, in milliseconds. */
   durationMs: number;
+  /** T16 (0.6.0): the tokens the successful model call used. Missing on older grades. */
+  usage?: GraderUsage;
 }
 
 /**
@@ -462,3 +487,89 @@ export interface UpdateSettings {
  * `PUT /api/update/settings`. `restarting`: the server stops in a moment and the launcher starts the new version.
  */
 export type UpdateResponse = { success: true; status: UpdateStatus; restarting?: boolean } | ApiErrorResponse;
+
+// ---------------------------------------------------------------------------------------------------------------
+// 0.6.0: Rounds 5 and later (T12, T13, T14, T16, T17, T21, T22 of docs/plan/IMPROVEMENTS.md). All additive.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** T12: what the provider said about a saved API key. */
+export type ApiKeyResult = 'ok' | 'invalid' | 'no_balance' | 'unreachable';
+
+/** T12: one provider's API key, as the Setup page shows it. Never holds the key or a part of it. */
+export interface ApiKeyCheck {
+  provider: GraderProvider;
+  /** Whether a key is set. */
+  set: boolean;
+  /** The result of testing the key. Missing when it wasn't tested or none is set. */
+  result?: ApiKeyResult;
+  /** The account's balance, when the provider reports one. */
+  balance?: { amount: number; currency: string };
+  /**
+   * True when the key also comes from the computer's own environment variables. Those win over `.env` at the next
+   * start, so a key saved in the app wouldn't last.
+   */
+  fromEnvironment?: boolean;
+}
+
+/**
+ * T12: body of `PUT /api/settings/api-keys`, accepted only from the app's own page. An empty string removes the key;
+ * a missing field leaves it as it is.
+ */
+export interface ApiKeysRequest {
+  deepseek?: string;
+}
+
+/**
+ * T12: response of `PUT /api/settings/api-keys` (nothing tested, so no `result`) and `POST /api/health/check-keys`
+ * (each set key tested).
+ */
+export type ApiKeysResponse = { success: true; keys: ApiKeyCheck[] } | ApiErrorResponse;
+
+/**
+ * T13: a corrected score. Filled by the server from `PUT /api/revisions/:id/correction`. The app and the panel show
+ * it, and skills, progress and the practice queue count it, instead of `totalScore`.
+ */
+export interface GradeCorrection {
+  /** The right score, from 0 to the grade's `maxScore`. */
+  totalScore: number;
+  /** Why, in the student's words. */
+  note?: string;
+  /** ISO 8601. */
+  correctedAt: string;
+}
+
+/** T13: body of `PUT /api/revisions/:id/correction`. `DELETE` on the same path removes the correction. */
+export interface CorrectionRequest {
+  totalScore: number;
+  note?: string;
+}
+
+/** T13: response of both correction routes: the grade as saved, or 400 / 404 with `ApiErrorResponse`. */
+export type CorrectionResponse = { success: true; revision: RevisionGradingResult } | ApiErrorResponse;
+
+/** T16: token use of one grading call. Filled by the server; read by the app and the panel. */
+export interface GraderUsage {
+  /** All input tokens, the cached ones included. */
+  inputTokens: number;
+  cachedInputTokens?: number;
+  /** All output tokens, the reasoning ones included. */
+  outputTokens: number;
+  reasoningTokens?: number;
+  /** An estimate from the server's price table. Missing when the model's price isn't known. */
+  costUsd?: number;
+}
+
+/**
+ * T17: response of `POST /api/revisions/:id/regrade`: 202 with a job to poll at `/api/grade-answer/status/:jobId`,
+ * or `ApiErrorResponse` (404 unknown grade; 400 no saved answer, or it had images, which aren't stored).
+ */
+export type RegradeResponse = { success: true; jobId: string } | ApiErrorResponse;
+
+/**
+ * T21: event names of `GET /api/events` (server-sent events). `revisions-changed`: the saved grades changed through a
+ * save, correction, delete, import or sync, so the app loads them again. Events carry no grade data.
+ */
+export const SERVER_EVENTS = ['revisions-changed'] as const;
+
+/** T21: one value of `SERVER_EVENTS`. */
+export type ServerEvent = (typeof SERVER_EVENTS)[number];
