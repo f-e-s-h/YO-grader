@@ -15,6 +15,9 @@ import {
   type RevisionGradingResult,
   type SkillEvidenceItem,
   type SkillTrend,
+  type TaskIndexRequest,
+  type TaskIndexResponse,
+  type TaskIndexSendResponse,
 } from './types';
 
 test('ERROR_CLASSES: the prompt list of Round 1, plus reasoning_error and other, without duplicates', () => {
@@ -113,4 +116,29 @@ test('0.6.0 shapes: every new field is optional on saved grades', () => {
   };
   assert.ok(keys.success && corrected.success && regrade.success && evidence.revisionId === before.id);
   assert.deepEqual([...SERVER_EVENTS], ['revisions-changed']);
+});
+
+test('0.8.0 shapes: a task index entry has no task text, and may have no skill', () => {
+  const request: TaskIndexRequest = {
+    examKey: 'valkolakki:matematiikka-pitka/kevat-2025',
+    subject: 'math',
+    mathLevel: 'pitka',
+    tasks: [{ taskId: '5', maxScore: 12, text: 'Find the greatest value.' }],
+  };
+  const { tasks, ...exam } = request;
+  const seenAt = '2027-01-02T10:00:00.000Z';
+  const saved: TaskIndexResponse = {
+    success: true,
+    entries: [
+      { ...exam, taskId: tasks[0].taskId, maxScore: 12, skills: ['calculus'], seenAt },
+      { ...exam, taskId: '1', skills: [], seenAt },
+    ],
+  };
+  // @ts-expect-error T28: the text must never be part of a saved entry.
+  const text = saved.entries[0].text;
+  const replies: TaskIndexSendResponse[] = [
+    { success: true, state: 'labelling' },
+    { success: false, error: 'No key' },
+  ];
+  assert.ok(text === undefined && replies.length === 2);
 });
