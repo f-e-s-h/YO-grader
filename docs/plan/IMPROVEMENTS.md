@@ -351,7 +351,8 @@ tandem item.
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
 | **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background; PR #35: the panel takes Valkolakki's theme colours, checked on the real site in all seven themes. In the README) · PT8, PT6, PT4 (not measured: that needs PT7) |
 | **Done, the last part of Round 4** | U10 (below) and T25's exit: Gemini is removed |
-| **After that** | Rounds 5–11, in the order of the "Rounds" table: T12 first, then the daily sheet |
+| **Done in Round 5** | T12: API keys from the app, with a key test |
+| **After that** | Rounds 6–11, in the order of the "Rounds" table: the daily sheet first |
 | **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
 | **Not planned** | T23, T24, T26 |
 | **Dropped** | L13, T15 (see E.1) |
@@ -662,7 +663,7 @@ Pick from here when you want a feature; none of it fixes anything.
 
 | ID | What | Contract | Server / prompts / domain | App / extension |
 |---|---|---|---|---|
-| T12 P1 (Round 5) | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
+| T12 P1 (Round 5, done) | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
 | T13 P2 | **Correct a grade.** The only fix for a wrong grade is to delete or regrade it, and a known-wrong score keeps counting in Skills | `correction?: { totalScore, note?, correctedAt }` and `updatedAt?` on the grade (sync's "newer `createdAt` wins" never carries a later edit, `server/sync/merge.ts:55`); `PUT` and `DELETE /api/revisions/:id/correction` | Server: the routes, `updatedAt`, merge by `updatedAt ?? createdAt`. Domain: `effectiveScore(grade)` for skill stats and progress. Prompts: PT7's `--from-backup` | App: "Korjaa pisteet" on the grade page, a "korjattu" badge. Panel: the corrected score |
 | T14 P3 | **Open a task from the Skills page, titled in the UI language.** Evidence rows are plain text, titled "… · Task 3" even in the Finnish UI (`shared/domain/skillStats.ts:120-122`) | `SkillEvidenceItem.revisionId?`, `taskId?`, `examTitle?` | Domain fills them | App: each row links to `#/answers/<id>`, its title built from the fields |
 | T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, today's and this month's totals on Setup ("today" rather than "since start", because updates restart the app). Panel: the cost in the footer |
@@ -695,7 +696,7 @@ Pick from here when you want a feature; none of it fixes anything.
 | 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 (done) |
 | before 5 (done) | 1 (lanes `infra` + `contract`) | This plan's update, and contract 0.6.0: the shapes for T12, T13, T14, T16, T17, T21, T22 |
 | 4, last part (done) | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | U10, and T25's exit: remove Gemini |
-| 5 | 1 (lanes `server`, `app`, `infra`) | T12: API keys from the app, with a key test |
+| 5 (done) | 1 (lanes `server`, `app`, `extension`, `infra`) | T12: API keys from the app, with a key test |
 | 6 | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
 | 7 | the two checks in T28, then a contract PR, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T28: task index |
 | 8 | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
