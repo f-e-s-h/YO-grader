@@ -910,7 +910,7 @@ test('T10 + T25: "Test connection" shows the server version and the DeepSeek key
     text: [
       'Yhteys toimii: http://localhost:3000',
       'YO Grader -versio: 0.2.0',
-      'API-avaimet (.env):',
+      'API-avain:',
       '  DeepSeek: ✔ avain asetettu',
     ].join('\n'),
   });
@@ -930,7 +930,7 @@ test('T10 + T25: "Test connection" shows the server version and the DeepSeek key
   });
   assert.equal(noKeys.kind, 'warn');
   assert.match(noKeys.text, /YO Grader version: 0\.2\.0/);
-  assert.match(noKeys.text, /No API key is set: add DEEPSEEK_API_KEY to \.env/);
+  assert.match(noKeys.text, /No API key is set: add your DeepSeek key on YO Grader's Setup page/);
   assert.doesNotMatch(noKeys.text, /gemini/i);
 
   const { status: old } = await testConnection('en', { status: 200, json: { status: 'ok', timestamp: 'now' } });
