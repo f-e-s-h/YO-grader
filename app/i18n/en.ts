@@ -87,7 +87,20 @@ export const en: Messages = {
     bySubjectNote: (n: number) => `Average of the last ${n} grades.`,
     recent: 'Recently graded',
     today: 'today',
+    tomorrow: 'tomorrow',
+    waiting: (n: number, when: string) =>
+      `${n} ${n === 1 ? 'task rests' : 'tasks rest'} before a retry, the next one ${when}.`,
+    allResting: 'Nothing to redo right now. Try a new task.',
     external: '(opens in a new tab)',
+  },
+  today: {
+    heading: 'Today',
+    points: (points: string) => `${points} p.`,
+    total: (points: string, minutes: number) => `${points} p ≈ ${minutes} min.`,
+    progress: (done: number, n: number) => `${done} / ${n} done.`,
+    done: 'Done',
+    allDone: "Today's tasks are done.",
+    nothing: 'No tasks to go over today. Continue with the practice queue.',
   },
   grade: {
     task: (id: string) => `Task ${id}`,

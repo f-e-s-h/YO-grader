@@ -89,7 +89,20 @@ export const fi = {
     bySubjectNote: (n: number) => `${n} viimeisimmän arvion keskiarvo.`,
     recent: 'Viimeksi arvioitu',
     today: 'tänään',
+    tomorrow: 'huomenna',
+    waiting: (n: number, when: string) =>
+      `${n} ${n === 1 ? 'tehtävä' : 'tehtävää'} odottaa uusintaa, seuraava ${when}.`,
+    allResting: 'Nyt ei ole uusittavaa. Tee välillä uusi tehtävä.',
     external: '(avautuu uuteen välilehteen)',
+  },
+  today: {
+    heading: 'Tänään',
+    points: (points: string) => `${points} p.`,
+    total: (points: string, minutes: number) => `${points} p ≈ ${minutes} min.`,
+    progress: (done: number, n: number) => `${done} / ${n} tehty.`,
+    done: 'Tehty',
+    allDone: 'Päivän tehtävät on tehty.',
+    nothing: 'Tänään ei ole kerrattavia tehtäviä. Jatka harjoitusjonosta.',
   },
   grade: {
     task: (id: string) => `Tehtävä ${id}`,
