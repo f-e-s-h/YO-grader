@@ -68,3 +68,20 @@ test('T28: only a quick request turns the reasoning off; grading keeps it high',
   assert.deepEqual([graded.reasoning_effort, graded.thinking], ['high', undefined]);
   assert.deepEqual([quick.reasoning_effort, quick.thinking], [undefined, { type: 'disabled' }]);
 });
+
+test('L14: a connection that drops during the reply is an error, not an empty reply; a non-JSON reply stays empty', async () => {
+  process.env.DEEPSEEK_API_KEY = 'test-key';
+  const reply = (start: (c: ReadableStreamDefaultController) => void) => {
+    globalThis.fetch = (async () => new Response(new ReadableStream({ start }))) as typeof fetch;
+  };
+  reply((c) => {
+    c.enqueue(new TextEncoder().encode('{"choices": ['));
+    c.error(new TypeError('terminated'));
+  });
+  await assert.rejects(callDeepSeek('deepseek-flash', request), /^TypeError: terminated$/);
+  reply((c) => {
+    c.enqueue(new TextEncoder().encode('<html>'));
+    c.close();
+  });
+  assert.equal(await callDeepSeek('deepseek-flash', request), '');
+});

@@ -13,8 +13,8 @@ import type {
 } from '@contract/types';
 import { gradeLabel, revisionProblem } from '../revisionCheck';
 import type { RevisionStore } from '../storage';
-import { detectSyncFolders } from './detect';
-import { mergeRevisions } from './merge';
+import { cachedDetection, detectSyncFolders } from './detect';
+import { mergeRevisions, neededDeletions } from './merge';
 
 /** data/sync.json: this computer's sync settings and the grades it deleted. */
 export const SYNC_STATE_FILE = path.join(process.cwd(), 'data', 'sync.json');
@@ -52,7 +52,7 @@ export class SyncError extends Error {
 export interface SyncServiceOptions {
   stateFile?: string;
   /** Folders to suggest; Google Drive detection by default. */
-  detect?: () => SyncFolderCandidate[];
+  detect?: () => SyncFolderCandidate[] | Promise<SyncFolderCandidate[]>;
   hostname?: string;
   appVersion?: string;
   /** Wait after a local change before writing this computer's file. */
@@ -139,7 +139,7 @@ async function isDir(p: string): Promise<boolean> {
  */
 export function createSyncService(store: RevisionStore, options: SyncServiceOptions = {}): SyncService {
   const stateFile = options.stateFile ?? SYNC_STATE_FILE;
-  const detect = options.detect ?? (() => detectSyncFolders());
+  const detect = cachedDetection(options.detect ?? (() => detectSyncFolders()));
   const pushDelayMs = options.pushDelayMs ?? 2000;
   const pollMs = options.pollMs ?? 60_000;
   const log = options.log ?? ((line: string) => console.log(line));
@@ -245,6 +245,7 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
       const remoteRevisions: RevisionGradingResult[] = [];
       const deletions: SyncDeletion[] = [...s.deleted];
       const others: SyncDevice[] = [];
+      const otherFiles: Pick<SyncFile, 'updatedAt' | 'revisions'>[] = [];
       for (const entry of entries) {
         let parsed: SyncFile;
         try {
@@ -260,6 +261,7 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
         remoteRevisions.push(...usable);
         if (Array.isArray(parsed.deleted))
           deletions.push(...parsed.deleted.filter((d) => d && typeof d.id === 'string'));
+        otherFiles.push({ updatedAt: String(parsed.updatedAt), revisions: parsed.revisions.filter(Boolean) });
         others.push({
           name: String(parsed.deviceName || entry.name),
           updatedAt: String(parsed.updatedAt || new Date(entry.mtimeMs).toISOString()),
@@ -275,6 +277,14 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
         return merged.changed ? merged.revisions : null;
       });
       const changed = counts.added + counts.updated + counts.removed > 0;
+      // L17: only when every file could be read, so nothing is decided without knowing what another computer holds.
+      if (nextWarnings.length === 0) {
+        const needed = neededDeletions(s.deleted, otherFiles, Date.now());
+        if (needed.length < s.deleted.length) {
+          s.deleted = needed;
+          await saveState();
+        }
+      }
       const ownFile = changed || pushPending || !ownExists || force ? await push(s) : null;
 
       const localCount = ownFile ? ownFile.revisions.length : (await store.getRevisions()).length;
@@ -313,7 +323,7 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
       ...(s.folder && lastError ? { error: lastError } : {}),
       ...(s.folder && warnings.length ? { warnings } : {}),
       devices: s.folder ? devices : [],
-      candidates: detect(),
+      candidates: await detect(),
     };
   }
 
@@ -428,7 +438,7 @@ export function createSyncService(store: RevisionStore, options: SyncServiceOpti
     async describe() {
       const s = await loadState();
       if (s.folder) return `Sync: on, through ${s.folder} (this computer: ${s.deviceName}).`;
-      const found = detect();
+      const found = await detect();
       return found.length
         ? `Sync: off. Google Drive found at ${found[0].path}: turn sync on in the app's Setup page.`
         : 'Sync: off.';

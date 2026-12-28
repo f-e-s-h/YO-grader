@@ -290,9 +290,12 @@ The colour and background are for the app. The grading panel uses Valkolakki's t
   chemistry.
 - **Which model grades.** Text answers go to DeepSeek V4 Pro. Answers with pasted screenshots go to DeepSeek V4.1
   Flash, because Pro can't see images.
+- **Another model.** If DeepSeek retires one of these before YO Grader is updated, name the replacement in `.env` and
+  restart: `DEEPSEEK_MODELS` for text answers and `DEEPSEEK_IMAGE_MODELS` for answers with screenshots (best first,
+  separated by commas).
 - **Careful, repeatable output.** The model answers at a low temperature and must return structured data, so every
   grade has points, criteria, feedback and skills in the same form.
-- **Retries.** If the AI service is busy, the app retries automatically, then falls back from DeepSeek Pro to DeepSeek
+- **Retries.** If the AI service is busy or the connection drops, the app retries automatically, then falls back from DeepSeek Pro to DeepSeek
   Flash before it gives up. A reply that was cut off also moves on
   to the next model.
 - **Time limit.** Grading stops after 3.5 minutes with "Grading took too long", so the panel never waits for a grade

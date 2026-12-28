@@ -77,7 +77,12 @@ was removed after 0.5 (T25): a `GEMINI_API_KEY` left in `.env` is ignored, and t
   under the extension's 4-minute polling timeout, so a grade never appears after the extension gave up.
 - **Retries.** A call is retried on HTTP status 429, 503, 500, 502 and 504 (`err.status`, never the message text),
   waiting for the provider's `Retry-After` when it sends one, else an exponential backoff.
-  A wait that would pass the deadline is skipped and the next model runs.
+  A wait that would pass the deadline is skipped and the next model runs. A dropped connection, also in the middle of a
+  reply, is tried once more after a second (L14).
+- **The same answer twice (L15).** While an answer is being graded, an identical request (answer, screenshots, HVP and
+  settings) gets the running job's id instead of a second paid job.
+- **Models (L16).** `DEEPSEEK_MODELS` and `DEEPSEEK_IMAGE_MODELS` in `.env` (comma lists) replace the built-in models for
+  text and for screenshots. The last text model also labels the task index. The startup log names them.
 - **Truncation.** A reply cut off by the output-token limit (`finish_reason: 'length'`) throws `TruncatedOutputError`, and the next model is tried; a partial grade is never
   saved.
 - **Validation.** `toGradingResult` coerces numbers, clamps each criterion's `pointsEarned` to

@@ -224,3 +224,28 @@ test('L19: a deleted regrade stays deleted when the other computer still holds t
   await home.sync.syncNow();
   assert.deepEqual(await ids(home), []);
 });
+
+test('L17: an old deletion leaves sync.json once the other computer has synced without the grade', async () => {
+  const folder = drive();
+  const home = computer('HOME-PC');
+  const stateFile = path.join(home.dir, 'sync.json');
+  const old = { id: 'gone', deletedAt: '2020-01-01T00:00:00Z' };
+  fs.writeFileSync(stateFile, JSON.stringify({ deviceId: 'abcdef123456', deleted: [old] }));
+  const saved = () => JSON.parse(fs.readFileSync(stateFile, 'utf8')).deleted.map((d: { id: string }) => d.id);
+  const school = path.join(folder, 'YO Grader', 'SCHOOL_12345678.yograder-sync.json');
+  const writeSchool = (updatedAt: string) =>
+    fs.writeFileSync(
+      school,
+      JSON.stringify({ format: 1, deviceId: '12345678', updatedAt, revisions: [], deleted: [] })
+    );
+  fs.mkdirSync(path.dirname(school));
+  writeSchool('2019-12-31T00:00:00Z');
+  await home.sync.enable(folder);
+  assert.deepEqual(saved(), ['gone'], "the other computer hasn't synced since");
+  fs.writeFileSync(school, '{"format": 1, "revi');
+  await home.sync.syncNow();
+  assert.deepEqual(saved(), ['gone'], "the other computer's file can't be read");
+  writeSchool('2020-01-02T00:00:00Z');
+  await home.sync.syncNow();
+  assert.deepEqual(saved(), []);
+});

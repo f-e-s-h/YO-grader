@@ -534,3 +534,42 @@ test('T28: an opened exam is labelled once, in the background, and saved without
   });
   assert.equal(evil.status, 403);
 });
+
+test('L15: the same answer sent while it is being graded shares the job; a changed or later one gets its own', async () => {
+  const finish: (() => void)[] = [];
+  const request = await start({
+    grade: (params) =>
+      new Promise((resolve) =>
+        finish.push(() =>
+          resolve({
+            id: `r${finish.length}`,
+            createdAt: new Date().toISOString(),
+            subject: params.subject,
+            totalScore: 1,
+            maxScore: 6,
+            confidence: 'High',
+            tasks: [],
+          })
+        )
+      ),
+  });
+  const image = (dataBase64: string) => [{ mimeType: 'image/png', dataBase64 }];
+  const answer = {
+    subject: 'math',
+    questionId: '1',
+    answerText: 'x = 2',
+    hvpText: 'x = 2',
+    answerImages: image('AAAA'),
+  };
+  const send = async (change = {}) =>
+    (await request('POST', '/api/grade-answer', { body: JSON.stringify({ ...answer, ...change }) })).json.jobId;
+  const [first, second] = await Promise.all([send(), send()]);
+  assert.equal(first, second);
+  assert.equal(finish.length, 1);
+  const others = [await send({ answerText: 'x = 3' }), await send({ answerImages: image('BBBB') })];
+  assert.equal(new Set([first, ...others]).size, 3);
+  finish.forEach((f) => f());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.notEqual(await send(), first, 'graded again on purpose');
+  finish.at(-1)!();
+});

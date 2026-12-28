@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { RevisionGradingResult } from '@contract/types';
-import { mergeRevisions } from './merge';
+import type { RevisionGradingResult, SyncDeletion } from '@contract/types';
+import { mergeRevisions, neededDeletions } from './merge';
 
 function grade(
   id: string,
@@ -94,4 +94,32 @@ test('merging twice changes nothing the second time', () => {
 test('grades that are not one Valkolakki task are never folded together', () => {
   const upload = (id: string) => grade(id, '2026-01-01T00:00:00Z', { source: 'upload', examKey: undefined });
   assert.deepEqual(ids(mergeRevisions([upload('u1')], [upload('u2')], []).revisions).sort(), ['u1', 'u2']);
+});
+
+test('L17: an old deletion is forgotten only when no computer could bring the grade back', () => {
+  const now = Date.parse('2026-12-01T00:00:00Z');
+  const deleted = (id: string, deletedAt: string) => ({ id, deletedAt });
+  const old = deleted('g1', '2026-05-01T00:00:00Z');
+  const recent = deleted('g2', '2026-11-01T00:00:00Z');
+  const file = (updatedAt: string, revisions: RevisionGradingResult[] = []) => ({ updatedAt, revisions });
+  const kept = (others: ReturnType<typeof file>[], list: SyncDeletion[] = [old, recent]) =>
+    neededDeletions(list, others, now).map((d) => d.id);
+  assert.deepEqual(kept([file('2026-11-30T00:00:00Z')]), ['g2']);
+  assert.deepEqual(
+    kept([file('2026-11-30T00:00:00Z'), file('2026-04-30T00:00:00Z')]),
+    ['g1', 'g2'],
+    'not synced since'
+  );
+  assert.deepEqual(
+    kept([file('2026-11-30T00:00:00Z', [grade('g1', '2026-04-01T10:00:00Z')])]),
+    ['g1', 'g2'],
+    'still has it'
+  );
+  assert.deepEqual(kept([file('')]), ['g1', 'g2']);
+  assert.deepEqual(kept([], [deleted('g3', 'no date')]), ['g3']);
+  // Another computer may still hold an older grade of the deleted task, under its own id.
+  const older = grade('g0', '2026-04-01T10:00:00Z');
+  const task = { ...old, createdAt: '2026-04-20T00:00:00Z', examKey: older.examKey, taskId: '4' };
+  assert.deepEqual(kept([file('2026-11-30T00:00:00Z', [older])], [task]), ['g1']);
+  assert.deepEqual(kept([file('2026-11-30T00:00:00Z', [{ ...older, createdAt: '2026-06-01T10:00:00Z' }])], [task]), []);
 });

@@ -52,6 +52,31 @@ export function errorStatus(err: unknown): number | undefined {
   return typeof status === 'number' && Number.isInteger(status) ? status : undefined;
 }
 
+const CONNECTION_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ECONNABORTED',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_SOCKET',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
+
+/**
+ * L14: the connection failed or dropped, so there is no HTTP status. `fetch` then throws a TypeError ("fetch failed",
+ * or "terminated" when it dropped during the reply) with the network error as its `cause`.
+ */
+export function isConnectionError(err: unknown): boolean {
+  if (errorStatus(err) !== undefined) return false;
+  const { cause, code } = (err ?? {}) as { cause?: { code?: unknown }; code?: unknown };
+  if (CONNECTION_CODES.has(String(cause?.code ?? code))) return true;
+  return err instanceof TypeError && /^(fetch failed|terminated)$/.test(err.message);
+}
+
 /** A message the student can act on, for the job's `error` field. API keys never appear in it. */
 export function formatFriendlyErrorMessage(err: any): string {
   const rawMsg = err?.message || String(err || '');
@@ -74,6 +99,9 @@ export function formatFriendlyErrorMessage(err: any): string {
   }
   if (provider === 'DeepSeek' && status === 402) {
     return 'Your DeepSeek balance has run out (402). Top up at platform.deepseek.com and try again.';
+  }
+  if (isConnectionError(err)) {
+    return "YO Grader couldn't reach DeepSeek. Check your internet connection and try again.";
   }
   if (status === 503) {
     return 'The AI service is currently experiencing high demand (503). Automatic retries and model cascading were attempted. Please try again in a few moments.';

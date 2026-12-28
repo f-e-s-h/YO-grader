@@ -4,16 +4,17 @@ import { buildTaskSkillsUserPrompt, getTaskSkillsSystemPrompt } from '../../prom
 import { robustJsonParse } from '../grading/modelJson';
 import { callWithRetry } from '../grading/retry';
 import type { ModelRequest } from '../grading/types';
-import { callDeepSeek } from '../providers/deepseek';
+import { callDeepSeek, deepSeekLightModel } from '../providers/deepseek';
+
+const LABEL_DEADLINE_MS = 90_000;
+
+export type CallModel = (request: ModelRequest, signal: AbortSignal) => Promise<string>;
 
 /**
  * Flash without its reasoning step (`quick`): 95–98 % of 55 hand-labelled tasks right in three rounds, in 3 s.
  * Reasoning was no better and took minutes for a physics exam.
  */
-const LABEL_MODEL = 'deepseek-flash';
-const LABEL_DEADLINE_MS = 90_000;
-
-export type CallModel = (request: ModelRequest, signal: AbortSignal) => Promise<string>;
+const askLightModel: CallModel = (request, signal) => callDeepSeek(deepSeekLightModel(), request, signal);
 
 /** The skills by task number: one skill, or none when no single skill fits. A task the model left out is missing. */
 export type TaskLabels = Map<string, string[]>;
@@ -26,7 +27,7 @@ export type TaskLabels = Map<string, string[]>;
 export async function labelTasks(
   subject: Subject,
   tasks: TaskIndexTask[],
-  call: CallModel = (request, signal) => callDeepSeek(LABEL_MODEL, request, signal)
+  call: CallModel = askLightModel
 ): Promise<TaskLabels> {
   const deadline = Date.now() + LABEL_DEADLINE_MS;
   const request: ModelRequest = {
