@@ -143,6 +143,7 @@ export const en: Messages = {
     title: 'No graded answers yet',
     intro: 'Grades from the YO Grader extension on Valkolakki.com show up here:',
     steps: (install: Install) => [
+      'Add your DeepSeek key on the **Setup** page (the link in the header).',
       byInstall(install, {
         portable: 'Load the `extension` folder inside the YO Grader folder in `chrome://extensions`.',
         source: 'Build the extension (`npm run build:extension`) and load `extension/dist` in `chrome://extensions`.',
@@ -177,14 +178,30 @@ export const en: Messages = {
     },
     providers: {
       title: 'API keys',
-      intro: 'Only whether a key is set is shown, never the key itself.',
-      yes: 'Set',
-      no: 'Not set',
-      unknown: 'Unknown',
-      note: {
-        none: "The DeepSeek key isn't set, so grading won't work. Add `DEEPSEEK_API_KEY` to `.env` and restart the app.",
-        deepseek: 'DeepSeek grades the answers.',
-      },
+      intro: "The key is saved only on this computer (`.env`) and isn't shown again after saving.",
+      yes: 'Key set',
+      no: 'No key',
+      none: 'Grading needs a DeepSeek key. Add it below: it works at once, without a restart.',
+      needsServer: 'You can add the key once the server answers.',
+      addLabel: 'API key',
+      replaceLabel: 'Replace the key',
+      save: 'Save and test',
+      saving: 'Saving…',
+      test: 'Test',
+      testing: 'Testing…',
+      remove: 'Remove',
+      confirmRemove: "Remove the DeepSeek key from this computer? Grading doesn't work without a key.",
+      where: 'Get a key at',
+      works: (balance?: string) => (balance ? `The key works. Your balance is ${balance}.` : 'The key works.'),
+      low: (balance: string) =>
+        `The key works, but your balance is only ${balance}. Top up at \`platform.deepseek.com/top_up\`.`,
+      invalid: "DeepSeek doesn't accept this key. Check that you copied all of it, and save it again.",
+      noBalance: 'The key is right, but the balance has run out. Top up at `platform.deepseek.com/top_up`.',
+      unreachable: "The key couldn't be tested, because DeepSeek didn't answer. Check your connection and test again.",
+      fromEnvironment:
+        "The key is also set in this computer's environment variable `DEEPSEEK_API_KEY`, which replaces the key saved here when YO Grader starts again. Change or remove it there.",
+      rejected: "That doesn't look like an API key. Copy only the key, without spaces, quotes or line breaks.",
+      failed: (error: string) => `That didn't work: ${error}`,
     },
     sync: {
       title: 'Sync with your other computer',

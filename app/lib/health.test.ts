@@ -29,10 +29,12 @@ test('readHealth: only booleans are read from providers', () => {
   assert.deepEqual(summary?.providers, { deepseek: false });
 });
 
-test('T25: the Setup texts name DeepSeek only', () => {
-  for (const { setup } of [fi, en]) {
-    assert.match(setup.providers.note.none, /`DEEPSEEK_API_KEY`/);
-    for (const text of [setup.providers.intro, ...Object.values(setup.providers.note)])
-      assert.doesNotMatch(text, /gemini/i);
+test('T25, T12: the Setup texts name DeepSeek only, and send nobody to edit .env by hand', () => {
+  for (const t of [fi, en]) {
+    const p = t.setup.providers;
+    const texts = Object.values(p).map((text) => (typeof text === 'function' ? text('5 $') : text));
+    assert.doesNotMatch(texts.join('\n'), /gemini/i);
+    assert.match(p.none, /DeepSeek/);
+    assert.doesNotMatch(p.none + p.invalid + p.rejected, /\.env|DEEPSEEK_API_KEY/);
   }
 });

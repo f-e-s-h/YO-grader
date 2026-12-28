@@ -95,13 +95,11 @@ export function main(root = path.resolve(path.dirname(fileURLToPath(import.meta.
   step('Checking .env');
   const envFile = path.join(root, '.env');
   const exampleFile = path.join(root, '.env.example');
-  let createdEnv = false;
   if (existsSync(envFile)) {
     console.log('  .env exists, left as it is.');
   } else {
     try {
       copyFileSync(exampleFile, envFile, constants.COPYFILE_EXCL);
-      createdEnv = true;
       console.log('  Created .env from .env.example.');
     } catch (error) {
       fail(`could not create .env from .env.example: ${error.message}`);
@@ -116,18 +114,16 @@ export function main(root = path.resolve(path.dirname(fileURLToPath(import.meta.
   const extensionDist = path.join(root, 'extension', 'dist');
   const lines = ['', 'Setup is done. Next steps:', ''];
   let n = 1;
-  if (!keys.length) {
-    lines.push(
-      `  ${n++}. Open ${createdEnv ? 'the new' : 'your'} .env file in a text editor and paste your DeepSeek API`,
-      '     key between the quotes, e.g. DEEPSEEK_API_KEY="sk-...". See "Add your AI API key" in README.md.',
-      ''
-    );
-  }
   lines.push(
     `  ${n++}. Start the app, and keep that terminal open while you practise:`,
     '       npm run dev',
     '     Then open http://localhost:3000',
-    '',
+    ''
+  );
+  if (!keys.length) {
+    lines.push(`  ${n++}. Paste your DeepSeek API key on its Setup page: http://localhost:3000/#/setup`, '');
+  }
+  lines.push(
     `  ${n++}. In Chrome or Edge, open chrome://extensions, turn on Developer mode, click "Load unpacked"`,
     '     and choose this folder:',
     `       ${extensionDist}`,

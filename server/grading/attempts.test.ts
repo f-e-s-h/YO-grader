@@ -12,9 +12,9 @@ test('T25: only a DeepSeek key gives models to try; a Gemini key is ignored', ()
 
 test('T25: the startup line says when a Gemini key is no longer used', () => {
   assert.equal(describeGradingSetup({ DEEPSEEK_API_KEY: 'a' }), 'Grading with DeepSeek.');
-  assert.equal(describeGradingSetup({}), 'No AI API key set: add DEEPSEEK_API_KEY to .env.');
+  assert.equal(describeGradingSetup({}), 'No AI API key set: add your DeepSeek key at http://localhost:3000/#/setup');
   assert.equal(
     describeGradingSetup({ GEMINI_API_KEY: 'b' }),
-    'No AI API key set: add DEEPSEEK_API_KEY to .env. GEMINI_API_KEY is no longer used.'
+    'No AI API key set: add your DeepSeek key at http://localhost:3000/#/setup (GEMINI_API_KEY is no longer used.)'
   );
 });

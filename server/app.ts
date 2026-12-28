@@ -3,10 +3,11 @@ import type { RevisionGradingResult } from '@contract/types';
 import type { GradeTypedAnswerParams } from './grading/types';
 import { gradeTypedAnswer } from './gradingService';
 import { createRevisionStore, REVISIONS_FILE, type RevisionStore } from './storage';
-import { hostAllowlist, originCheck } from './security';
+import { appOriginOnly, hostAllowlist, originCheck } from './security';
 import { healthRouter } from './routes/health';
 import { gradeAnswerRouter } from './routes/gradeAnswer';
 import { revisionsRouter } from './routes/revisions';
+import { API_KEY_ROUTES, apiKeysRouter, type ApiKeysOptions } from './routes/apiKeys';
 import { backupRouter } from './routes/backup';
 import { bugReportRouter } from './routes/bugReport';
 import { syncRouter } from './routes/sync';
@@ -39,7 +40,7 @@ export interface AppOptions {
   jsonLimit?: string | number;
   /** The body limit of `POST /api/import`; IMPORT_BODY_LIMIT by default. */
   importJsonLimit?: string | number;
-  /** Where `GET /api/health` looks for API keys; process.env by default. */
+  /** Where the health and API key routes look for keys; process.env by default. */
   env?: NodeJS.ProcessEnv;
   /** Where `POST /api/bug-report` appends reports; `data/bug-reports.txt` by default. */
   bugReportsFile?: string;
@@ -51,6 +52,8 @@ export interface AppOptions {
   update?: UpdateService;
   /** T11: stops the server so the launcher restarts it. Default: flush sync, exit with `RESTART_EXIT_CODE`. */
   restart?: () => void;
+  /** T12: which `.env` the Setup page's key goes to. Its key is read from and set in `env`. */
+  apiKeys?: ApiKeysOptions;
   /** The version `GET /api/health` reports; `APP_VERSION` by default. */
   version?: string;
 }
@@ -117,6 +120,7 @@ export function createApp(options: AppOptions = {}): express.Express {
 
   app.use(hostAllowlist(port));
   app.use('/api', originCheck(port, options.extensionId));
+  app.use(API_KEY_ROUTES, appOriginOnly(port));
   const importLimit = options.importJsonLimit ?? IMPORT_BODY_LIMIT;
   // The import's own parser runs first; the general one then sees the body as parsed and skips it.
   app.use('/api/import', express.json({ limit: importLimit }));
@@ -129,6 +133,7 @@ export function createApp(options: AppOptions = {}): express.Express {
       extensionVersion: () => update.extensionVersion(),
     })
   );
+  app.use(apiKeysRouter(options.env, options.apiKeys));
   app.use(gradeAnswerRouter({ grade, save: store.saveRevision }));
   app.use(revisionsRouter(store));
   app.use(backupRouter(store));
@@ -138,6 +143,10 @@ export function createApp(options: AppOptions = {}): express.Express {
 
   // API errors (e.g. malformed JSON) always come back as JSON, never as HTML.
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    // T12: a parse error quotes the body, which can hold a key: neither the log nor the reply may show it.
+    if (/^\/api\/settings\//i.test(req.path)) {
+      return res.status(err?.status || 500).json({ success: false, error: 'The request could not be read.' });
+    }
     if (!req.path.startsWith('/api')) return next(err);
     if (err?.type === 'entity.too.large' && req.path === '/api/import') {
       return res.status(413).json({

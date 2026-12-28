@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, HelpCircle, RefreshCw, Server, KeyRound, Puzzle, Cloud, Download } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Server, KeyRound, Puzzle, Cloud, Download } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { HealthSummary, readHealth } from '../lib/health';
 import { rememberInstallKind } from '../lib/installKind';
@@ -7,6 +7,7 @@ import { useInstallKind } from '../hooks/useInstallKind';
 import { InlineText } from './InlineText';
 import { Notice } from './Notice';
 import { BUTTON_SM, FACTS, HELP, PAGE_LEAD, PAGE_TITLE, PANEL } from './ui';
+import { ApiKeysCard } from './ApiKeysCard';
 import { SyncCard } from './SyncCard';
 import { UpdatesCard } from './UpdatesCard';
 
@@ -36,24 +37,9 @@ function Card({ icon, title, children }: { icon: ReactNode; title: string; child
   );
 }
 
-/** yes / no / unknown, with an icon and a word so it never depends on colour alone. */
-function KeyStatus({ value }: { value: boolean | null }) {
-  const { t } = useI18n();
-  const p = t.setup.providers;
-  const [Icon, label, strong] =
-    value === null ? [HelpCircle, p.unknown, false] : value ? [CheckCircle2, p.yes, true] : [XCircle, p.no, false];
-  return (
-    <span className={`inline-flex items-center gap-1.5 ${strong ? 'font-semibold text-ink' : 'text-muted'}`}>
-      <Icon className="h-4 w-4" aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
-
 /**
- * T10: the #/setup "Setup check" page: is the server answering (and which version), whether the DeepSeek key is set
- * (yes / no only, from GET /api/health), updates (T11, `UpdatesCard`),
- * syncing with another computer (0.3.0, `SyncCard`) and how to connect the browser extension.
+ * T10: the #/setup "Setup check" page: is the server answering (and which version), updates (T11, `UpdatesCard`),
+ * syncing with another computer (0.3.0, `SyncCard`), the DeepSeek key (T12, `ApiKeysCard`) and how to connect the browser extension.
  * Works while the grades fail to load, which is when it is needed most.
  */
 export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
@@ -74,7 +60,6 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
 
   const health = check.state === 'ok' ? check.health : null;
   const providers = health?.providers ?? null;
-  const providerNote = providers && (providers.deepseek ? 'deepseek' : 'none');
   const install = useInstallKind();
 
   return (
@@ -118,6 +103,16 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
           )}
         </Card>
 
+        <Card icon={<KeyRound className="h-5 w-5" />} title={s.providers.title}>
+          {check.state === 'checking' ? (
+            <p className={HELP}>{s.checking}</p>
+          ) : providers ? (
+            <ApiKeysCard initiallySet={providers.deepseek} />
+          ) : (
+            <p className={HELP}>{s.providers.needsServer}</p>
+          )}
+        </Card>
+
         {check.state === 'ok' && (
           <Card icon={<Download className="h-5 w-5" />} title={s.updates.title}>
             <UpdatesCard />
@@ -129,30 +124,6 @@ export function SetupView({ onSynced }: { onSynced?: () => void } = {}) {
             <SyncCard onSynced={onSynced} />
           </Card>
         )}
-
-        <Card icon={<KeyRound className="h-5 w-5" />} title={s.providers.title}>
-          <p className={HELP}>{s.providers.intro}</p>
-          <ul className="m-0 flex list-none flex-col p-0">
-            <li className="flex items-center justify-between border-b border-line py-2.5 first:border-t">
-              <span className="font-semibold text-ink">DeepSeek</span>
-              {check.state === 'ok' ? (
-                <KeyStatus value={providers?.deepseek ?? null} />
-              ) : (
-                <span className="text-faint">–</span>
-              )}
-            </li>
-          </ul>
-          {providerNote &&
-            (providerNote === 'none' ? (
-              <Notice kind="error">
-                <InlineText text={s.providers.note[providerNote]} />
-              </Notice>
-            ) : (
-              <p className={HELP}>
-                <InlineText text={s.providers.note[providerNote]} />
-              </p>
-            ))}
-        </Card>
 
         <Card icon={<Puzzle className="h-5 w-5" />} title={s.extension.title}>
           <ol className="m-0 flex list-none flex-col gap-2.5 p-0">

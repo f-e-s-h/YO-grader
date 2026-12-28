@@ -143,23 +143,21 @@ setlocal
 title YO Grader
 cd /d "%~dp0app"
 
+set "PAGE=http://localhost:3000"
 if not exist ".env" (
   copy ".env.example" ".env" >nul
+  set "PAGE=http://localhost:3000/#/setup"
   echo.
-  echo  First start: Notepad opens your settings file.
-  echo  Paste your DeepSeek API key between the quotes, save, and close Notepad.
+  echo  First start: YO Grader opens its Setup page. Paste your DeepSeek API key there.
+  echo  Ensimmainen kaynnistys: YO Grader avaa Asennus-sivun. Liita DeepSeek-API-avaimesi siihen.
   echo.
-  echo  Ensimmainen kaynnistys: Muistio avaa asetustiedoston.
-  echo  Liita DeepSeek-API-avaimesi lainausmerkkien valiin, tallenna ja sulje Muistio.
-  echo.
-  start /wait notepad ".env"
 )
 
 set NODE_ENV=production
 echo  Starting YO Grader. Keep this window open while you practise; close it to stop YO Grader.
 echo  YO Grader kaynnistyy. Pida tama ikkuna auki harjoitellessasi; sulje se, niin YO Grader pysahtyy.
 echo.
-start "" /b cmd /c "timeout /t 3 /nobreak >nul & start "" http://localhost:3000"
+start "" /b cmd /c "timeout /t 3 /nobreak >nul & start "" %PAGE%"
 "%~dp0runtime\\node.exe" launcher.cjs
 
 echo.
@@ -178,8 +176,8 @@ Ei vaadi järjestelmänvalvojan oikeuksia, gitiä eikä npm:ää. Kaikki on täs
 1. Pura zip kansioon, esimerkiksi Tiedostot\\YO Grader. Älä käynnistä sitä suoraan zipin esikatselusta.
 2. Kaksoisnapsauta "Start YO Grader.bat".
    - Jos Windows sanoo "Windows suojasi tietokonettasi": Lisätietoja -> Suorita silti.
-   - Ensimmäisellä kerralla Muistio aukeaa: liitä API-avaimesi lainausmerkkien väliin, tallenna ja sulje.
    - YO Grader aukeaa selaimeen osoitteessa http://localhost:3000. Pidä musta ikkuna auki.
+   - Ensimmäisellä kerralla aukeaa Asennus-sivu: liitä DeepSeek-API-avaimesi ja paina Tallenna ja testaa.
 3. Laajennus (kerran): avaa Chromessa chrome://extensions (Edgessä edge://extensions), laita
    Kehittäjätila päälle, valitse "Lataa pakkaamaton" ja valitse tästä kansiosta kansio "extension".
 4. Avaa koe Valkolakissa, kirjoita vastaus, avaa hyvän vastauksen piirteet ja paina "Arvioi YO Graderilla".
@@ -211,8 +209,9 @@ No admin rights, git or npm needed. Everything is in this folder.
 1. Extract the zip, for example to Documents\\YO Grader (not just the zip preview in Downloads).
 2. Double-click "Start YO Grader.bat".
    - If Windows says "Windows protected your PC": More info -> Run anyway.
-   - The first time, Notepad opens: paste your API key between the quotes, save, close.
    - YO Grader opens in your browser at http://localhost:3000. Keep the black window open.
+   - The first time, the Setup page opens (switch to English with EN): paste your DeepSeek API key and
+     click Save and test.
 3. The extension (once): in Chrome open chrome://extensions (Edge: edge://extensions), turn on
    Developer mode, click "Load unpacked" and choose the "extension" folder in this folder.
 4. Open an exam on Valkolakki, write your answer, open the HVP and click "Arvioi YO Graderilla".

@@ -96,26 +96,7 @@ The repository is private. If you are a friend trying it out, ask for access fir
 the browser extension into `extension/dist`, and prints the next steps. It works the same in PowerShell and on macOS,
 and it never overwrites a `.env` you already have, so you can run it again at any time.
 
-### 3. Add your AI API key
-
-YO Grader grades answers with DeepSeek, so it needs a DeepSeek API key.
-
-1. Get a key: go to the [DeepSeek platform](https://platform.deepseek.com/api_keys), sign in, click
-   **Create new API key** and copy it. DeepSeek is prepaid, so add some balance under **Top up**.
-2. `npm run setup` made your settings file `.env` in the `YO-grader` folder. (Without setup, make it from the
-   example yourself: `cp .env.example .env` on macOS or Linux, `Copy-Item .env.example .env` in PowerShell.)
-
-3. Open `.env` in any text editor and paste your key between the quotes:
-
-   ```ini
-   DEEPSEEK_API_KEY="paste-your-deepseek-key-here"
-   ```
-
-   When the app starts, its terminal says `Grading with DeepSeek.`
-
-   `.env` is never committed to git, so your key stays on your computer.
-
-### 4. Start the app
+### 3. Start the app
 
 ```bash
 npm run dev
@@ -126,6 +107,20 @@ something. Keep this terminal open while you practise; to stop the app, press `C
 
 The app is in Finnish. The **FI / EN** switch in the header changes it to English, and the choice is remembered. The
 model's feedback stays in the language it was graded in.
+
+### 4. Add your AI API key
+
+YO Grader grades answers with DeepSeek, so it needs a DeepSeek API key.
+
+1. Get a key: go to the [DeepSeek platform](https://platform.deepseek.com/api_keys), sign in, click
+   **Create new API key** and copy it. DeepSeek is prepaid, so add some balance under **Top up**.
+2. In the app, open **Asennus** (Setup) in the header, paste the key under **API-avaimet** (API keys) and click
+   **Tallenna ja testaa** (Save and test). It says whether the key works and how much balance is left, and warns when
+   the balance is low. The key works at once, without a restart.
+
+The key is saved in the file `.env` in the `YO-grader` folder. It stays on your computer: it is never committed to git,
+and the app never shows it again. On the same page you can test, replace or remove it. You can also edit
+`DEEPSEEK_API_KEY` in `.env` by hand; then restart the app.
 
 ### 5. Install the extension
 
@@ -144,9 +139,8 @@ brings its own Node.js, so you need no installer, no admin rights, no `git` and 
    (right-click → **Extract All**) to a folder of your own, for example `Documents\YO Grader`. Don't run it from
    inside the zip.
 2. Double-click **Start YO Grader.bat**. If Windows SmartScreen warns you, click **More info → Run anyway**.
-3. The first time, Notepad opens your settings file. Paste your API key (step 3 above) between the quotes, save and
-   close Notepad. The app starts and opens <http://localhost:3000>. Keep the black window open while you practise;
-   close it to stop the app.
+3. The app starts and opens in your browser. The first time it opens the Setup page: paste your API key there (step 4
+   above). Keep the black window open while you practise; close it to stop the app.
 4. Install the extension as in step 5, choosing the `extension` folder inside `YO Grader`.
 
 Your grades are in `app\data` and your key in `app\.env`. From version 0.4.0 on, the portable version
@@ -442,12 +436,13 @@ API key. Nothing is saved unless you click the button.
 ## Troubleshooting
 
 <details>
-<summary><b>"No AI API key is set", or a key "is missing or invalid"</b></summary>
+<summary><b>"No AI API key is set", or "DeepSeek doesn't accept your API key"</b></summary>
 
-- Check that the file is called exactly `.env` (not `.env.txt`) and sits in the `YO-grader` folder next to
-  `package.json`.
-- Check that the line reads `DEEPSEEK_API_KEY="your-key"` with your real key between the quotes.
-- Restart the app (`Ctrl + C`, then `npm run dev`). The key is only read at startup.
+- Open the app's **Asennus** (Setup) page, paste your key again under **API-avaimet** (API keys) and click
+  **Tallenna ja testaa** (Save and test). Copy the whole key, without spaces or quotes.
+- If the page says the key is also set in the computer's environment variables, change or remove `DEEPSEEK_API_KEY`
+  there: that one replaces the saved key every time the app starts.
+- If you edited `.env` by hand, check that the file is called exactly `.env` (not `.env.txt`), and restart the app.
 </details>
 
 <details>
