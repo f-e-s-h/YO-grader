@@ -31,11 +31,11 @@ round are in [`agent-prompts.md`](agent-prompts.md).
 7. **Round 4** (no contract PR first), on two branches. **Dark mode** (U9 and X6) alone on its own branch, merged
    first. **The rest** on another branch: PT8, PT6 and PT4 can start at any time, U10 only after the dark mode merge,
    because both change the Setup page, `LoadError.tsx` and the app's texts. Infra's README update goes with the rest.
-8. **Round 5: API keys from the app** (T12, picked by the main user). Its contract PR first, then the server half, then
-   the app half.
-9. **Round 6** (server housekeeping): L14, L15 and L17, one server agent.
-10. **When there are answers with trusted points:** PT7, then PT5 (E.3).
-11. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
+8. **Rounds 5–11** (decided 28 December 2026): the "Rounds" table lists them in order. One agent works through them, one
+   PR per round, each started when the one before is merged. Contract shapes for all of them except T28 are in contract
+   0.6.0, merged first.
+9. **When there are answers with trusted points:** PT7, then PT5 and E5 (E.3).
+10. **Not planned:** T23 (needs a signing key), T24 and T26. They stay in the wishlist (Part E.4).
 
 ---
 
@@ -350,10 +350,10 @@ tandem item.
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
 | **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background; PR #35: the panel takes Valkolakki's theme colours, checked on the real site in all seven themes. In the README) · PT8, PT6, PT4 (not measured: that needs PT7) |
-| **Next: the rest of Round 4** | U10 (below), then the README |
-| **After that** | Round 5: T12. Round 6: L14, L15, L17 |
-| **On hold** | PT7 until there are answers with trusted points, and PT5 until PT7 can measure it |
-| **Open: wishlist** | Everything else in E.4 |
+| **Next: the rest of Round 4** | U10 (below) and T25's exit: Gemini is removed |
+| **After that** | Rounds 5–11, in the order of the "Rounds" table: T12 first, then the daily sheet |
+| **On hold** | PT7 until there are answers with trusted points; PT5 and E5 until PT7 can measure them |
+| **Not planned** | T23, T24, T26 |
 | **Dropped** | L13, T15 (see E.1) |
 
 L9, L10 and S7 were checked by running the original reproductions again, the rest by reading the code and its tests.
@@ -505,11 +505,12 @@ sees these rules. They are YTL's own text, so they don't have to wait for an eva
     Gemini key is set.
   - **Still working when a key is set.** Fixes install by themselves (T11), so a friend who grades with Gemini only
     must not lose grading in a patch release. The startup log says "Gemini (benched)".
-  - **Exit:** at the next planning pass, either remove it or bring it back. Removing means deleting
+  - **Exit, decided 28 December 2026: remove it.** Nobody grades with Gemini only. When only `GEMINI_API_KEY` is set,
+    the error says that Gemini was removed and a DeepSeek key is needed. Removing means deleting
     `server/providers/gemini.ts`, `geminiRetryAfterMs`, the Gemini branch in `server/grading/errors.ts` and the
     `@google/genai` dependency (13 MB in `node_modules`, bundled into every portable `server.cjs`). The contract keeps
     `'Gemini'` in `GraderProvider` and `providers.gemini` in `HealthResponse`, because old grades and old apps read
-    them. Ask friends first whether anyone grades with Gemini only.
+    them.
   - Without Gemini, a DeepSeek outage has no backup: `deepseek-v4-pro` still falls back to `deepseek-flash`, but
     both are DeepSeek. T26 (OpenRouter) is the way back to a second provider.
 
@@ -610,6 +611,22 @@ Pick from here when you want a feature; none of it fixes anything.
 - **S11 P3 add-on: skills not practised lately.** The skill average weights tasks against the skill's own newest
   task (`shared/domain/skillStats.ts:72`). New export `skillFreshness(stat, now)`: days since the last task and a
   `stale` flag (over 45 days).
+- **S13 P2 add-on: what goes on today's sheet** (needs S9; the app card is T27). New export
+  `dailySheet(grades, { now, budgetPoints = 15, index? })`: the tasks to do today, chosen by code, not by a model.
+  - **Budget in points, not tasks.** A YO exam gives about 3 minutes per point (6 h for 120 p), so 15 points is about
+    45 minutes. The budget is a parameter from the start, so a length setting can come later. The first task always
+    fits, even when it is worth more than the budget.
+  - **When a skill is due:** counted from the newest task with that skill, by the skill's score on it
+    (`skillScoreForTask`): under 50 % after 3 days, 50–80 % after 7, over 80 % after 21. Weakest due skill first.
+  - **Interleaving:** no two tasks in a row share their weakest skill, and subjects alternate when more than one has
+    something due.
+  - **Which task:** one that S9 says is due again, or a task never done from the index (T28), which goes first when
+    both fit. Never the same task again before S9's interval, and never one graded with Low confidence (that is a
+    `check` in the practice queue).
+  - **Stable all day without saving anything:** the choice uses only grades made before today (local time). A grade
+    made today marks its task done and doesn't reshuffle the rest.
+  - Not FSRS: it predicts recall of the same flashcard, while here every task of a skill is different, and there are
+    too few grades per skill to fit it. Look again if YO Grader ever gets formula or definition cards.
 - **L16 P3 add-on: model names from `.env`.** `DEEPSEEK_MODELS` (a comma list) overrides the built-in list
   (`server/providers/deepseek.ts:13`), so a retired model can be swapped without a release.
 
@@ -658,6 +675,8 @@ Pick from here when you want a feature; none of it fixes anything.
 | T23 P3 | **Signed updates.** Copies install what `latest.json` lists, and its SHA-256 comes from the same release | `LatestReleaseManifest.signature?` | Infra signs `latest.json` in the release job; the server checks it with a built-in public key | — |
 | T24 P3 | **More subjects** (biology, geography) | `Subject` gains values; every `switch` on it needs a case, so it takes a round of its own | Domain: a skills file. Prompts: the rules | Extension: the slug map. App: labels |
 | T26 P3 | **OpenRouter, through one shared adapter.** DeepSeek and OpenRouter both take OpenAI-style chat-completions requests, so one `server/providers/openaiCompatible.ts` can serve both: DeepSeek becomes one configuration (base URL, key, models, `reasoning_effort`, its cache counts) and OpenRouter another (`OPENROUTER_API_KEY`, `OPENROUTER_MODELS`). The code stays about the same size and gains a backup with one key and access to many models, Gemini's included. Build it when a DeepSeek outage actually costs grades, or when PT7 shows that a cheaper model grades as accurately. Check OpenRouter's fees and whether the chosen model reads screenshots | `GraderProvider` gains `'OpenRouter'`; `HealthResponse.providers.openrouter?` | Server: the adapter, DeepSeek moved onto it, OpenRouter as the backup | App and Options: an OpenRouter row |
+| T27 P2 | **Daily sheet** (needs S9 and S13). The practice queue says what is weak, not what to do today. The sheet is about 45 minutes of real YO tasks, still graded on Valkolakki against the official HVP. It works with the tasks already done; T28 adds new ones. AI-made tasks are left out on purpose: the model would write the task, its HVP and the grade, with nothing official to check against. Consider them only if skills still run out of tasks after T28 | none | — | App: a "Tänään" card at the top of the home page: each task's exam, number, points and Valkolakki link, the total ("15 p ≈ 45 min"), and a tick when today's grade arrives. The skill's name stays hidden until the task is graded, because recognising the method is part of the exercise. When nothing is due, it says so and points to the practice queue |
+| T28 P2 | **Task index.** The app knows only the tasks that have been graded, so the sheet can't suggest a new one. When an exam is opened on Valkolakki, the extension notes which tasks it has. No scraping: only the page that is open is read, and the task text is never stored. An exam that hasn't been opened is never suggested, which keeps it fresh for a full mock exam. **Check first:** (1) that the open page holds every task at once (the fixtures are single tasks, so this is unknown); (2) how often `inferSkillFromText` guesses the right skill, measured on about 30 tasks from published exams labelled by hand (there are no real grades to compare with), since a wrong guess suggests the wrong task | `TaskIndexEntry { examKey, examTitle?, subject, mathLevel?, taskId, maxScore?, skills: string[], seenAt }`; `POST /api/task-index` body `{ entries }`; `GET /api/task-index` → `{ success, entries }` | Server: the routes, and `data/task-index.json` written atomically, one entry per `examKey` + `taskId`. Not in sync or backups, since opening an exam rebuilds it. Domain: S13 takes the index and suggests only from exam types the student has grades in, so long and short math don't mix | Extension: one entry per task that has its own HVP and a text answer, with the same `questionId` a grade gets, the skill guessed on the page with `inferSkillFromText`; sent once per exam opened; the new path in `ALLOWED_API_PATH`. App: passes the index to `dailySheet` and marks new tasks "uusi" |
 
 ---
 
@@ -673,11 +692,18 @@ Pick from here when you want a feature; none of it fixes anything.
 | 3 (done, prompts not run) | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
 | after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
 | 4, dark mode (done) | 1 (lanes `app` and `extension`), its own branch | U9, X6 |
-| 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 (done). Next: U10, then the README (dark mode, U10) |
-| 5 | contract PR, then `server` and `app` | T12: API keys from the app, with a key test |
-| 6 | 1 (server) | L14, L15, L17 |
-| when there are graded answers | 1 (prompts) | PT7, then PT5 |
-| later | from the wishlist | Any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
+| 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 (done) |
+| before 5 | 1 (lanes `infra` + `contract`) | This plan's update, and contract 0.6.0: the shapes for T12, T13, T14, T16, T17, T21, T22 |
+| 4, last part | 1 (lanes `server`, `app`, `extension`, `infra`) | U10, and T25's exit: remove Gemini |
+| 5 | 1 (lanes `server`, `app`, `infra`) | T12: API keys from the app, with a key test |
+| 6 | 1 (lanes `domain`, `app`, `infra`) | Daily sheet: S9, S13, T27, T18 |
+| 7 | the two checks in T28, then a contract PR, then 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T28: task index |
+| 8 | 1 (lanes `server`, `infra`) | L14, L15, L16, L17 |
+| 9 | 1 (lanes `server`, `domain`, `app`, `extension`, `infra`) | T13, T14, T16, T17, T22 |
+| 10 | 1 (lanes `domain`, `app`, `infra`) | S8 and T19, S11, T20 |
+| 11 | 1 (lanes `server`, `app`, `extension`, `infra`) | U8, X5, X7, T21 |
+| when there are graded answers | 1 (prompts) | PT7, then PT5 and E5 |
+| not planned | from the wishlist | T23, T24, T26 |
 
 ## Verification
 
