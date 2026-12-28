@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { UpdateStatus } from '@contract/types';
 import { callUpdate, isBusy, UpdateResult, waitForVersion } from '../lib/update';
+import { rememberInstallKind } from '../lib/installKind';
 
 /** Update now / Go back: the server restarts, and the page waits for the new version. */
 export type RestartPhase =
@@ -29,6 +30,7 @@ export function useUpdater({ poll = false }: { poll?: boolean } = {}) {
       return;
     }
     setStatus(result.status);
+    rememberInstallKind(result.status.installKind);
     setError(null);
   }, []);
 

@@ -14,7 +14,8 @@ Read the root `CLAUDE.md` first (lanes, rules, PR format).
   feedback is never translated.
 - `hooks/useGrades.ts` (loading / error / ready), `hooks/usePendingDeletes.ts` (delete with Undo).
 - `lib/`: pure helpers with tests (`grades.ts` filters, `skillStatus.ts`, `escapeHtml.ts`, `katexHtml.ts`,
-  `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`). Progress and trends come from `@domain/progress`, the
+  `chartGeometry.ts`, `backup.ts`, `health.ts`, `trend.ts`, `installKind.ts`: which install this is, for texts that
+  say how to start YO Grader or where the extension is; they take it as an argument, see `i18n/install.ts`). Progress and trends come from `@domain/progress`, the
   attempt history from `@domain/attempts`, error-type labels from `@domain/errorClasses` and skill names from
   `skillLabel(key, language)` in `@domain/skills`.
 - `components/PracticeView.tsx`: the home page, one practice queue from `@domain/practiceQueue` (retry / check /
