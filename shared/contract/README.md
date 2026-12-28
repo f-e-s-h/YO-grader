@@ -21,5 +21,10 @@ panel. Import it as `@contract/types`.
 | `HealthResponse`        | `GET /api/health`: version and which API keys are set (T10); `installKind` and `extensionVersion` (T11) |
 | `LatestReleaseManifest`, `ReleaseFile` | `latest.json`, attached to every GitHub release (T11)            |
 | `UpdateStatus`, `UpdateResponse`, `UpdateSettings`, `AvailableRelease`, `InstallKind`, `UpdateKind` | `/api/update*`: self-update of the portable build (T11) |
+| `ApiKeysRequest`, `ApiKeysResponse`, `ApiKeyCheck`, `ApiKeyResult` | API keys from the app: save and test (T12) |
+| `GradeCorrection`, `CorrectionRequest`, `CorrectionResponse` | A score corrected by the student (T13)     |
+| `GraderUsage`           | Tokens and estimated cost of a grade (T16)                                      |
+| `RegradeResponse`       | `POST /api/revisions/:id/regrade` (T17)                                         |
+| `SERVER_EVENTS`, `ServerEvent` | `GET /api/events` (T21)                                                  |
 
 Changes are additive and happen only between rounds; see `CLAUDE.md`. What changed when is in `CHANGELOG.md`.

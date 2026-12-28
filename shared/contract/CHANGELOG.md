@@ -3,6 +3,33 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.6.0 (Rounds 5 and later)
+
+On saved grades, all optional:
+
+- **T13** `RevisionGradingResult.correction?: GradeCorrection` (`{ totalScore, note?, correctedAt }`) and `updatedAt?`.
+  The server fills both; the app, the panel and `@domain` read the corrected score, and sync compares `updatedAt`.
+- **T16** `GraderInfo.usage?: GraderUsage` (`{ inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?,
+  costUsd? }`). The server fills it; the app and the panel show the cost.
+- **T17** `RevisionSubmission.mathLevel?` and `language?`. The server fills them and reads them back for a regrade.
+- **T22** `RevisionAttempt.answerChanged?`. The server's storage fills it; the app reads it.
+
+Computed, not saved:
+
+- **T14** `SkillEvidenceItem.revisionId?`, `taskId?` and `examTitle?`. `@domain` fills them; the app reads them.
+
+New types for routes:
+
+- **T12** `ApiKeysRequest` (`{ deepseek? }`), `ApiKeyResult`, `ApiKeyCheck` (`{ provider, set, result?, balance?,
+  fromEnvironment? }`) and `ApiKeysResponse` for `PUT /api/settings/api-keys` and `POST /api/health/check-keys`. Never a
+  key value.
+- **T13** `CorrectionRequest` and `CorrectionResponse` for `PUT` and `DELETE /api/revisions/:id/correction`.
+- **T17** `RegradeResponse` for `POST /api/revisions/:id/regrade`.
+- **T21** `SERVER_EVENTS` (`'revisions-changed'`) and `ServerEvent` for `GET /api/events`.
+
+`'Gemini'` stays in `GraderProvider` and `providers.gemini` in `HealthResponse` after Gemini is removed (T25), because old
+grades and old apps read them.
+
 ## 0.4.0 (self-update of the portable build, T11)
 
 - `InstallKind` (`'portable' | 'source'`) and `UpdateKind` (`'fix' | 'feature'`).

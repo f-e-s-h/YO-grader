@@ -1,14 +1,19 @@
-/** The contract's only runtime value, ERROR_CLASSES (T4), and a type check of the 0.2.0 shapes. */
+/** The contract's runtime values, ERROR_CLASSES (T4) and SERVER_EVENTS (T21), and a type check of the added shapes. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   ERROR_CLASSES,
+  SERVER_EVENTS,
+  type ApiKeysResponse,
+  type CorrectionResponse,
   type ErrorClass,
   type ExportFile,
   type HealthResponse,
   type ImportResponse,
+  type RegradeResponse,
   type RevisionByTaskResponse,
   type RevisionGradingResult,
+  type SkillEvidenceItem,
   type SkillTrend,
 } from './types';
 
@@ -62,4 +67,50 @@ test('0.2.0 shapes: a grade from before Round 2 is still a valid RevisionGrading
     change: 0,
   };
   assert.ok(error && byTask.length && file.revisions.length && imported.success && health.providers && trend.points);
+});
+
+test('0.6.0 shapes: every new field is optional on saved grades', () => {
+  const before: RevisionGradingResult = {
+    id: 'r1',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    totalScore: 3,
+    maxScore: 12,
+    tasks: [],
+    confidence: 'High',
+    submission: { answerText: 'x = 2', questionText: 'Solve.', hvpText: 'x = 2', imageCount: 0 },
+    attempts: [{ createdAt: '2026-11-30T10:00:00.000Z', totalScore: 1, maxScore: 12 }],
+    grader: { provider: 'Gemini', model: 'gemini-2.5-flash', durationMs: 900 },
+  };
+  const after: RevisionGradingResult = {
+    ...before,
+    submission: { ...before.submission!, mathLevel: 'pitka', language: 'fi' },
+    attempts: [{ ...before.attempts![0], answerChanged: false }],
+    grader: {
+      provider: 'DeepSeek',
+      model: 'deepseek-v4-pro',
+      durationMs: 1200,
+      usage: { inputTokens: 5000, cachedInputTokens: 4000, outputTokens: 900, reasoningTokens: 600, costUsd: 0.002 },
+    },
+    correction: { totalScore: 5, note: 'The sign was right.', correctedAt: '2026-12-02T10:00:00.000Z' },
+    updatedAt: '2026-12-02T10:00:00.000Z',
+  };
+  const keys: ApiKeysResponse = {
+    success: true,
+    keys: [{ provider: 'DeepSeek', set: true, result: 'ok', balance: { amount: 4.2, currency: 'USD' } }],
+  };
+  const corrected: CorrectionResponse = { success: true, revision: after };
+  const regrade: RegradeResponse = { success: true, jobId: 'ans_1' };
+  const evidence: SkillEvidenceItem = {
+    id: 'r1_task_3',
+    sourceTitle: 'Matematiikka · Task 3',
+    score: 3,
+    maxScore: 12,
+    percentage: 25,
+    date: before.createdAt,
+    revisionId: 'r1',
+    taskId: '3',
+    examTitle: 'Matematiikka',
+  };
+  assert.ok(keys.success && corrected.success && regrade.success && evidence.revisionId === before.id);
+  assert.deepEqual([...SERVER_EVENTS], ['revisions-changed']);
 });
