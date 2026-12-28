@@ -1,25 +1,38 @@
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 import type { RevisionGradingResult } from '@contract/types';
 import { formatPoints } from '@domain/grades';
 import { gradePointBlocks } from '@domain/pointBlocks';
-import { masteredTasks, newestGrades, PRACTICE_RULE, PracticeItem, practiceQueue } from '@domain/practiceQueue';
+import { valkolakkiTaskKey } from '@domain/attempts';
+import {
+  dayStart,
+  masteredTasks,
+  newestGrades,
+  PRACTICE_RULE,
+  PracticeItem,
+  PracticeSchedule,
+  practiceSchedule,
+} from '@domain/practiceQueue';
 import { PROGRESS_ROLLING_WINDOW, subjectProgress } from '@domain/progress';
 import { skillLabel } from '@domain/skills';
 import { useI18n } from '../i18n/I18nProvider';
 import { useAnimatedList, useDelayedValue } from '../hooks/useAnimatedList';
 import { useMotion } from '../hooks/useMotion';
+import { useToday } from '../hooks/useToday';
+import { rememberSheet, todaysSheet } from '../lib/dailySheet';
 import { landingMode, landingSchedule } from '../lib/motion';
 import type { Messages } from '../i18n/fi';
 import type { Language } from '../i18n/language';
 import { gradeContext, gradeName, shortDate } from '../lib/names';
 import { routeHash } from '../router';
 import { EmptyState } from './EmptyState';
+import { ExternalLink } from './ExternalLink';
 import { PointBlocks, ScoreNumber, useLanding } from './PointBlocks';
+import { TodayCard } from './TodayCard';
 import {
   BADGE,
   BADGE_FILLED,
   BADGE_OUTLINE,
+  BUTTON,
   CARD,
   CTA,
   LINK,
@@ -75,17 +88,6 @@ function useFreshGrade(grades: RevisionGradingResult[]): RevisionGradingResult |
     if (newest && time(newest.createdAt) > time(readLastSeen() ?? '')) writeLastSeen(newest.createdAt);
   }, [newest]);
   return newest && time(newest.createdAt) > time(seenAtMount) ? newest : undefined;
-}
-
-function ExternalLink({ href, className, children }: { href: string; className: string; children: string }) {
-  const { t } = useI18n();
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-      {children}
-      <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only">{t.practice.external}</span>
-    </a>
-  );
 }
 
 /** A box that folds open once it has mounted (index.css `.fold`). */
@@ -175,14 +177,14 @@ function QuickAction({ item }: { item: PracticeItem }) {
   ) : null;
 }
 
-/** The first card's actions: one orange button, one plain link. */
-function TopActions({ item }: { item: PracticeItem }) {
+/** The first card's actions: one button (`main`: the page's coloured one, unless today's sheet has it), one link. */
+function TopActions({ item, main }: { item: PracticeItem; main: string }) {
   const { t } = useI18n();
   const gradeHref = item.grade ? routeHash({ page: 'grade', id: item.grade.id }) : undefined;
   if (item.kind === 'skill') {
     return (
       <>
-        <ExternalLink href={VALKOLAKKI_URL} className={CTA}>
+        <ExternalLink href={VALKOLAKKI_URL} className={main}>
           {t.practice.pickTask}
         </ExternalLink>
         <a href={routeHash({ page: 'skills' })} className={LINK}>
@@ -195,7 +197,7 @@ function TopActions({ item }: { item: PracticeItem }) {
     return (
       <>
         {gradeHref && (
-          <a href={gradeHref} className={CTA}>
+          <a href={gradeHref} className={main}>
             {t.practice.openGrade}
           </a>
         )}
@@ -210,12 +212,12 @@ function TopActions({ item }: { item: PracticeItem }) {
   return (
     <>
       {item.url ? (
-        <ExternalLink href={item.url} className={CTA}>
+        <ExternalLink href={item.url} className={main}>
           {t.practice.openExam}
         </ExternalLink>
       ) : (
         gradeHref && (
-          <a href={gradeHref} className={CTA}>
+          <a href={gradeHref} className={main}>
             {t.practice.openGrade}
           </a>
         )
@@ -229,7 +231,14 @@ function TopActions({ item }: { item: PracticeItem }) {
   );
 }
 
-function QueueCard({ item, position, top }: { item: PracticeItem; position: number; top: boolean }) {
+interface QueueCardProps {
+  item: PracticeItem;
+  position: number;
+  top: boolean;
+  main: string;
+}
+
+function QueueCard({ item, position, top, main }: QueueCardProps) {
   const { t, language } = useI18n();
   const layout = useMemo(() => (item.grade ? gradePointBlocks(item.grade) : null), [item.grade]);
   return (
@@ -254,7 +263,7 @@ function QueueCard({ item, position, top }: { item: PracticeItem; position: numb
             <div className="flex flex-col gap-[18px] pt-3.5">
               {layout && <PointBlocks layout={layout} />}
               <div className="flex flex-wrap items-center gap-5">
-                <TopActions item={item} />
+                <TopActions item={item} main={main} />
               </div>
             </div>
           </div>
@@ -264,7 +273,7 @@ function QueueCard({ item, position, top }: { item: PracticeItem; position: numb
   );
 }
 
-function Queue({ items }: { items: PracticeItem[] }) {
+function Queue({ items, main }: { items: PracticeItem[]; main: string }) {
   const { t } = useI18n();
   const shown = useMemo(() => items.slice(0, QUEUE_SIZE), [items]);
   const rows = useAnimatedList<PracticeItem>(shown, (item) => item.id);
@@ -279,7 +288,7 @@ function Queue({ items }: { items: PracticeItem[] }) {
           >
             <div className="fold-inner">
               <div className="pb-3.5">
-                <QueueCard item={row.item} position={row.index + 1} top={row.index === 0} />
+                <QueueCard item={row.item} position={row.index + 1} top={row.index === 0} main={main} />
               </div>
             </div>
           </li>
@@ -290,6 +299,15 @@ function Queue({ items }: { items: PracticeItem[] }) {
       )}
     </>
   );
+}
+
+/** T18: how many tasks still rest before it is worth doing them again, and when the next one is due. */
+function Waiting({ schedule, today }: { schedule: PracticeSchedule; today: number }) {
+  const { t } = useI18n();
+  if (schedule.nextDueAt === undefined) return null;
+  const tomorrow = schedule.nextDueAt === dayStart(today, 1);
+  const when = tomorrow ? t.practice.tomorrow : shortDate(new Date(schedule.nextDueAt).toISOString(), t);
+  return <p className="m-0 mt-3 text-[15px] text-muted">{t.practice.waiting(schedule.waiting.length, when)}</p>;
 }
 
 function SideRow({ href, label, value }: { href: string; label: string; value?: string }) {
@@ -396,7 +414,16 @@ export function PracticeView({ grades }: { grades: RevisionGradingResult[] }) {
     return STRIP_OPEN_MS + (layout ? landingSchedule(layout, mode).end : 0) + QUEUE_PAUSE_MS;
   }, [fresh, level]);
   const settled = useDelayedValue(grades, pause);
-  const queue = useMemo(() => practiceQueue(settled), [settled]);
+  const today = useToday();
+  const sheet = useMemo(() => todaysSheet(settled, new Date(today)), [settled, today]);
+  useEffect(() => rememberSheet(sheet, new Date(today)), [sheet, today]);
+  const schedule = useMemo(() => practiceSchedule(settled, new Date(today)), [settled, today]);
+  // A task on today's sheet isn't listed twice.
+  const queue = useMemo(() => {
+    const onSheet = new Set(sheet.map((i) => i.key));
+    return schedule.due.filter((i) => i.kind !== 'retry' || !i.grade || !onSheet.has(valkolakkiTaskKey(i.grade) ?? ''));
+  }, [schedule, sheet]);
+  const sheetOpen = sheet.some((i) => !i.done);
 
   if (grades.length === 0) {
     return (
@@ -423,16 +450,24 @@ export function PracticeView({ grades }: { grades: RevisionGradingResult[] }) {
           </Fragment>
         )}
 
+        {(sheet.length > 0 || queue.length > 0) && <TodayCard items={sheet} />}
+
         {queue.length > 0 ? (
-          <Queue items={queue} />
-        ) : (
+          <>
+            <h2 className={`${SECTION_TITLE} mb-3.5`}>{t.practice.queueLabel}</h2>
+            <Queue items={queue} main={sheetOpen ? BUTTON : CTA} />
+          </>
+        ) : sheetOpen ? null : (
           <section className={`${CARD} flex flex-col items-start gap-4 px-7 py-6`}>
-            <p className="m-0 text-[21px] font-semibold">{t.practice.empty(PRACTICE_RULE.retryBelow)}</p>
+            <p className="m-0 text-[21px] font-semibold">
+              {schedule.waiting.length > 0 ? t.practice.allResting : t.practice.empty(PRACTICE_RULE.retryBelow)}
+            </p>
             <ExternalLink href={VALKOLAKKI_URL} className={CTA}>
               {t.practice.newTask}
             </ExternalLink>
           </section>
         )}
+        <Waiting schedule={schedule} today={today} />
       </div>
 
       <aside className="flex min-w-0 flex-[1_1_260px] flex-col gap-8 pt-3">
