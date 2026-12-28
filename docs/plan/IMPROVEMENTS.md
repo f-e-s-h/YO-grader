@@ -31,9 +31,11 @@ round are in [`agent-prompts.md`](agent-prompts.md).
 7. **Round 4** (no contract PR first), on two branches. **Dark mode** (U9 and X6) alone on its own branch, merged
    first. **The rest** on another branch: PT8, PT6 and PT4 can start at any time, U10 only after the dark mode merge,
    because both change the Setup page, `LoadError.tsx` and the app's texts. Infra's README update goes with the rest.
-8. **Round 5** (server housekeeping): L14, L15 and L17, one server agent.
-9. **When there are answers with trusted points:** PT7, then PT5 (E.3).
-10. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
+8. **Round 5: API keys from the app** (T12, picked by the main user). Its contract PR first, then the server half, then
+   the app half.
+9. **Round 6** (server housekeeping): L14, L15 and L17, one server agent.
+10. **When there are answers with trusted points:** PT7, then PT5 (E.3).
+11. **Later:** pick from the wishlist (Part E.4). An item with a contract change gets its contract PR first.
 
 ---
 
@@ -347,8 +349,9 @@ tandem item.
 | **Done** | L9, L10, L11, L12, L19, L20 (server) · S7, S10, S12 (domain) · U7 (app) · E4, X4 (extension) · T25 (all lanes; README, `.env.example` and setup texts in 0.5.0) |
 | **Partly done** | S9 and T18: the practice queue covers most of them (see E.4). S10's evidence titles ("· Task 3") wait for T14 |
 | **Left alone on purpose** | L19 in `storage.ts`: it keeps its own skill-tag rule, because `resolveTaskSkills` drops tags it can't map and a save would write that loss back |
-| **Next: Round 4** | Dark mode, on its own branch: U9, X6. The rest, on another: PT8, PT6, PT4, then U10 (below) |
-| **After that: Round 5** | L14, L15, L17 |
+| **Done in Round 4** | U9 and X6 (PR #31, built further than planned: an Appearance panel with colours, and the panel reads the page's background. Not confirmed on the real Valkolakki's dark theme) · PT8, PT6, PT4 (not measured: that needs PT7) |
+| **Next: the rest of Round 4** | U10 (below), then the README |
+| **After that** | Round 5: T12. Round 6: L14, L15, L17 |
 | **On hold** | PT7 until there are answers with trusted points, and PT5 until PT7 can measure it |
 | **Open: wishlist** | Everything else in E.4 |
 | **Dropped** | L13, T15 (see E.1) |
@@ -455,9 +458,10 @@ sees these rules. They are YTL's own text, so they don't have to wait for an eva
     do need this one. `täsmälleen`: the points need this step and the steps before it to be right, so no
     follow-through. `melko täsmälleen`: the numbers must be right, the reasoning may have gaps. `Johtopäätöksenä`:
     only if the reasoning before it holds.
-  - Points: `1+1` or `1/1` splits a row. `[1 p.]` (round brackets up to autumn 2024) is also earned through the next
-    row when that one is right. `Alkupiste(itä)` is given only when nothing else was earned. `max N` is what an answer
-    of that type gets when it has no other mistakes. `Vastaus riittää`: the right answer needs no reasoning.
+  - Points: `1+1` or `1/1` splits a row. `[1 p.]` is also earned through the next row when that one is right; up to
+    autumn 2024 ordinary points are written `1 p.` and these `(1 p.)`. `Alkupiste(itä)` is given only when nothing
+    else was earned. `max N` is what an answer of that type gets when it has no other mistakes. `Vastaus riittää`: the
+    right answer needs no reasoning.
   - Follow-through: a calculation error costs points on its own row; later rows can still be earned with the student's
     own numbers, unless `täsmälleen` or `STOP` says otherwise.
   - Precision: unless the criteria say otherwise, one significant figure more or fewer than the HVP's answer is fine.
@@ -485,11 +489,10 @@ sees these rules. They are YTL's own text, so they don't have to wait for an eva
 - **PT4 P2: explain the extension's markers.** The answer text contains `[kuva N]` where screenshot N was pasted,
   `[2.1]` labels when one HVP covers several answer fields, and `(tyhjä)` for an empty field
   (`extension/src/extract.ts`). The prompt says only that the images come "after the text", in answer order. Say what
-  each marker means. **Don't**
-  write that image N is the N-th attachment: `loadImages` leaves out a screenshot it can't read, so with `[kuva 2]`
-  missing, `[kuva 3]` is the second attachment. When `buildTypedAnswerUserPrompt` counts more markers than
-  `imageCount`, it says how many are missing and that the numbers may not match, and asks the model to name it in
-  `confidenceNotes`. Test: three markers and two images.
+  each marker means. **Don't** write that image N is the N-th attachment: `loadImages` leaves out a screenshot it can't
+  read, so with `[kuva 2]` missing, `[kuva 3]` is the second attachment. When `buildTypedAnswerUserPrompt` counts more
+  markers than `imageCount`, it says how many are missing and that the numbers may not match, and asks the model to
+  name it in `confidenceNotes`. Test: three markers and two images.
 
 ### E.2 Simplification
 
@@ -569,6 +572,11 @@ sees these rules. They are YTL's own text, so they don't have to wait for an eva
   `criteriaChecklist` (`prompts/output-schema.md`). Reorder: checklist → score → texts → skills and error type. Expect
   little: both models think before they write the JSON, and L3 already corrects a score that doesn't match the
   criteria. Count the score-correction notes before and after.
+- **E5 P2 guess: the model never sees the pictures in the task or the HVP.** `questionText` and `extractHvp`
+  (`extension/src/extract.ts`) drop images without a trace; only the student's own screenshots are sent. A task that
+  asks about a graph or a diagram is graded without it, and the model isn't told. Smallest fix: leave a marker such as
+  `[kuva tehtävässä]`, explained in `common-input.md`, so the model can say so in `confidenceNotes`. Sending the
+  pictures moves the answer to `deepseek-flash`, because `deepseek-v4-pro` reads text only. Compare the two with PT7.
 - **L13: dropped.** It was about Gemini's output limit and response schema; Gemini is benched (T25).
 - **L14 P3 guess: retry a dropped connection once.** A network error has no HTTP status, so `callWithRetry` throws
   at once (`server/grading/retry.ts:42`) and the cascade jumps to the next model. Retry once after about a second.
@@ -637,7 +645,7 @@ Pick from here when you want a feature; none of it fixes anything.
 
 | ID | What | Contract | Server / prompts / domain | App / extension |
 |---|---|---|---|---|
-| T12 P2 | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
+| T12 P1 (Round 5) | **API keys from the app, with a key test.** Portable users paste keys into `app\.env` in Notepad, and a typo shows up only at the first grade | `PUT /api/settings/api-keys` body `{ deepseek? }` (an empty string removes the key); `POST /api/health/check-keys` → `{ success, keys: ApiKeyCheck[] }` with `ApiKeyCheck { provider, set, result?: 'ok' \| 'invalid' \| 'no_balance' \| 'unreachable', balance?: { amount, currency } }`. Never a key value in a response | Write `.env` atomically, keeping its other lines; accept the request only from the app's own origin; update `process.env`, so no restart is needed. The check calls DeepSeek's balance endpoint | App: an "API keys" card on Setup with a password field, Save and Test, and a low-balance warning |
 | T13 P2 | **Correct a grade.** The only fix for a wrong grade is to delete or regrade it, and a known-wrong score keeps counting in Skills | `correction?: { totalScore, note?, correctedAt }` and `updatedAt?` on the grade (sync's "newer `createdAt` wins" never carries a later edit, `server/sync/merge.ts:55`); `PUT` and `DELETE /api/revisions/:id/correction` | Server: the routes, `updatedAt`, merge by `updatedAt ?? createdAt`. Domain: `effectiveScore(grade)` for skill stats and progress. Prompts: PT7's `--from-backup` | App: "Korjaa pisteet" on the grade page, a "korjattu" badge. Panel: the corrected score |
 | T14 P3 | **Open a task from the Skills page, titled in the UI language.** Evidence rows are plain text, titled "… · Task 3" even in the Finnish UI (`shared/domain/skillStats.ts:120-122`) | `SkillEvidenceItem.revisionId?`, `taskId?`, `examTitle?` | Domain fills them | App: each row links to `#/answers/<id>`, its title built from the fields |
 | T16 P2 | **What a grade cost.** Token use is only printed to the server console (`server/providers/deepseek.ts:24`) | `GraderInfo.usage?: { inputTokens, cachedInputTokens?, outputTokens, reasoningTokens?, costUsd? }` | Server fills it (a price table, overridable in `.env`). Domain: `costSummary(grades, { since })` | App: the cost in the grader badge, today's and this month's totals on Setup ("today" rather than "since start", because updates restart the app). Panel: the cost in the footer |
@@ -664,9 +672,10 @@ Pick from here when you want a feature; none of it fixes anything.
 | after 2 | 1 (app) | Swap the app's temporary stand-ins (`app/lib/pending-domain.ts`) for the domain exports merged in Round 2 |
 | 3 (done, prompts not run) | 4 in parallel, prompts optional | **server** L9–L12, L19 (error type, task key), L20, T25's server half · **domain** S7, S10, S12 · **app** U7, T25's Setup half · **extension** E4, X4, T25's Options half · **prompts** (optional) PT7, then PT4 and PT5 with eval results |
 | after 3 (done) | 1 (app) and 1 (server), then 1 (infra) | App: S10's labels from `skillLabel`. Server: L19's skill tags through `resolveTaskSkills`. Infra: README and `.env.example` (L11's `EXTENSION_ID`, Gemini benched), minor version bump |
-| 4, dark mode (next) | 1 (lanes `app` and `extension`), its own branch | U9, X6 |
-| 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 at any time. After the dark mode merge: U10, then the README (dark mode, U10) |
-| 5 | 1 (server) | L14, L15, L17 |
+| 4, dark mode (done) | 1 (lanes `app` and `extension`), its own branch | U9, X6 |
+| 4, the rest | 1 (lanes `prompts`, `app`, `extension`, `infra`), another branch | PT8, PT6, PT4 (done). Next: U10, then the README (dark mode, U10) |
+| 5 | contract PR, then `server` and `app` | T12: API keys from the app, with a key test |
+| 6 | 1 (server) | L14, L15, L17 |
 | when there are graded answers | 1 (prompts) | PT7, then PT5 |
 | later | from the wishlist | Any E.4 item; one with a contract change gets its contract PR before its round. T25's exit decision (remove Gemini or bring it back) at the next planning pass |
 
