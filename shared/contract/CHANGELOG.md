@@ -3,6 +3,16 @@
 Every change is additive: old grades in `data/revisions.json` still load. Item IDs are from
 `docs/plan/IMPROVEMENTS.md` Part D.
 
+## 0.8.0 (task index, T28)
+
+New types only; saved grades don't change.
+
+- `TaskIndexEntry` (`{ examKey, examTitle?, subject, mathLevel?, taskId, maxScore?, skills, seenAt }`): one task of an
+  exam opened on Valkolakki. The server fills it from DeepSeek's labels and saves it; the app and `@domain` read it.
+- `TaskIndexRequest` with `TaskIndexTask` (`{ taskId, maxScore?, text }`) and `TaskIndexSendResponse` for
+  `POST /api/task-index`. The extension fills the request. `text` is only for the labelling and is never saved.
+- `TaskIndexResponse` for `GET /api/task-index`.
+
 ## 0.6.0 (Rounds 5 and later)
 
 On saved grades, all optional:

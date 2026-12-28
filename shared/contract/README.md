@@ -26,5 +26,6 @@ panel. Import it as `@contract/types`.
 | `GraderUsage`           | Tokens and estimated cost of a grade (T16)                                      |
 | `RegradeResponse`       | `POST /api/revisions/:id/regrade` (T17)                                         |
 | `SERVER_EVENTS`, `ServerEvent` | `GET /api/events` (T21)                                                  |
+| `TaskIndexEntry`, `TaskIndexRequest`, `TaskIndexTask`, `TaskIndexSendResponse`, `TaskIndexResponse` | `/api/task-index`: tasks of opened exams with their skill (T28) |
 
 Changes are additive and happen only between rounds; see `CLAUDE.md`. What changed when is in `CHANGELOG.md`.

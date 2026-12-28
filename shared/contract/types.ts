@@ -573,3 +573,52 @@ export const SERVER_EVENTS = ['revisions-changed'] as const;
 
 /** T21: one value of `SERVER_EVENTS`. */
 export type ServerEvent = (typeof SERVER_EVENTS)[number];
+
+/**
+ * T28: one task of an exam that was opened on Valkolakki. Saved by the server in `data/task-index.json`; read by the
+ * app, so the daily sheet can suggest a task that hasn't been done yet. Never holds the task's text.
+ */
+export interface TaskIndexEntry {
+  /** The same `examKey` and `taskId` (the extension's `questionId`) a grade of this task gets. */
+  examKey: string;
+  examTitle?: string;
+  subject: Subject;
+  /** Math only. */
+  mathLevel?: 'pitka' | 'lyhyt';
+  taskId: string;
+  maxScore?: number;
+  /** The skill the task mainly tests, as DeepSeek labelled it. Empty when no single skill fits: never suggest it. */
+  skills: string[];
+  /** When the exam was first opened (ISO 8601). */
+  seenAt: string;
+}
+
+/** T28: one task in `TaskIndexRequest`. */
+export interface TaskIndexTask {
+  taskId: string;
+  maxScore?: number;
+  /** The task as the student sees it, sent to DeepSeek to label the skill and then dropped. */
+  text: string;
+}
+
+/**
+ * T28: body of `POST /api/task-index`: every task of one opened exam that can be graded. Filled by the extension, once
+ * per opened exam.
+ */
+export interface TaskIndexRequest {
+  examKey: string;
+  examTitle?: string;
+  subject: Subject;
+  mathLevel?: 'pitka' | 'lyhyt';
+  tasks: TaskIndexTask[];
+}
+
+/**
+ * T28: response of `POST /api/task-index`. `known`: every task is in the index already, so nothing is sent to DeepSeek.
+ * `labelling`: DeepSeek labels the new ones in the background. If that fails nothing is saved, and the exam is labelled
+ * the next time it is sent. No DeepSeek key is an `ApiErrorResponse`.
+ */
+export type TaskIndexSendResponse = { success: true; state: 'known' | 'labelling' } | ApiErrorResponse;
+
+/** T28: response of `GET /api/task-index`. */
+export type TaskIndexResponse = { success: true; entries: TaskIndexEntry[] } | ApiErrorResponse;
